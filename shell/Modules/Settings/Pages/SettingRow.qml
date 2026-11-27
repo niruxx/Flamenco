@@ -94,6 +94,7 @@ Item {
 
     // controls too wide to leave the text room (big buttons, high scaling) go under it
     readonly property real iconW: root.icon !== "" ? Theme.iconSize + Theme.sp4 : 0
+    readonly property real controlWidth: Math.max(0, width - Theme.sp4 * 2 - iconW)
     readonly property bool stacked: slot.childrenRect.width > 0 && root.width - Theme.sp4 * 2 - iconW - slot.childrenRect.width - Theme.sp4 < 240 * Theme.scale
 
     ColumnLayout {

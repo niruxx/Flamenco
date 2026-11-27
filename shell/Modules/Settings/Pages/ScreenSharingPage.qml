@@ -44,6 +44,7 @@ Page {
     readonly property var names: st.installed.map(p => p.name)
     readonly property bool usesWlr: screenCast === "wlr"
     readonly property var picker: pickers.find(p => p.value === fileChooser) ?? null
+    readonly property bool pickerMissing: !!picker && !names.includes(picker.value)
     readonly property bool ready: !!screenCast && names.includes(screenCast) && (!fileChooser || names.includes(fileChooser))
 
     function load() {
@@ -52,6 +53,8 @@ Page {
     }
 
     function apply() {
+        if (!loaded || !ready || applier.running)
+            return;
         // other portals (dark mode, notifications…) go to GTK when it's there, else the file picker's
         const fallback = names.includes("gtk") ? "gtk" : (fileChooser || "gtk");
         const spec = { default: fallback, ScreenCast: screenCast, Screenshot: screenCast, FileChooser: fileChooser, wlrOutput: wlrOutput, wlrChooser: wlrChooser, maxFps: maxFps, forceLinear: forceLinear, gtkUsePortal: gtkUsePortal };
@@ -156,23 +159,27 @@ Page {
         visible: page.usesWlr
         title: "wlr screen picker"
         SettingRow {
+            id: chooserRow
             visible: !page.wlrOutput
             title: I18n.tr("Ask with")
             subtitle: page.wlrChooser === "flamenco" ? I18n.tr("Flamenco's \"Share your screen\" window: every screen with a live picture, pick one (or Esc to refuse)") : I18n.tr("Click the screen to share (needs slurp)")
             icon: "ads_click"
             FSegmented {
                 implicitWidth: 300
+                width: Math.min(implicitWidth, chooserRow.controlWidth)
                 options: [{ value: "flamenco", label: I18n.tr("Flamenco window") }, { value: "slurp", label: I18n.tr("Click a screen") }]
                 current: page.wlrChooser
                 onSelected: v => page.wlrChooser = v
             }
         }
         SettingRow {
+            id: outputRow
             title: I18n.tr("Screen to share")
             subtitle: page.wlrOutput ? I18n.tr("Always shares this screen, no prompt") : I18n.tr("Asks each time an app wants to share")
             icon: "monitor"
             FDropdown {
                 implicitWidth: 300
+                width: Math.min(implicitWidth, outputRow.controlWidth)
                 options: [{ value: "", label: I18n.tr("Ask each time") }].concat(Displays.outputs.filter(o => o.enabled).map(o => ({ value: o.name, label: o.name + (o.make || o.model ? " · " + (o.make + " " + o.model).trim() : "") })))
                 current: page.wlrOutput
                 onSelected: v => page.wlrOutput = v
@@ -188,10 +195,12 @@ Page {
             }
         }
         SettingRow {
+            id: fpsRow
             title: I18n.tr("Frame rate limit")
             icon: "speed"
             FSegmented {
                 implicitWidth: 300
+                width: Math.min(implicitWidth, fpsRow.controlWidth)
                 options: [{ value: 0, label: I18n.tr("No limit") }, { value: 30, label: I18n.tr("30 fps") }, { value: 60, label: I18n.tr("60 fps") }]
                 current: page.maxFps
                 onSelected: v => page.maxFps = v
@@ -205,48 +214,52 @@ Page {
         title: I18n.tr("File picker")
 
         SettingRow {
+            id: pickerRow
             title: I18n.tr("File picker")
             subtitle: page.picker ? page.picker.note + (page.names.includes(page.picker.value) ? "" : I18n.tr(" Not installed (") + page.picker.pkg + ").")
                 : I18n.tr("Open / save dialogs in Flatpaks, browsers and other portal-aware apps")
             icon: "folder_open"
-            Row {
-                spacing: 6
-                FButton {
-                    visible: !!page.picker && !page.names.includes(page.picker.value)
-                    text: I18n.tr("Install")
-                    variant: "tonal"
-                    implicitHeight: 38
-                    disabled: installer.running
-                    onClicked: page.install([page.picker.pkg])
-                }
+            Flow {
+                width: Math.min(pickerRow.controlWidth, pickerDropdown.implicitWidth + (page.pickerMissing ? installPicker.implicitWidth + spacing : 0))
+                spacing: Theme.sp2
                 FDropdown {
+                    id: pickerDropdown
                     implicitWidth: 240
+                    width: Math.min(implicitWidth, parent.width)
                     options: page.pickers.map(p => ({ value: p.value, label: p.label + (page.names.includes(p.value) ? "" : I18n.tr(" (not installed)")) }))
                     current: page.fileChooser
                     placeholder: I18n.tr("Choose a file picker…")
                     onSelected: v => page.fileChooser = v
+                }
+                FButton {
+                    id: installPicker
+                    width: Math.min(implicitWidth, parent.width)
+                    visible: page.pickerMissing
+                    text: I18n.tr("Install")
+                    variant: "tonal"
+                    disabled: installer.running
+                    onClicked: page.install([page.picker.pkg])
                 }
             }
         }
 
         SettingRow {
             title: I18n.tr("Use it in every GTK app")
-            subtitle: I18n.tr("Portal-aware apps (Flatpaks, Firefox, Chromium, Electron) always use the picker above. This also routes regular GTK apps through it (GTK_USE_PORTAL / GDK_DEBUG=portals in niri's environment; log in again to apply). Qt apps keep their own dialog so qt6ct theming keeps working.")
+            subtitle: I18n.tr("Route regular GTK apps through the selected file picker. Click Apply, then sign in again. Qt apps keep their own file dialogs.")
             icon: "select_all"
             FSwitch {
                 checked: page.gtkUsePortal
-                onToggled: c => {
-                    page.gtkUsePortal = c;
-                    page.apply();
-                }
+                onToggled: c => page.gtkUsePortal = c
             }
         }
     }
 
-    RowLayout {
+    Flow {
+        id: actions
         Layout.fillWidth: true
-        spacing: Theme.sp3
+        spacing: Theme.sp2
         FButton {
+            width: Math.min(implicitWidth, actions.width)
             text: I18n.tr("Apply")
             icon: "check"
             disabled: applier.running || !page.loaded || !page.ready
@@ -258,16 +271,18 @@ Page {
         }
         // what's actually serving screen sharing, and the portals' logs (for a frozen or failing share)
         FButton {
+            width: Math.min(implicitWidth, actions.width)
             text: I18n.tr("Diagnose")
             icon: "troubleshoot"
             variant: "text"
             onClicked: Quickshell.execDetached(Paths.termHold(Paths.shellQuote(Paths.bin) + " portals diagnose"))
         }
-        FText {
-            Layout.fillWidth: true
-            text: page.status
-            dim: true
-            wrapMode: Text.Wrap
-        }
+    }
+    FText {
+        Layout.fillWidth: true
+        visible: text !== ""
+        text: page.status
+        dim: true
+        wrapMode: Text.Wrap
     }
 }

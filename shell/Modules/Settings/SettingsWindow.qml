@@ -203,6 +203,7 @@ LazyLoader {
                 Panels.settingsPage = e.page;
             else
                 Panels.findSetting(e.page, e.title);
+            listOpen = false;
         }
 
         Process {
@@ -290,6 +291,7 @@ LazyLoader {
                     }
                 }
                 RowLayout {
+                    id: historyButtons
                     anchors.left: parent.left
                     anchors.leftMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
@@ -305,11 +307,15 @@ LazyLoader {
                 }
                 FText {
                     anchors.centerIn: parent
+                    width: Math.max(0, parent.width - 2 * (12 + Math.max(historyButtons.width, windowButtons.width) + Theme.sp2))
                     text: I18n.tr("Settings")
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
                     font.pixelSize: Theme.fsLg
                     font.weight: Font.Medium
                 }
                 RowLayout {
+                    id: windowButtons
                     anchors.right: parent.right
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
@@ -381,7 +387,7 @@ LazyLoader {
                                 size: 40
                                 path: Settings.data.general.avatar ? Paths.expand(Settings.data.general.avatar) : (Users.self?.avatar ?? "")
                                 name: Users.fullName
-                                TapHandler { onTapped: Panels.settingsPage = "users" }
+                                TapHandler { onTapped: win.go({ kind: "page", page: "users" }) }
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                             }
                         }

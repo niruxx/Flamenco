@@ -75,10 +75,12 @@ Variants {
                 onAccepted: panel.launch(panel.entries[applications.currentIndex])
                 onKeyPressed: event => {
                     if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
+                        event.accepted = true;
+                        if (panel.entries.length === 0)
+                            return;
                         const step = event.key === Qt.Key_Down ? 1 : -1;
                         applications.currentIndex = Math.max(0, Math.min(panel.entries.length - 1, applications.currentIndex + step));
                         applications.positionViewAtIndex(applications.currentIndex, ListView.Contain);
-                        event.accepted = true;
                     } else if (event.key === Qt.Key_Escape) {
                         Panels.close();
                         event.accepted = true;

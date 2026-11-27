@@ -19,7 +19,9 @@ Page {
     property var st: ({ installed: false, themes: [], current: "" })
     property bool loaded: false
     property string tab: "installed"           // installed | store
-    property var selected: null                // the card shown big: { name, picture, store }
+    property var installedPreview: null
+    property var storePreview: null
+    readonly property var selected: tab === "store" ? storePreview : installedPreview
 
     // the store
     property string query: ""
@@ -32,6 +34,10 @@ Page {
     property bool loading: false
     property int seq: 0
     property bool searched: false
+
+    function themeColumns(width, spacing) {
+        return Math.max(1, Math.min(3, Math.floor((width + spacing) / (248 * Theme.scale + spacing))));
+    }
 
     function refresh() {
         if (!getter.running)
@@ -71,10 +77,10 @@ Page {
                 try {
                     page.st = JSON.parse(text);
                     page.loaded = true;
-                    if (!page.selected) {
+                    if (!page.installedPreview) {
                         const cur = page.st.themes.find(t => t.id === page.st.current);
                         if (cur)
-                            page.selected = { name: cur.name, picture: cur.picture, store: false };
+                            page.installedPreview = { name: cur.name, picture: cur.picture };
                     }
                 } catch (e) {}
             }
@@ -129,10 +135,17 @@ Page {
         }
     }
 
+    FSegmented {
+        Layout.fillWidth: true
+        options: [{ value: "installed", label: I18n.tr("Installed"), icon: "check_circle" }, { value: "store", label: I18n.tr("Get more"), icon: "download" }]
+        current: page.tab
+        onSelected: v => page.tab = v
+    }
+
     // ── the big preview ──
     Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.round(width * 9 / 16)
+        Layout.preferredHeight: Math.min(Math.round(width * 9 / 16), 300 * Theme.scale)
         visible: !!page.selected
         radius: Math.max(12, Theme.rLg)
         color: "black"                      // what Plymouth draws on
@@ -140,9 +153,9 @@ Page {
         SafeImage {
             id: big
             anchors.fill: parent
-            anchors.margins: page.selected && page.selected.store ? 0 : parent.height * 0.18
+            anchors.margins: page.tab === "store" ? 0 : parent.height * 0.18
             path: page.selected ? Paths.toUrl(page.selected.picture) : ""
-            fillMode: page.selected && page.selected.store ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+            fillMode: page.tab === "store" ? Image.PreserveAspectCrop : Image.PreserveAspectFit
             sourceSize.width: 1280
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity { Anim {} }
@@ -158,25 +171,20 @@ Page {
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.margins: Theme.sp3
-            height: 26
-            width: cap.implicitWidth + 20
-            radius: 13
+            height: cap.implicitHeight + Theme.sp2
+            width: Math.max(0, Math.min(cap.implicitWidth + Theme.sp4, parent.width - 2 * Theme.sp3))
+            radius: height / 2
             color: Qt.rgba(0, 0, 0, 0.6)
             FText {
                 id: cap
                 anchors.centerIn: parent
-                text: (page.selected ? page.selected.name : "") + (page.selected && !page.selected.store ? I18n.tr(" · a picture from the theme; Test shows it moving") : "")
+                width: Math.max(0, parent.width - Theme.sp4)
+                text: page.selected?.name ?? ""
                 color: "white"
                 font.pixelSize: Theme.fsXs
+                elide: Text.ElideRight
             }
         }
-    }
-
-    FSegmented {
-        Layout.fillWidth: true
-        options: [{ value: "installed", label: I18n.tr("Installed"), icon: "check_circle" }, { value: "store", label: I18n.tr("Get more"), icon: "download" }]
-        current: page.tab
-        onSelected: v => page.tab = v
     }
 
     // ── installed themes ──
@@ -188,7 +196,7 @@ Page {
             id: mine
             width: parent.width
             spacing: Theme.sp3
-            readonly property int cols: width > 700 ? 3 : 2
+            readonly property int cols: page.themeColumns(width, spacing)
             readonly property real cardW: Math.floor((width - spacing * (cols - 1)) / cols)
             Repeater {
                 model: ScriptModel { values: page.st.themes }
@@ -196,7 +204,7 @@ Page {
                     id: card
                     required property var modelData
                     readonly property bool current: modelData.id === page.st.current
-                    readonly property bool shown: !!page.selected && !page.selected.store && page.selected.picture === modelData.picture && page.selected.name === modelData.name
+                    readonly property bool shown: page.installedPreview?.picture === modelData.picture && page.installedPreview?.name === modelData.name
                     width: mine.cardW
                     height: body.implicitHeight + Theme.sp3 * 2
                     radius: Math.max(12, Theme.rLg)
@@ -255,7 +263,7 @@ Page {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: page.selected = { name: card.modelData.name, picture: card.modelData.picture, store: false }
+                                onClicked: page.installedPreview = { name: card.modelData.name, picture: card.modelData.picture }
                             }
                         }
                         FText {
@@ -281,10 +289,12 @@ Page {
                             maximumLineCount: 2
                             elide: Text.ElideRight
                         }
-                        RowLayout {
+                        Flow {
+                            id: installedActions
                             Layout.fillWidth: true
                             spacing: Theme.sp1
                             FButton {
+                                width: Math.min(implicitWidth, installedActions.width)
                                 visible: !card.current
                                 text: I18n.tr("Use")
                                 icon: "check"
@@ -292,14 +302,15 @@ Page {
                                 onClicked: page.inTerminal("set " + Paths.shellQuote(card.modelData.id))
                             }
                             FButton {
+                                width: Math.min(implicitWidth, installedActions.width)
                                 text: I18n.tr("Test")
                                 icon: "play_arrow"
                                 variant: "tonal"
                                 disabled: runner.running
                                 onClicked: page.inTerminal("test " + Paths.shellQuote(card.modelData.id) + " 6")
                             }
-                            Item { Layout.fillWidth: true }
                             FButton {
+                                width: Math.min(implicitWidth, installedActions.width)
                                 visible: !!card.modelData.storeId && !card.current
                                 text: I18n.tr("Remove")
                                 variant: "text"
@@ -322,19 +333,24 @@ Page {
         visible: page.tab === "installed"
         title: I18n.tr("Install from a file")
         SettingRow {
+            id: archiveRow
             title: I18n.tr("Theme archive")
             subtitle: I18n.tr("A .tar.gz, .tar.xz or .zip with a folder holding a .plymouth file")
             icon: "folder_zip"
-            Row {
-                spacing: 8
+            Flow {
+                width: Math.min(archiveRow.controlWidth, archive.implicitWidth + installArchive.implicitWidth + spacing)
+                spacing: Theme.sp2
                 FTextField {
                     id: archive
                     implicitWidth: 240
+                    width: Math.min(implicitWidth, parent.width)
                     icon: "draft"
                     placeholder: "~/Downloads/theme.tar.gz"
-                    onAccepted: if (text.trim()) page.inTerminal("install " + Paths.shellQuote(Paths.expand(text.trim())))
+                    onAccepted: if (!installArchive.disabled) installArchive.clicked()
                 }
                 FButton {
+                    id: installArchive
+                    width: Math.min(implicitWidth, parent.width)
                     text: I18n.tr("Install")
                     icon: "download"
                     variant: "tonal"
@@ -347,10 +363,12 @@ Page {
     }
 
     // ── the KDE Store ──
-    RowLayout {
+    GridLayout {
         Layout.fillWidth: true
         visible: page.tab === "store"
-        spacing: Theme.sp2
+        columns: width >= (260 + 170) * Theme.scale + columnSpacing ? 2 : 1
+        columnSpacing: Theme.sp2
+        rowSpacing: Theme.sp2
         FTextField {
             Layout.fillWidth: true
             icon: "search"
@@ -361,7 +379,8 @@ Page {
             }
         }
         FDropdown {
-            implicitWidth: 170
+            Layout.fillWidth: parent.columns === 1
+            Layout.preferredWidth: 170 * Theme.scale
             options: [{ value: "rating", label: I18n.tr("Best rated") }, { value: "downloads", label: I18n.tr("Most downloaded") }, { value: "new", label: I18n.tr("Newest") }]
             current: page.sort
             onSelected: v => page.sort = v
@@ -383,7 +402,7 @@ Page {
             id: store
             width: parent.width
             spacing: Theme.sp3
-            readonly property int cols: width > 700 ? 3 : 2
+            readonly property int cols: page.themeColumns(width, spacing)
             readonly property real cardW: Math.floor((width - spacing * (cols - 1)) / cols)
             Repeater {
                 model: ScriptModel { values: page.results }
@@ -429,7 +448,7 @@ Page {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: page.selected = { name: sc.modelData.name, picture: sc.modelData.preview || sc.modelData.thumb, store: true }
+                                onClicked: page.storePreview = { name: sc.modelData.name, picture: sc.modelData.preview || sc.modelData.thumb }
                             }
                         }
                         FText {
@@ -459,12 +478,12 @@ Page {
                             Layout.fillWidth: true
                             spacing: Theme.sp1
                             FButton {
+                                Layout.fillWidth: true
                                 text: sc.have ? I18n.tr("Installed") : I18n.tr("Install")
                                 icon: sc.have ? "check" : "download"
                                 disabled: sc.have || runner.running || !page.st.installed
                                 onClicked: page.inTerminal("get " + Paths.shellQuote(sc.modelData.id))
                             }
-                            Item { Layout.fillWidth: true }
                             FIconButton {
                                 visible: !!sc.modelData.page
                                 icon: "open_in_new"
@@ -477,10 +496,12 @@ Page {
         }
     }
     FText {
-        Layout.alignment: Qt.AlignHCenter
+        Layout.fillWidth: true
         visible: page.tab === "store" && (page.loading || page.results.length === 0)
         text: page.loading ? I18n.tr("Searching the KDE Store…") : page.error !== "" ? I18n.tr("Couldn't reach the KDE Store") : I18n.tr("Nothing found")
         dim: true
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
     }
     FButton {
         Layout.alignment: Qt.AlignHCenter

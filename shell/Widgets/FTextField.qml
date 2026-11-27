@@ -70,6 +70,7 @@ Rectangle {
                 anchors.fill: parent
                 text: root.placeholder
                 dim: true
+                elide: Text.ElideRight
                 visible: input.text === ""
                 opacity: input.activeFocus ? 0.6 : 1
             }

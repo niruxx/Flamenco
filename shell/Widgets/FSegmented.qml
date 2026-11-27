@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import qs.Commons
 
 // A tonal segmented picker. Arrow keys move selection; Tab visits the group.
@@ -81,27 +80,28 @@ Rectangle {
                 Accessible.checked: index === root.index
                 Accessible.onPressAction: root.selected(modelData.value)
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.sp2
-                    anchors.rightMargin: Theme.sp2
+                Row {
+                    anchors.centerIn: parent
+                    height: parent.height
                     spacing: Theme.sp1
-                    Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
+                    readonly property real availableWidth: Math.max(0, segment.width - Theme.sp2 * 2)
                     FIcon {
-                        visible: !!segment.modelData.icon
+                        id: segmentIcon
+                        visible: !!segment.modelData.icon && parent.availableWidth >= size + Theme.fsSm * 3
+                        anchors.verticalCenter: parent.verticalCenter
                         icon: segment.modelData.icon ?? ""
                         size: Math.round(18 * Theme.scale)
                         color: segment.index === root.index ? Theme.onAccentContainer : Theme.textDim
                     }
                     FText {
-                        Layout.maximumWidth: Math.max(0, segment.width - Theme.sp2 * 2 - (segment.modelData.icon ? 18 * Theme.scale + Theme.sp1 : 0))
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(0, Math.min(implicitWidth, parent.availableWidth - (segmentIcon.visible ? segmentIcon.width + parent.spacing : 0)))
                         text: segment.modelData.label
                         elide: Text.ElideRight
                         font.pixelSize: Theme.fsSm
                         font.weight: Font.DemiBold
                         color: segment.index === root.index ? Theme.onAccentContainer : Theme.text
                     }
-                    Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
                 }
 
                 StateLayer {
