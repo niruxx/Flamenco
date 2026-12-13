@@ -56,6 +56,7 @@ Singleton {
 
             property JsonObject appearance: JsonObject {
                 property string palette: "flamenco"   // see Palettes.qml, or "wallpaper"
+                property var customLayouts: []        // named Appearance → Layout presets
                 // a frame around the screen in the bar's color, rounding the desktop's corners
                 property bool screenFrame: false
                 property int frameWidth: 6

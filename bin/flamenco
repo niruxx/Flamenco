@@ -20,7 +20,7 @@
   flamenco firewall status [--json] | apply --json SPEC | load
   flamenco fonts [--json]      installed font families (and monospace ones)
   flamenco sound themes | play EVENT | find EVENT
-  flamenco pick folder|image [START]   choose a folder or an image (portal file chooser)
+  flamenco pick folder|image|file|save [START]   choose a folder or file (portal file chooser)
   flamenco greeter status | sessions | apply --json SPEC | greetd --json SPEC | enable
                                login screen: Flamenco Greeter and greetd
   flamenco fingerprint status [--json] | enroll FINGER | delete FINGER|all   fingerprints (fprintd)
@@ -2295,11 +2295,11 @@ def cmd_keyboard(args: list[str]) -> int:
     die("usage: flamenco keyboard get | defaults | functions | layouts | apply --json SPEC")
 
 
-# ─────────────────────────────── folder picker ───────────────────────────────
+# ─────────────────────────────── file and folder picker ─────────────────────
 # The xdg-desktop-portal FileChooser first, so the file chooser picked on the
 # portals page is the one that opens; kdialog / zenity / yad if there's no portal.
 
-def portal_pick(start: str, title: str, folder: bool):
+def portal_pick(start: str, title: str, mode: str):
     """Chosen path, "" if cancelled, None if the portal can't be used."""
     try:
         import gi
@@ -2327,16 +2327,21 @@ def portal_pick(start: str, title: str, folder: bool):
 
     sub = bus.signal_subscribe("org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request", "Response",
                                request, None, Gio.DBusSignalFlags.NONE, on_response)
+    folder = mode == "folder"
     opts = {"handle_token": GLib.Variant("s", token), "directory": GLib.Variant("b", folder),
             "modal": GLib.Variant("b", True)}
-    if not folder:
-        # one filter, by MIME type (1 = MIME pattern)
+    if mode == "image":
         opts["filters"] = GLib.Variant("a(sa(us))", [("Images", [(1, "image/*")])])
+    elif mode in ("file", "save"):
+        opts["filters"] = GLib.Variant("a(sa(us))", [("Flamenco layout", [(0, "*.json")])])
+    if mode == "save":
+        opts["current_name"] = GLib.Variant("s", "layout.json")
     if start and os.path.isdir(start):
         opts["current_folder"] = GLib.Variant.new_bytestring(os.fsencode(start))
     try:
+        method = "SaveFile" if mode == "save" else "OpenFile"
         bus.call_sync("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
-                      "org.freedesktop.portal.FileChooser", "OpenFile",
+                      "org.freedesktop.portal.FileChooser", method,
                       GLib.Variant("(ssa{sv})", ("", title, opts)), GLib.VariantType("(o)"),
                       Gio.DBusCallFlags.NONE, -1, None)
     except GLib.Error:
@@ -2354,23 +2359,42 @@ def portal_pick(start: str, title: str, folder: bool):
 
 
 def cmd_pick(args: list[str]) -> int:
-    if not args or args[0] not in ("folder", "image"):
-        die("usage: flamenco pick folder|image [START]")
-    folder = args[0] == "folder"
+    if not args or args[0] not in ("folder", "image", "file", "save"):
+        die("usage: flamenco pick folder|image|file|save [START]")
+    mode = args[0]
+    folder = mode == "folder"
     start = Path(args[1]).expanduser() if len(args) > 1 and args[1] else Path.home()
-    if not folder and start.is_file():
+    if mode != "folder" and start.is_file():
         start = start.parent
     start = str(start)
-    title = "Choose a folder" if folder else "Choose an image"
-    picked = portal_pick(start, title, folder)
+    title = {"folder": "Choose a folder", "image": "Choose an image", "file": "Import a Flamenco layout", "save": "Export a Flamenco layout"}[mode]
+    picked = portal_pick(start, title, mode)
     if picked is None:
         images = "*.jpg *.jpeg *.png *.webp *.bmp *.gif *.avif *.jxl *.mp4 *.webm *.mkv *.mov"
         if shutil.which("kdialog"):
-            cmd = ["kdialog", "--title", title] + (["--getexistingdirectory", start] if folder else ["--getopenfilename", start, f"Images ({images})"])
+            if folder:
+                cmd = ["kdialog", "--title", title, "--getexistingdirectory", start]
+            elif mode == "save":
+                cmd = ["kdialog", "--title", title, "--getsavefilename", str(Path(start) / "layout.json"), "Flamenco layout (*.json)"]
+            else:
+                filt = "Images ({})".format(images) if mode == "image" else "Flamenco layout (*.json)"
+                cmd = ["kdialog", "--title", title, "--getopenfilename", start, filt]
         elif shutil.which("zenity"):
-            cmd = ["zenity", "--file-selection", "--title", title, f"--filename={start}/"] + (["--directory"] if folder else [f"--file-filter=Images | {images}"])
+            if folder:
+                cmd = ["zenity", "--file-selection", "--title", title, f"--filename={start}/", "--directory"]
+            elif mode == "save":
+                cmd = ["zenity", "--file-selection", "--title", title, f"--filename={start}/layout.json", "--save", "--confirm-overwrite", "--file-filter=Flamenco layout | *.json"]
+            else:
+                filt = f"Images | {images}" if mode == "image" else "Flamenco layout | *.json"
+                cmd = ["zenity", "--file-selection", "--title", title, f"--filename={start}/", f"--file-filter={filt}"]
         elif shutil.which("yad"):
-            cmd = ["yad", "--file", "--title", title, f"--filename={start}/"] + (["--directory"] if folder else [f"--file-filter=Images | {images}"])
+            if folder:
+                cmd = ["yad", "--file", "--title", title, f"--filename={start}/", "--directory"]
+            elif mode == "save":
+                cmd = ["yad", "--file", "--title", title, f"--filename={start}/layout.json", "--save", "--confirm-overwrite", "--file-filter=Flamenco layout | *.json"]
+            else:
+                filt = f"Images | {images}" if mode == "image" else "Flamenco layout | *.json"
+                cmd = ["yad", "--file", "--title", title, f"--filename={start}/", f"--file-filter={filt}"]
         else:
             # the shell shows this; on a terminal it's the reason nothing opened
             print("@none")

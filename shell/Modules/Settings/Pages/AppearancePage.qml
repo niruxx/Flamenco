@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 import qs.Commons
 import qs.Services
 import qs.Widgets
@@ -9,6 +10,11 @@ Page {
     title: I18n.tr("Appearance")
     subtitle: I18n.tr("Colors, shape and motion for the shell. The palette is also pushed to Qt and GTK apps (see App Theming).")
     readonly property var a: Settings.data.appearance
+    readonly property var customLayouts: a.customLayouts || []
+    property string customName: ""
+    property string customStatus: ""
+    property string importPath: ""
+    property var exportingLayout: null
 
     Component.onCompleted: Sounds.load()
 
@@ -23,6 +29,108 @@ Page {
         if (!/^#?[0-9a-fA-F]{6}$/.test(v))
             return;
         a.accentOverride = (v.startsWith("#") ? v : "#" + v).toLowerCase();
+    }
+
+    function copyJson(v) { return JSON.parse(JSON.stringify(v)); }
+    function captureLayout(name, id) {
+        const d = Settings.data;
+        const appearanceKeys = ["palette", "screenFrame", "frameWidth", "frameRadius", "mode", "roundness", "panelOpacity", "uiOpacity", "barOpacity", "popupOpacity", "switcherOpacity", "settingsOpacity", "blur", "materialStrength", "glassFrost", "finish", "blendPanels", "shadows", "motionStyle", "panelEffect", "pageEffect", "accentOverride"];
+        const layout = { id, name };
+        for (const section of ["appearance", "bar", "dock", "launcher", "notifications", "control", "dashboard", "visualizer"]) {
+            layout[section] = {};
+            const keys = section === "appearance" ? appearanceKeys : Object.keys(d[section]);
+            for (const key of keys)
+                if (d[section][key] !== undefined)
+                    layout[section][key] = copyJson(d[section][key]);
+        }
+        return layout;
+    }
+    function addCustomLayout(name, data) {
+        const cleanName = String(name || "").trim().slice(0, 48);
+        if (!cleanName) { customStatus = I18n.tr("Enter a name for this layout."); return false; }
+        const id = "custom-" + Date.now().toString(36);
+        const layout = { id, name: cleanName };
+        const sections = ["appearance", "bar", "dock", "launcher", "notifications", "control", "dashboard", "visualizer"];
+        const appearanceKeys = ["palette", "screenFrame", "frameWidth", "frameRadius", "mode", "roundness", "panelOpacity", "uiOpacity", "barOpacity", "popupOpacity", "switcherOpacity", "settingsOpacity", "blur", "materialStrength", "glassFrost", "finish", "blendPanels", "shadows", "motionStyle", "panelEffect", "pageEffect", "accentOverride"];
+        for (const section of sections) {
+            const input = data?.[section];
+            if (!input || typeof input !== "object" || Array.isArray(input)) continue;
+            layout[section] = {};
+            for (const key of Object.keys(input)) {
+                if (key === "__proto__" || (section === "appearance" && !appearanceKeys.includes(key))) continue;
+                if (section !== "appearance" && Settings.data[section][key] === undefined) continue;
+                layout[section][key] = copyJson(input[key]);
+            }
+        }
+        if (!layout.bar || !Object.keys(layout.bar).length) { customStatus = I18n.tr("That file is not a valid Flamenco layout."); return false; }
+        a.customLayouts = (customLayouts || []).concat([layout]);
+        customStatus = I18n.tr("Layout saved.");
+        return true;
+    }
+    function saveCustomLayout() {
+        if (addCustomLayout(customName, captureLayout(customName, ""))) customName = "";
+    }
+    function renameCustomLayout(id, name) {
+        const cleanName = String(name || "").trim().slice(0, 48);
+        if (!cleanName) { customStatus = I18n.tr("Enter a name for this layout."); return; }
+        a.customLayouts = customLayouts.map(layout => layout.id === id ? Object.assign({}, layout, { name: cleanName }) : layout);
+        customStatus = I18n.tr("Layout renamed.");
+    }
+    function deleteCustomLayout(id) {
+        a.customLayouts = customLayouts.filter(layout => layout.id !== id);
+        customStatus = I18n.tr("Layout deleted.");
+    }
+    function applyCustomLayout(layout) { applyPreset(layout); }
+    function importLayout(path) {
+        importPath = path;
+        Qt.callLater(() => importFile.reload());
+    }
+    function exportLayout(layout) {
+        exportingLayout = layout;
+        exportPicker.command = [Paths.bin, "pick", "save", Paths.home];
+        exportPicker.running = true;
+    }
+
+    FileView {
+        id: importFile
+        path: page.importPath
+        blockLoading: true
+        onLoaded: {
+            try {
+                const file = JSON.parse(text());
+                const data = file.format === "flamenco-layout" ? file.layout : file;
+                if (page.addCustomLayout(data?.name, data)) page.customStatus = I18n.tr("Layout imported.");
+            } catch (e) { page.customStatus = I18n.tr("Could not read that layout file."); }
+            page.importPath = "";
+        }
+        onLoadFailed: { page.customStatus = I18n.tr("Could not read that layout file."); page.importPath = ""; }
+    }
+    FileView { id: exportFile; blockLoading: true }
+    Process {
+        id: importPicker
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = text.trim();
+                if (path === "@none") page.customStatus = I18n.tr("No file chooser is available.");
+                else if (path) page.importLayout(path);
+            }
+        }
+    }
+    Process {
+        id: exportPicker
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = text.trim();
+                if (path === "@none") { page.customStatus = I18n.tr("No file chooser is available."); return; }
+                if (!path || !page.exportingLayout) return;
+                exportFile.path = path.endsWith(".json") ? path : path + ".json";
+                Qt.callLater(() => {
+                    exportFile.setText(JSON.stringify({ format: "flamenco-layout", version: 1, layout: page.exportingLayout }, null, 2) + "\n");
+                    page.customStatus = I18n.tr("Layout exported.");
+                    page.exportingLayout = null;
+                });
+            }
+        }
     }
 
     // bar / dock / launcher / notification layouts in one click
@@ -45,36 +153,6 @@ Page {
           dashboard: { style: "hub", placement: "bar", width: 560, panelSpacing: 1, defaultTab: "overview" },
           visualizer: { style: "bars", colors: "accent", motion: "smooth" },
           dock: { enabled: false }, launcher: { position: "center" }, notifications: { position: "top-right" } },
-        { id: "y2k", label: I18n.tr("Y2K"), icon: "auto_awesome", hint: I18n.tr("Chrome and pearl, hot pink and cyber cyan, bubbly"),
-          appearance: { palette: "y2k", mode: "dark", accentOverride: "", finish: "chrome", roundness: 1.5, panelOpacity: 0.9, screenFrame: false, blendPanels: false },
-          bar: { position: "top", style: "capsule", height: 40, border: true, workspaceStyle: "dots", batteryStyle: "pill", statsStyle: "rings", statsTemp: false, clockLayout: "inline", clockAlign: "center",
-                 left: ["launcher", "workspaces"], center: ["clock", "media"],
-                 right: ["tray", "network", "bluetooth", "audio", "battery", "notifications", "quicksettings"] },
-          dock: { enabled: true, autoHide: false, magnify: true }, launcher: { position: "center" }, notifications: { position: "top-right" } },
-        { id: "aero", label: I18n.tr("Frutiger Aero"), icon: "water_drop", hint: I18n.tr("Luminous sky glass, aquatic reflections, fresh green accents"),
-          appearance: { palette: "aero", mode: "light", accentOverride: "", finish: "gloss", materialStrength: 1.05, glassFrost: 0.8, roundness: 1.15,
-                        panelOpacity: 0.78, uiOpacity: 1, barOpacity: 0.8, popupOpacity: 0.9, switcherOpacity: 0.85, settingsOpacity: 1,
-                        blur: true, screenFrame: false, blendPanels: false, shadows: true, motionStyle: "smooth", panelEffect: "bloom", pageEffect: "slide" },
-          bar: { position: "bottom", style: "floating", height: 48, margin: 8, radius: 18, border: true, workspaceStyle: "apps", batteryStyle: "battery", statsStyle: "text", statsTemp: false, clockLayout: "stacked", clockAlign: "center", startIcon: "apps", startLabel: "",
-                 left: ["launcher", "taskbar"], center: [],
-                 right: ["tray", "network", "bluetooth", "audio", "battery", "clock", "notifications", "quicksettings"] },
-          control: { style: "cards", placement: "bar", align: "right", width: 460, columns: 2 },
-          dashboard: { style: "tabs", placement: "bar", defaultTab: "overview" },
-          visualizer: { style: "wave", colors: "ocean", motion: "smooth" },
-          dock: { enabled: false }, launcher: { position: "bottom-left" }, notifications: { position: "bottom-right" } },
-        { id: "liquidglass", label: I18n.tr("Liquid Glass"), icon: "water_drop", hint: I18n.tr("Frosted pearl glass, luminous contours, a quiet menu bar and floating dock"),
-          appearance: { palette: "glass", mode: "light", accentOverride: "", finish: "liquid", materialStrength: 0.9, glassFrost: 0.85, roundness: 1.25,
-                        panelOpacity: 0.76, uiOpacity: 1, barOpacity: 0.7, popupOpacity: 0.88, switcherOpacity: 0.8, settingsOpacity: 1,
-                        blur: true, screenFrame: false, blendPanels: false, shadows: true, motionStyle: "smooth", panelEffect: "bloom", pageEffect: "fade" },
-          bar: { position: "top", style: "attached", height: 36, margin: 0, radius: 18, border: false, hide: "never", workspaceStyle: "dots", batteryStyle: "pill", statsStyle: "text",
-                 statsTemp: false, clockLayout: "inline", clockAlign: "right", startIcon: "apps", startLabel: "",
-                 left: ["launcher", "window"], center: [],
-                 right: ["tray", "recording", "privacy", "battery", "network", "bluetooth", "audio", "quicksettings", "notifications", "clock"] },
-          control: { style: "pills", placement: "bar", align: "right", width: 460, columns: 2 },
-          dashboard: { style: "tabs", placement: "bar", defaultTab: "overview" },
-          visualizer: { style: "ribbon", colors: "accent", motion: "smooth" },
-          dock: { enabled: true, position: "bottom", style: "classic", autoHide: false, magnify: true, zoom: 0.35, indicator: "dot", border: true, opacity: 0.92, roundness: 1.15, margin: 12 },
-          launcher: { position: "center" }, notifications: { position: "top-right" } },
         { id: "unity", label: I18n.tr("Unity"), icon: "dock_to_left", hint: I18n.tr("Ubuntu Unity: a thin dark top panel, the launcher down the left with the Dash button, Ubuntu orange"),
           appearance: { palette: "unity", mode: "dark", accentOverride: "", roundness: 0.6, panelOpacity: 0.92, blur: true, screenFrame: false, blendPanels: false, shadows: true },
           // the Ubuntu font when it's installed (ttf-ubuntu-font-family, or Get themes → Fonts)
@@ -89,20 +167,6 @@ Page {
                   parts: { launcher: true, overview: true, clock: true, weather: true } },
           // the Dash opens next to the launcher, notifications (NotifyOSD) at the top right
           launcher: { position: "top-left", width: 760 }, notifications: { position: "top-right" } },
-        { id: "islands", label: I18n.tr("Islands"), icon: "view_column_2", hint: I18n.tr("Three floating islands: app icons per workspace, ring gauges, battery shape, stacked clock"),
-          bar: { position: "top", style: "islands", height: 40, workspaceStyle: "apps", batteryStyle: "battery", statsStyle: "rings", statsTemp: true, clockLayout: "stacked", clockAlign: "center",
-                 left: ["launcher", "separator", "workspaces", "window"], center: ["media", "visualizer"],
-                 right: ["sysstats", "separator", "recording", "privacy", "updates", "tray", "keyboard", "network", "bluetooth", "audio", "mic", "battery", "notifications", "quicksettings", "clock", "power"] },
-          dock: { enabled: false }, launcher: { position: "center" }, notifications: { position: "top-right" } },
-        { id: "modern", label: I18n.tr("Modern"), icon: "auto_awesome", hint: I18n.tr("Floating top bar, centered clock"),
-          bar: { position: "top", style: "floating", height: 40, workspaceStyle: "pills", batteryStyle: "pill", statsStyle: "text", statsTemp: false, clockLayout: "inline",
-                 left: ["launcher", "workspaces", "window"], center: ["clock", "media"],
-                 right: ["recording", "privacy", "updates", "tray", "sysstats", "keyboard", "network", "bluetooth", "audio", "mic", "battery", "notifications", "quicksettings", "power"] },
-          dock: { enabled: false }, launcher: { position: "center" }, notifications: { position: "top-right" } },
-        { id: "minimal", label: I18n.tr("Minimal"), icon: "remove", hint: I18n.tr("Slim islands, just the essentials"),
-          bar: { position: "top", style: "islands", height: 34, workspaceStyle: "dots", batteryStyle: "dot", statsStyle: "text", statsTemp: false, clockLayout: "inline",
-                 left: ["workspaces"], center: ["clock"], right: ["recording", "privacy", "updates", "tray", "network", "audio", "mic", "battery", "quicksettings"] },
-          dock: { enabled: false }, launcher: { position: "center" }, notifications: { position: "top-center" } },
         { id: "classic", label: I18n.tr("Classic"), icon: "desktop_windows", hint: I18n.tr("Taskbar at the bottom, Windows-style"),
           appearance: { screenFrame: false, blendPanels: false, roundness: 0.5 },
           bar: { position: "bottom", style: "attached", height: 44, margin: 0, radius: 0, border: true, hide: "never", hideOnOverview: false,
@@ -115,12 +179,7 @@ Page {
           bar: { position: "top", style: "attached", height: 32, workspaceStyle: "pills", batteryStyle: "outline", statsStyle: "text", statsTemp: false, clockLayout: "inline",
                  left: ["launcher", "window"], center: [],
                  right: ["recording", "privacy", "updates", "tray", "network", "bluetooth", "audio", "mic", "battery", "quicksettings", "clock", "notifications"] },
-          dock: { enabled: true, autoHide: false, magnify: true }, launcher: { position: "center" }, notifications: { position: "top-right" } },
-        { id: "vertical", label: I18n.tr("Vertical"), icon: "side_navigation", hint: I18n.tr("Side bar, more room for windows"),
-          bar: { position: "left", style: "floating", height: 44, workspaceStyle: "pills", batteryStyle: "vertical", statsStyle: "text", statsTemp: false, clockLayout: "inline",
-                 left: ["launcher", "workspaces"], center: [],
-                 right: ["recording", "privacy", "updates", "tray", "network", "audio", "mic", "battery", "clock", "notifications", "quicksettings", "power"] },
-          dock: { enabled: false }, launcher: { position: "bar" }, notifications: { position: "top-right" } }
+          dock: { enabled: true, autoHide: false, magnify: true }, launcher: { position: "center" }, notifications: { position: "top-right" } }
     ]
 
     function applyPreset(p) {
@@ -159,7 +218,7 @@ Page {
             a.materialStrength = 1;
         if (p.appearance?.glassFrost === undefined)
             a.glassFrost = 0.7;
-        // likewise the gloss / chrome finish and the rounder shapes of Aero and Y2K
+        // reset material and roundness settings when switching from older saved layouts
         if (p.appearance?.finish === undefined)
             a.finish = "flat";
         if (p.appearance?.roundness === undefined && ["y2k", "aero", "liquidglass", "unity"].includes(a.layoutPreset))
@@ -329,6 +388,70 @@ Page {
                     disabled: page.a.accentOverride === ""
                     onClicked: page.a.accentOverride = ""
                 }
+            }
+        }
+        SettingRow {
+            title: I18n.tr("Your layouts")
+            subtitle: I18n.tr("Save the current layout, or import and export layouts to share them.")
+            icon: "bookmark"
+            ColumnLayout {
+                spacing: 10
+                RowLayout {
+                    spacing: 8
+                    FTextField {
+                        id: customLayoutName
+                        Layout.fillWidth: true
+                        placeholder: I18n.tr("Layout name")
+                        text: page.customName
+                        onTextChanged: page.customName = text
+                        onAccepted: page.saveCustomLayout()
+                    }
+                    FButton { text: I18n.tr("Save current"); icon: "save"; variant: "tonal"; disabled: !page.customName.trim(); onClicked: page.saveCustomLayout() }
+                }
+                RowLayout {
+                    spacing: 8
+                    FButton {
+                        text: I18n.tr("Import layout")
+                        icon: "file_open"
+                        variant: "tonal"
+                        onClicked: { importPicker.command = [Paths.bin, "pick", "file", Paths.home]; importPicker.running = true; }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+                Repeater {
+                    model: page.customLayouts
+                    delegate: Rectangle {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        implicitHeight: actions.implicitHeight + 20
+                        radius: Theme.rMd
+                        color: Theme.surfaceHigh
+                        border.width: 1
+                        border.color: Theme.border
+                        ColumnLayout {
+                            id: actions
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 8
+                            RowLayout {
+                                FTextField {
+                                    id: renameField
+                                    Layout.fillWidth: true
+                                    text: modelData.name
+                                    placeholder: I18n.tr("Layout name")
+                                    onAccepted: page.renameCustomLayout(modelData.id, text)
+                                }
+                                FButton { text: I18n.tr("Rename"); icon: "edit"; variant: "tonal"; onClicked: page.renameCustomLayout(modelData.id, renameField.text) }
+                            }
+                            RowLayout {
+                                FButton { text: I18n.tr("Apply"); icon: "check"; variant: "tonal"; onClicked: page.applyCustomLayout(modelData) }
+                                FButton { text: I18n.tr("Export"); icon: "file_upload"; variant: "tonal"; onClicked: page.exportLayout(modelData) }
+                                FButton { text: I18n.tr("Delete"); icon: "delete"; variant: "tonal"; onClicked: page.deleteCustomLayout(modelData.id) }
+                            }
+                        }
+                    }
+                }
+                FText { visible: page.customStatus !== ""; text: page.customStatus; dim: true; wrapMode: Text.Wrap }
             }
         }
     }
