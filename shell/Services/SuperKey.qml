@@ -5,14 +5,14 @@ import Quickshell
 import Quickshell.Io
 import qs.Commons
 
-// Super pressed and let go on its own, for the overview (Settings → Overview).
+// Super pressed and let go on its own, for the launcher or overview.
 // `flamenco super-watch` reads the keyboards (it needs the input group) and
-// prints "tap"; shell.qml opens the overview on it.
+// prints "tap"; shell.qml opens the selected action.
 Singleton {
     id: root
 
     readonly property var cfg: Settings.data.overview
-    readonly property bool wanted: Settings.ready && cfg.enabled && cfg.superKey
+    readonly property bool wanted: Settings.ready && cfg.superKeyAction !== "off"
     // "" (off) | starting | ready | permission (not in the input group) | no-keyboard | failed
     property string status: ""
     signal tapped

@@ -209,7 +209,8 @@ Singleton {
             // Flamenco's overview, like GNOME's Activities: search, workspaces, windows, a dash
             property JsonObject overview: JsonObject {
                 property bool enabled: false
-                property bool superKey: true          // tap Super on its own to open it (`flamenco super-watch`)
+                property string superKeyAction: "launcher" // launcher | overview | off
+                property bool superKey: true          // legacy setting, migrated into superKeyAction
                 property real superHold: 0.6          // s: Super held longer than this isn't a tap
                 property bool workspaces: true        // workspace thumbnails along the top
                 property string dash: "auto"          // auto (when the dock is off) | always | never
@@ -253,12 +254,6 @@ Singleton {
                 property var tiles: []                // shown tiles in order; [] = all, in the default order
             }
 
-            // Plugins (~/.config/flamenco/plugins): the ones turned on, and each one's own settings
-            property JsonObject plugins: JsonObject {
-                property var enabled: []
-                property var config: ({})
-            }
-
             // Clipboard history (cliphist): the bar's clipboard button and the launcher's ";"
             property JsonObject clipboard: JsonObject {
                 property bool watch: true             // Flamenco records the history (wl-paste --watch cliphist store)
@@ -270,13 +265,6 @@ Singleton {
                 property bool previews: false         // pictures of the windows on the cards, where the compositor allows it
                 property string layout: "cards"       // cards | grid | list | icons | compact
                 property string look: "tonal"         // Material 3: tonal | filled | outlined
-            }
-
-            // Noctalia and DMS plugins turned on (Settings → Plugins (3rd party)): "noctalia/<id>", "dms/<id>"
-            property JsonObject thirdParty: JsonObject {
-                property var enabled: []
-                property bool checkUpdates: true      // look for newer versions once a day (a notification when there are)
-                property string notified: ""          // the updates last told about (not repeated)
             }
 
             // Package updates in the bar (`flamenco updates`)
@@ -756,7 +744,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 10
+    readonly property int currentVersion: 11
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -862,6 +850,10 @@ Singleton {
             // Theming or Get themes shows everywhere); "flamenco" was the old default
             if ((adapter.appearance.uiIcons || "flamenco") === "flamenco")
                 adapter.appearance.uiIcons = "apps";
+        }
+        if (v < 11) {
+            const o = adapter.overview;
+            o.superKeyAction = o.enabled ? (o.superKey ? "overview" : "off") : "launcher";
         }
         adapter.configVersion = currentVersion;
     }

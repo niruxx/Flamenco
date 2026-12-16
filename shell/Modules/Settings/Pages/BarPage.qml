@@ -9,16 +9,11 @@ Page {
     id: page
     title: I18n.tr("Bar")
     readonly property var b: Settings.data.bar
-    // built-in widgets, plus the bar widgets of plugins that are turned on
-    // (no Object.fromEntries: Quickshell's JavaScript doesn't have it)
+    // built-in widgets and user-defined shell commands
     readonly property var allWidgets: {
         const out = Object.assign({}, builtinWidgets);
-        for (const k in Plugins.barWidgets)
-            out[k] = Plugins.barWidgets[k].label + " (plugin)";
         for (const k in page.b.customs || {})
             out[k] = (page.b.customs[k].name || "Custom") + " (custom)";
-        for (const k in ThirdParty.barWidgets)
-            out[k] = ThirdParty.barWidgets[k].label;
         return out;
     }
     readonly property var builtinWidgets: ({

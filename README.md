@@ -187,8 +187,7 @@ Flamenco Shell is a complete desktop shell built with [Quickshell](https://quick
 | **📌 Dock** | Optional. **Classic** (your apps), **Panel** style (also a start button, the overview, a clock and the weather as pills, with dots under running apps) or **Unity** (Ubuntu Unity's launcher: along the whole edge, the Dash button first, apps on tiles lit in their icons' colors, white pips for open windows and an arrow for the one in front). Bottom, left or right edge; pinned and running apps, magnification, auto-hide, app names on hover, running indicators, and its size, spacing, background and corners |
 | **🧩 Desktop widgets** | Clock, weather, system stats, now playing, calendar (with your events), notes, **up next** (coming events), **greeting**, **photo frame** (a picture or a wallpaper slideshow), **battery**, **network**, **app shortcuts** and an audio **visualizer** on the desktop, under your windows. Drag them in from a sidebar opened from quick settings; move, resize or remove them; card, glass or bare style |
 | **✨ AI assistant** | A chat panel for Claude, OpenAI, Gemini, OpenRouter, or a local model in LM Studio or Ollama. Set up in **Settings → AI**; keys stay in your keyring |
-| **🧩 Plugins** | Bar widgets and launcher extensions from others or yourself, in `~/.config/flamenco/plugins`. Install from a git link, turn on in **Settings → Plugins**. See [docs/plugins.md](docs/plugins.md) |
-| **🔌 Noctalia & DMS plugins** | Run plugins made for Noctalia Shell 4 and DankMaterialShell: their bar widgets, panels, settings and background parts, in Flamenco's look. Browse both catalogs and install in **Settings → Plugins (3rd party)**, which checks each plugin and says what won't work. See [docs/third-party-plugins.md](docs/third-party-plugins.md) |
+| **🛡️ Download safety** | Settings → Antivirus reports ClamAV, Bubblewrap and virus-definition health, and lets you update definitions. UI downloads are scanned offline in an isolated sandbox; missing or stale scanners block installs, clean results require explicit confirmation, and executable or shell installer scripts are rejected. Third-party plugins are disabled and are not loaded |
 | **🖼️ Wallpaper** | A cover-flow switcher (3D carousel over the blurred picture, with its colors, search, shuffle and Wallhaven; or the classic grid). Animated transitions (Mosaic, Ripple, Sweep, Blinds, Circle, Wipe, Focus, Fade, or Mix) with soft edges and an accent glow, a blurred copy behind niri's overview, picker grid, auto-cycle, colors from wallpaper (matugen). **Live wallpapers**: videos (mp4, webm, mkv, mov) and GIFs in your folder play on the desktop, pausing in the Power saver profile or behind windows if you like; the **KDE Store** tab browses the store's Plasma wallpapers (the biggest picture, without a logo when there's a choice, saved to `kde-store/`); the switcher's **Live** tab finds more on Wikimedia Commons (no key), Pexels or Pixabay (free API keys), or downloads any link (`flamenco live`) |
 | **🔒 Lock screen** | PAM auth with password or **fingerprint** (enroll fingers in Settings), blurred wallpaper that clears as you unlock, media controls, auto-lock on idle and a screen-off timer (each with its own time on battery and plugged in), and idle sleep that suspends, hibernates or both. Can run any **SDDM greeter theme** as the lock screen, or hand off to a command such as `hyprlock` |
 | **👋 Session** | A welcome screen as you log in and a goodbye screen before logging out, restarting or shutting down: each can be turned off. Log out Flamenco's way or with niri's own "Exit niri?" prompt. After logging in the bar, dock and desktop widgets slide in one after another, at the speed you set (**Settings → Lock & Login → Session**) |
@@ -415,7 +414,7 @@ Change the Flamenco shortcuts in **Settings → Keyboard** (see [Keyboard & shor
 | `Mod+T` / `Mod+Return` | Terminal |
 | `Mod+O` | niri overview |
 | `Alt+Tab` / `Alt+Shift+Tab` | App switcher |
-| `Super` (tap) | Flamenco overview, once it's on in **Settings → Overview** |
+| `Super` (tap) | App launcher by default; choose the overview or turn it off in **Settings → Overview** |
 | `Mod+Q` | Close window |
 | `Mod+Shift+E` | Quit niri |
 
@@ -464,7 +463,7 @@ Rearrange, add or remove widgets in **Settings → Bar**. The same page sets the
 
 ### 🔭 Overview
 
-Turn it on in **Settings → Overview**. Then the start button opens it, and so does tapping Super on its own (Super with another key is still a shortcut). Type to search apps; with nothing typed you see this screen's workspaces along the top and the windows of the one showing. Click a window to go to it, middle-click or × to close it, or drag it onto a workspace to move it there. The dash at the bottom has your dock's pinned apps and the running ones (shown when the dock is off, or always). Escape closes it.
+Turn it on in **Settings → Overview**. Then the start button opens it. To use Super by itself for the overview, choose that action in **Settings → Overview → Super key**; by default, tapping Super opens the app launcher. Super with another key still works as a shortcut. Type to search apps; with nothing typed you see this screen's workspaces along the top and the windows of the one showing. Click a window to go to it, middle-click or × to close it, or drag it onto a workspace to move it there. The dash at the bottom has your dock's pinned apps and the running ones (shown when the dock is off, or always). Escape closes it.
 
 Tapping Super needs keyboard access: niri and Hyprland run shortcuts as soon as a key goes down, so they can't tell Super alone from Super+T. Flamenco reads the keyboard itself (`flamenco super-watch`), which needs you in the `input` group. The Settings page has a button for that. Being in that group lets any program you run read the keyboard, so it's only suggested once you turn the feature on.
 
@@ -715,30 +714,11 @@ Quick notes that save as you type, in `~/.local/share/flamenco/notes.json`.
 
 **In the panel:** keep several notes, show the Markdown preview, copy a note, or delete it.
 
-### 🧩 Plugins
+### 🛡️ Download safety
 
-Plugins add **bar widgets** and **launcher extensions** (a prefix, like `!`, that runs your script with what you type).
+Before a UI download can be installed, Flamenco scans the staged asset with ClamAV inside Bubblewrap, without network access. The scan is fail-closed: missing tools, scan errors, missing definitions, or definitions older than seven days block installation. A clean scan still requires a separate confirmation and is not a guarantee that an asset is safe. Shell and installer scripts found in archives are rejected and never run. Use **Settings → Antivirus** to check engine, sandbox, and definition status or update definitions.
 
-**Managing them:** **Settings → Plugins** installs one from a git address or a folder, turns it on or off, opens its folder, and removes it.
-- **Off by default:** a new plugin starts turned off, because a plugin runs with your permissions.
-- **Bar widgets:** once a plugin is on, its widget appears in **Settings → Bar** with "(plugin)" after its name.
-
-**Making one:** `flamenco plugins new my-plugin`, or **Create a plugin** on the same page, makes a working example to edit. [docs/plugins.md](docs/plugins.md) describes the manifest, the `api` object bar widgets get, and the launcher's JSON results.
-
-```sh
-flamenco plugins list
-flamenco plugins install https://github.com/someone/flamenco-some-plugin
-flamenco plugins new my-plugin
-flamenco plugins remove my-plugin
-```
-
-**Noctalia and DMS plugins:** **Settings → Plugins (3rd party)** browses Noctalia's and DMS's plugin catalogs, installs from them or from a git address, and turns plugins on. Flamenco runs their bar widgets, panels, settings and background parts through a compatibility layer, in its own look. Each plugin is checked and marked *should work*, *partly works* or *won't run*, with the reasons. Desktop widgets, control center buttons and launcher extensions from those shells don't run yet. See [docs/third-party-plugins.md](docs/third-party-plugins.md).
-
-```sh
-flamenco compat catalog noctalia
-flamenco compat install noctalia:pomodoro
-flamenco compat list
-```
+Third-party plugin execution and installation have been removed. Existing plugin files are left untouched but are not loaded.
 
 ### 📌 Dock
 
@@ -1357,7 +1337,6 @@ flamenco keys [show | --json]         # every key binding; show: the cheat sheet
 flamenco pick-color                   # pick a color on screen, copied as #rrggbb
 flamenco updates [--json]             # waiting package updates
 flamenco notepad                      # the notepad
-flamenco plugins list | new ID | install URL|FOLDER | remove ID   # plugins
 flamenco calendar events [--refresh]  # calendar events as JSON
 flamenco ai providers | models P | test P | ask TEXT… | key set|delete P   # AI connections
 flamenco net list | get UUID | set UUID --json SPEC | up|down|delete UUID | add-ethernet | add-wifi --json SPEC   # Wi-Fi and wired connections
@@ -1407,7 +1386,6 @@ tools/qmlcheck.py            static QML checks
 tools/screenshots.sh         regenerates docs/screenshots/
 tools/readme-assets.py       draws the README artwork in docs/assets/
 tools/gen-sounds.py          synthesizes the bundled sound theme in data/sounds/flamenco
-tools/compat-vendor.py       copies the Noctalia and DMS parts plugins need into shell/Compat
 ```
 
 <a id="development"></a>

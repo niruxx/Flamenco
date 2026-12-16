@@ -17,9 +17,6 @@ import qs.Modules.Notepad
 import qs.Modules.Clipboard
 import qs.Modules.Switcher
 import qs.Modules.Overview
-import qs.Modules.ThirdParty
-// registers the compatibility modules Noctalia and DMS plugins import (see Compat/CompatModules.qml)
-import qs.Compat
 import qs.Modules.Desktop
 import qs.Modules.Bar
 import qs.Modules.Dock
@@ -54,7 +51,6 @@ ShellRoot {
         Displays.screenCount;
         AutoMode.on;
         SuperKey.status;
-        ThirdParty.plugins;
         Clipboard.available;
         // its one-time shortcut additions (Super+L, Alt+Tab) run at startup, not only once Settings → Keyboard opens
         Keyboard.cfg;
@@ -109,7 +105,6 @@ ShellRoot {
     ClipboardPanel {}
     Switcher {}
     Overview {}
-    ThirdPartyPanel {}
     PowerMenu {}
     SessionOverlay {}
     SettingsWindow {}
@@ -159,8 +154,11 @@ ShellRoot {
     Connections {
         target: SuperKey
         function onTapped() {
-            if (!lock.locked)
-                Panels.toggle("overview", "");
+            if (lock.locked)
+                return;
+            const action = Settings.data.overview.superKeyAction;
+            const panel = action === "overview" && Settings.data.overview.enabled ? "overview" : "launcher";
+            Panels.toggle(panel, "");
         }
     }
 

@@ -87,8 +87,7 @@ LazyLoader {
             { id: "autostart", icon: "rocket_launch", label: I18n.tr("Auto-start"), comp: autostartC },
             { id: "flatpak", icon: "inventory_2", label: I18n.tr("Flatpak permissions"), comp: flatpakC },
             { id: "ai", icon: "auto_awesome", label: I18n.tr("AI"), comp: aiC },
-            { id: "plugins", icon: "extension", label: I18n.tr("Plugins"), comp: pluginsC },
-            { id: "thirdparty", icon: "deployed_code", label: I18n.tr("Plugins (3rd party)"), comp: thirdPartyC },
+            { id: "antivirus", icon: "shield", label: I18n.tr("Antivirus"), comp: antivirusC },
             { id: "firewall", icon: "shield", label: I18n.tr("Firewall"), comp: firewallC },
             { id: "keyring", icon: "key", label: I18n.tr("Keyring"), comp: keyringC },
             { id: "system", icon: "health_and_safety", label: I18n.tr("System check"), comp: systemC },
@@ -106,8 +105,8 @@ LazyLoader {
             { tint: "#ff9d6e", ids: ["keyboard", "pointer", "night", "printers", "screenshots"] },
             { tint: "#5fc9c2", ids: ["windows", "workspaces"] },
             { tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock", "boot"] },
-            { tint: "#e98fd0", ids: ["defaults", "autostart", "flatpak", "ai", "plugins", "thirdparty"] },
-            { tint: "#b8bcc8", ids: ["firewall", "keyring", "system", "about"] }
+            { tint: "#e98fd0", ids: ["defaults", "autostart", "flatpak", "ai"] },
+            { tint: "#b8bcc8", ids: ["antivirus", "firewall", "keyring", "system", "about"] }
         ]
         // one line under each page's name
         readonly property var descs: ({
@@ -120,7 +119,7 @@ LazyLoader {
                 windows: "Tiling or floating, gaps, borders", workspaces: "Names and behaviour",
                 network: "Wi-Fi, wired, VPN", accounts: "Calendars from the web", sharing: "Screen sharing and the file picker",
                 defaults: "Browser, files, terminal", autostart: "Apps at login", flatpak: "Flatpak permissions", ai: "The AI assistant",
-                plugins: "Flamenco plugins", thirdparty: "Noctalia and DMS plugins",
+                antivirus: "ClamAV download scanning",
                 users: "Your account and others", datetime: "Time zone and clock sync", firewall: "ufw or firewalld", keyring: "Passwords and secrets",
                 system: "What's installed and working", about: "This computer and Flamenco"
             })
@@ -244,8 +243,7 @@ LazyLoader {
         Component { id: pointerC; PointerPage {} }
         Component { id: networkC; NetworkPage {} }
         Component { id: aiC; AiPage {} }
-        Component { id: pluginsC; PluginsPage {} }
-        Component { id: thirdPartyC; ThirdPartyPage {} }
+        Component { id: antivirusC; AntivirusPage {} }
         Component { id: sharingC; ScreenSharingPage {} }
         Component { id: soundC; SoundPage {} }
         Component { id: firewallC; FirewallPage {} }

@@ -173,8 +173,6 @@ Variants {
                 updates: updatesC,
                 notepad: notepadC,
                 visualizer: visualizerC,
-                plugin: pluginC,
-                thirdparty: thirdPartyC,
                 separator: separatorC,
                 clipboard: clipboardC,
                 brightness: brightnessC,
@@ -207,8 +205,6 @@ Variants {
         Component { id: bluetoothC; StatusIcon { screenName: win.modelData.name; icon: BluetoothState.icon; barVisible: BluetoothState.available && barLevel < 3; detail: "bluetooth" } }
         Component { id: audioC; AudioIcon { screenName: win.modelData.name } }
         Component { id: micC; MicIndicator { screenName: win.modelData.name } }
-        Component { id: pluginC; PluginBarWidget { screenName: win.modelData.name } }
-        Component { id: thirdPartyC; ThirdPartyBarWidget { screenName: win.modelData.name } }
         Component { id: separatorC; Separator {} }
         Component { id: clipboardC; ClipboardButton { screenName: win.modelData.name } }
         Component { id: visualizerC; Visualizer { screenName: win.modelData.name } }

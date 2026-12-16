@@ -30,9 +30,7 @@
   flamenco clipboard           open the clipboard history
   flamenco switcher next|prev  the app switcher (Alt+Tab)
   flamenco super-watch         print "tap" when Super is pressed on its own (used by the overview)
-  flamenco plugins list | new ID | install GIT_URL|FOLDER | remove ID   bar widgets and launcher extensions
-  flamenco compat list | catalog noctalia|dms | install noctalia:ID|dms:ID|GIT_URL|FOLDER | update KEY|all | remove KEY
-                               Noctalia and DMS plugins (Settings → Plugins (3rd party))
+  flamenco antivirus status [--json] | update   ClamAV and isolated download scanning
   flamenco notepad              open the notepad
   flamenco updates [--json]     waiting package updates (repo, AUR, Flatpak)
   flamenco pick-color           pick a color on screen (copied as #rrggbb)
@@ -55,8 +53,9 @@
   flamenco autostart list | set ID on|off | add APP_ID | add-command NAME CMD | remove ID | run
   flamenco defaults get | set CATEGORY APP_ID   default browser, file manager, terminal…
   flamenco terminal get | set COMMAND…   the terminal (and the Mod+T / Mod+Return keys that open it)
-  flamenco plymouth status [--json] | set THEME | test THEME [SECONDS] | get STORE_ID [N] | install ARCHIVE | remove THEME
+  flamenco plymouth status [--json] | set THEME | test THEME [SECONDS] | prepare STORE_ID [N] | prepare-file ARCHIVE | commit TOKEN | remove THEME
                                the boot splash (Settings → Boot splash)
+  flamenco antivirus status [--json] | update   ClamAV and isolated download scanning
   flamenco about [--json]      system information
   flamenco list-themes [--json]  installed icon/cursor/GTK/Qt-style/Kvantum/SDDM themes
   flamenco doctor [--json]
@@ -66,8 +65,8 @@
   flamenco users list | name "Full Name" | avatar PICTURE | password [USER] | add USER "Name" [--admin] | remove USER | admin USER on|off
                                your account and (as an administrator) the other accounts; root steps ask for sudo
   flamenco bar toggle|show|hide | mode never|auto|windows   hide the bar (by hand, automatically, or while windows are open)
-  flamenco live search SOURCE [QUERY] [PAGE] | get URL | key SOURCE [--clear] | keys | poster VIDEO
-                               live (video) wallpapers: find them online (wikimedia, pexels, pixabay), download, API keys
+  flamenco live search SOURCE [QUERY] [PAGE] | prepare URL | commit TOKEN | key SOURCE [--clear] | keys | poster VIDEO
+                               live (video) wallpapers: find them online (wikimedia, pexels, pixabay), API keys
   flamenco open-url URL | open-with DESKTOP_ID URL | browser-picker on|off
                                ask which browser opens a link
   flamenco qr TEXT | --wifi    a QR code (SVG) of the text, or of this Wi-Fi network
@@ -81,7 +80,7 @@
                                find, pair (with passkey / PIN questions as JSON lines), connect and forget devices
   flamenco devices watch | open /dev/DISK | eject /dev/DISK
                                drives and accessories plugged in or taken out (JSON lines); open or safely remove a drive
-  flamenco get search KIND [QUERY] [PAGE] [SORT] | install KIND ID [FILE] | remove KIND ID | list
+  flamenco get search KIND [QUERY] [PAGE] [SORT] | prepare KIND ID [FILE] | commit TOKEN | remove KIND ID | list
                                get new icon, cursor and GTK themes, color schemes, wallpapers (KDE Store) and fonts (Fontsource)
   flamenco logs [-f]           show the shell's log (~/.cache/flamenco/shell.log)
 """
@@ -97,6 +96,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 VERSION = "0.62.0"
@@ -4614,31 +4614,38 @@ def cmd_updates(args: list[str]) -> int:
 # <wallpaper folder>/wallhaven and print its path.
 
 def cmd_wallhaven(args: list[str]) -> int:
-    import urllib.request
-    if args[:1] != ["get"] or len(args) < 2:
-        die("usage: flamenco wallhaven get IMAGE_URL")
-    url = args[1]
-    if not re.fullmatch(r"https://w\.wallhaven\.cc/full/[0-9a-z]{2}/wallhaven-[0-9a-z]+\.(jpg|jpeg|png|webp)", url):
-        die("not a Wallhaven image address")
-    try:
-        wp = json.loads((CONFIG_DIR / "settings.json").read_text()).get("wallpaper", {}).get("dir") or "~/Pictures/Wallpapers"
-    except (OSError, ValueError):
-        wp = "~/Pictures/Wallpapers"
-    folder = Path(os.path.expanduser(wp)) / "wallhaven"
-    folder.mkdir(parents=True, exist_ok=True)
-    dest = folder / url.rsplit("/", 1)[1]
-    if not dest.exists():
-        tmp = dest.with_suffix(dest.suffix + ".part")
+    sub = args[0] if args else ""
+    if sub == "prepare" and len(args) == 2:
+        import tempfile
+        url = args[1]
+        if not re.fullmatch(r"https://w\.wallhaven\.cc/full/[0-9a-z]{2}/wallhaven-[0-9a-z]+\.(jpg|jpeg|png|webp)", url):
+            die("not a Wallhaven image address")
+        filename = url.rsplit("/", 1)[1]
+        with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
+            data = Path(tmp) / "files"
+            data.mkdir()
+            get_download(url, data / filename, 100 * 1024 * 1024)
+            antivirus_scan(data)
+            print(json.dumps(pending_download_create("wallhaven", filename, data, {"filename": filename})))
+        return 0
+    if sub == "commit" and len(args) == 2:
+        data, metadata = pending_download_get(args[1], "wallhaven")
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "flamenco-shell"})
-            with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
-                shutil.copyfileobj(r, f)
-            tmp.replace(dest)
-        except Exception as e:
-            tmp.unlink(missing_ok=True)
-            die(f"download failed: {ai_http_error(e)}")
-    print(dest)
-    return 0
+            wp = json.loads((CONFIG_DIR / "settings.json").read_text()).get("wallpaper", {}).get("dir") or "~/Pictures/Wallpapers"
+        except (OSError, ValueError):
+            wp = "~/Pictures/Wallpapers"
+        folder = Path(os.path.expanduser(wp)) / "wallhaven"
+        folder.mkdir(parents=True, exist_ok=True)
+        dest = folder / metadata["filename"]
+        if not dest.exists():
+            shutil.move(str(data / metadata["filename"]), str(dest))
+        pending_download_discard(args[1])
+        print(dest)
+        return 0
+    if sub == "discard" and len(args) == 2:
+        pending_download_discard(args[1])
+        return 0
+    die("usage: flamenco wallhaven prepare IMAGE_URL | commit TOKEN | discard TOKEN")
 
 
 # ─────────────────────────────── users ───────────────────────────────────────
@@ -5178,48 +5185,38 @@ def live_poster(video: Path) -> Path | None:
     return out if out.is_file() and out.stat().st_size > 0 else None
 
 
-def live_get(url: str) -> Path:
+def live_prepare(url: str) -> dict:
+    import tempfile
     import urllib.parse
-    import urllib.request
-    u = urllib.parse.urlparse(url)
-    if u.scheme not in ("https", "http") or not u.netloc:
-        die("not a web address (https://…)")
-    folder = wallpaper_dir() / "live"
-    folder.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    try:
-        r = urllib.request.urlopen(req, timeout=60)
-    except Exception as e:
-        die(f"download failed: {ai_http_error(e)}")
-    with r:
-        ctype = r.headers.get_content_type()
-        name = Path(urllib.parse.unquote(u.path)).name
-        ext = Path(name).suffix.lower()
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        die("live wallpaper downloads must use an https address")
+    with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
+        data = Path(tmp) / "files"
+        data.mkdir()
+        downloaded = data / "download"
+        name, content_type = get_download(url, downloaded, LIVE_MAX_BYTES, return_content_type=True)
+        ext = Path(urllib.parse.unquote(parsed.path)).suffix.lower()
         if ext not in LIVE_EXTS:
-            ext = LIVE_TYPES.get(ctype, "")
+            ext = Path(name).suffix.lower()
+        if ext not in LIVE_EXTS:
+            ext = LIVE_TYPES.get(content_type, "")
             if not ext:
-                die(f"that isn't a video or a GIF ({ctype}); live wallpapers are mp4, webm, mkv, mov or gif")
-            name = (Path(name).stem or "live") + ext
-        stem = re.sub(r"[^\w.-]+", "-", Path(name).stem).strip("-.")[:80] or "live"
-        size = int(r.headers.get("Content-Length") or 0)
-        if size > LIVE_MAX_BYTES:
-            die(f"too big ({size // 1048576} MB; the limit is {LIVE_MAX_BYTES // 1048576} MB)")
-        dest = folder / (stem + ext)
-        if dest.exists():
-            return dest
-        tmp = dest.with_name(dest.name + ".part")
-        got = 0
-        try:
-            with open(tmp, "wb") as f:
-                while chunk := r.read(1 << 16):
-                    got += len(chunk)
-                    if got > LIVE_MAX_BYTES:
-                        raise ValueError(f"too big (over {LIVE_MAX_BYTES // 1048576} MB)")
-                    f.write(chunk)
-            tmp.replace(dest)
-        except Exception as e:
-            tmp.unlink(missing_ok=True)
-            die(f"download failed: {ai_http_error(e)}")
+                die(f"that isn't a video or a GIF ({content_type}); live wallpapers are mp4, webm, mkv, mov or gif")
+        stem = re.sub(r"[^\w.-]+", "-", Path(name or parsed.path).stem).strip("-.")[:80] or "live"
+        filename = stem + ext
+        downloaded.rename(data / filename)
+        antivirus_scan(data)
+        return pending_download_create("live", filename, data, {"filename": filename})
+
+
+def live_commit(token: str) -> Path:
+    data, metadata = pending_download_get(token, "live")
+    dest = wallpaper_dir() / "live" / metadata["filename"]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not dest.exists():
+        shutil.move(str(data / metadata["filename"]), str(dest))
+    pending_download_discard(token)
     if dest.suffix != ".gif":
         live_poster(dest)
     return dest
@@ -5239,8 +5236,14 @@ def cmd_live(args: list[str]) -> int:
             res = {"results": [], "more": False, "error": f"{LIVE_SOURCES[src]['name']}: {ai_http_error(e)}"}
         print(json.dumps(res))
         return 0
-    if sub == "get" and len(args) > 1:
-        print(live_get(args[1]))
+    if sub == "prepare" and len(args) > 1:
+        print(json.dumps(live_prepare(args[1])))
+        return 0
+    if sub == "commit" and len(args) == 2:
+        print(live_commit(args[1]))
+        return 0
+    if sub == "discard" and len(args) == 2:
+        pending_download_discard(args[1])
         return 0
     if sub == "key" and len(args) > 1:
         src = args[1]
@@ -5264,7 +5267,7 @@ def cmd_live(args: list[str]) -> int:
             die("couldn't make a still (is ffmpeg installed?)")
         print(p)
         return 0
-    die("usage: flamenco live search SOURCE [QUERY] [PAGE] | get URL | key SOURCE [--clear] | keys | poster VIDEO")
+    die("usage: flamenco live search SOURCE [QUERY] [PAGE] | prepare URL | commit TOKEN | discard TOKEN | key SOURCE [--clear] | keys | poster VIDEO")
 
 
 # ─────────────────────────────── region & language ───────────────────────────
@@ -5897,6 +5900,8 @@ def dev_records(stream):
 def dev_watch(stdin: bool = False) -> int:
     import select
     import threading
+    import time
+    import time
     import queue
     out = lambda e: print(json.dumps(e), flush=True)
     fixed = set()
@@ -6102,24 +6107,6 @@ def get_palettes(query: str, page: int) -> dict:
     return {"results": items[(page - 1) * per: page * per], "more": page * per < len(items), "total": len(items)}
 
 
-def get_install_palette(sid: str) -> dict:
-    if not GET_NAME.match(sid):
-        die("not a theme id")
-    repo = compat_repo(THEME_REGISTRY)
-    try:
-        t = json.loads((repo / "themes" / sid / "theme.json").read_text())
-    except (OSError, ValueError):
-        die(f"no theme {sid!r} in the registry")
-    pal = dms_palette(t)
-    PALETTE_DIR.mkdir(parents=True, exist_ok=True)
-    f = PALETTE_DIR / f"{sid}.json"
-    f.write_text(json.dumps(pal, indent=1) + "\n")
-    m = get_manifest()
-    m.setdefault("palettes", {})[sid] = {"name": pal["name"], "names": ["x-" + sid], "paths": [str(f)], "file": "theme.json"}
-    get_manifest_save(m)
-    return {"installed": True, "names": ["x-" + sid], "paths": [str(f)], "skipped": []}
-
-
 def palettes_list() -> dict:
     """Saved palettes (~/.config/flamenco/palettes/*.json) for the shell: {"x-ID": {name, dark, light}}."""
     out = {}
@@ -6298,7 +6285,7 @@ def get_fonts(query: str, page: int, category: str) -> dict:
     return {"results": out, "more": page * per < len(fonts), "total": len(fonts)}
 
 
-def get_download(url: str, dest: Path, limit: int = GET_MAX_DOWNLOAD) -> str:
+def get_download(url: str, dest: Path, limit: int = GET_MAX_DOWNLOAD, return_content_type: bool = False) -> str | tuple[str, str]:
     """Saves `url` to `dest`; gives back the file name the server suggested."""
     import urllib.parse
     import urllib.request
@@ -6314,6 +6301,7 @@ def get_download(url: str, dest: Path, limit: int = GET_MAX_DOWNLOAD) -> str:
     except Exception as e:
         die(f"download failed: {ai_http_error(e)}")
     with r:
+        content_type = r.headers.get_content_type()
         if int(r.headers.get("Content-Length") or 0) > limit:
             die(f"too big (the limit is {limit // 1048576} MB)")
         cd = r.headers.get("Content-Disposition") or ""
@@ -6326,7 +6314,8 @@ def get_download(url: str, dest: Path, limit: int = GET_MAX_DOWNLOAD) -> str:
                 if got > limit:
                     die(f"too big (over {limit // 1048576} MB)")
                 f.write(chunk)
-    return Path(name).name
+    result = Path(name).name
+    return (result, content_type) if return_content_type else result
 
 
 def get_unpack(archive: Path, name: str, into: Path) -> None:
@@ -6448,6 +6437,290 @@ def get_place(src: Path, dest_dir: Path, owned: set[str]) -> Path | None:
     dest_dir.mkdir(parents=True, exist_ok=True)
     shutil.move(str(src), str(dest))
     return dest
+
+
+def get_prepare(kind: str, sid: str, n: int = 0) -> dict:
+    import hashlib
+    import tempfile
+    import urllib.parse
+    if kind == "fonts":
+        fonts = {f["id"]: f for f in get_font_list()}
+        font = fonts.get(sid)
+        if not font:
+            die(f"no font {sid!r} on Fontsource")
+        styles = ["normal"] + (["italic"] if "italic" in (font.get("styles") or []) else [])
+        weights = [int(w) for w in font.get("weights") or [400] if str(w).isdigit()][:9]
+        with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
+            data = Path(tmp) / "files"
+            data.mkdir()
+            for weight in weights:
+                for style in styles:
+                    name = f"{sid}-latin-{weight}-{style}.ttf"
+                    get_download(f"https://cdn.jsdelivr.net/fontsource/fonts/{sid}@latest/latin-{weight}-{style}.ttf", data / name, 20 * 1024 * 1024)
+                    if (data / name).read_bytes()[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
+                        die("Fontsource sent something that isn't a font")
+            antivirus_scan(data)
+            result = pending_download_create("get:fonts", str(font.get("family", sid)), data, {"id": sid, "category": font.get("category", "")})
+            return result
+    if kind == "palettes":
+        if not GET_NAME.match(sid):
+            die("not a theme id")
+        repo = compat_repo(THEME_REGISTRY)
+        theme_file = repo / "themes" / sid / "theme.json"
+        try:
+            theme = json.loads(theme_file.read_text())
+        except (OSError, ValueError):
+            die(f"no theme {sid!r} in the registry")
+        with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
+            data = Path(tmp) / "files"
+            data.mkdir()
+            shutil.copyfile(theme_file, data / "theme.json")
+            antivirus_scan(data)
+            return pending_download_create("get:palettes", str(theme.get("name") or sid), data, {"id": sid})
+    if kind not in GET_KINDS or kind == "plymouth":
+        die(f"can't prepare a download of {kind}")
+    if not sid.isdigit():
+        die("not a KDE Store id")
+    item_data = live_fetch_json(f"{GET_OCS}/{sid}?" + urllib.parse.urlencode({"format": "json"})).get("data") or []
+    item = item_data[0] if isinstance(item_data, list) else item_data
+    if not item:
+        die("not found in the KDE Store")
+    files = get_files(item)
+    if not files:
+        die("it has no files to download")
+    file = next((x for x in files if x["n"] == n), None) if n else get_pick(kind, files)
+    if not file:
+        die(f"it has no file {n}")
+    with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
+        tmp = Path(tmp)
+        archive = tmp / "download"
+        name = get_download(file["url"], archive) or file["name"]
+        if file["md5"] and re.fullmatch(r"[0-9a-fA-F]{32}", file["md5"]):
+            digest = hashlib.md5(archive.read_bytes()).hexdigest().lower()
+            if digest != file["md5"].lower():
+                die("the download doesn't match the store's checksum: not installed")
+        antivirus_scan(archive)
+        data = tmp / "files"
+        if kind in ("colors", "wallpapers") and name.lower().endswith(".colors" if kind == "colors" else GET_IMAGES):
+            data.mkdir()
+            shutil.move(str(archive), str(data / Path(name).name))
+        else:
+            get_unpack(archive, name, data)
+        get_safe_links(data)
+        reject_install_scripts(data)
+        antivirus_scan(data)
+        found = get_find(kind, data)
+        if not found:
+            die({"icons": "no icon theme (a folder with an index.theme) in that download",
+                 "cursors": "no cursor theme (a folder with cursors/) in that download",
+                 "gtk": "no GTK 3/4 theme in that download",
+                 "colors": "no .colors file in that download",
+                 "wallpapers": "no picture in that download"}[kind])
+        return pending_download_create(
+            "get:" + kind, get_plain(item.get("name"), 80), data,
+            {"id": sid, "file": file["name"], "version": str(item.get("version") or ""),
+             "changed": str(item.get("changed") or "")},
+        )
+
+
+def get_commit(token: str) -> dict:
+    stage, metadata = pending_download_get(token)
+    kind = str(metadata.get("kind", "")).removeprefix("get:")
+    stage, metadata = pending_download_get(token, "get:" + kind)
+    sid = str(metadata.get("id", ""))
+    data = stage
+    if kind == "fonts":
+        dest = XDG_DATA / "fonts" / "flamenco" / sid
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.mkdir(parents=True)
+        names = []
+        for src in sorted(data.iterdir()):
+            if src.is_file() and src.suffix.lower() == ".ttf":
+                shutil.move(str(src), str(dest / src.name))
+                names.append(src.stem)
+        if not names:
+            die("prepared font files are missing")
+        if shutil.which("fc-cache"):
+            subprocess.run(["fc-cache", "-f", str(dest)], capture_output=True, timeout=120)
+        family = metadata["label"]
+        manifest = get_manifest()
+        manifest.setdefault("fonts", {})[sid] = {"name": family, "names": [family], "paths": [str(dest)], "file": f"{len(names)} files"}
+        get_manifest_save(manifest)
+        result = {"installed": True, "names": [family], "paths": [str(dest)], "skipped": []}
+    elif kind == "palettes":
+        try:
+            theme = json.loads((data / "theme.json").read_text())
+        except (OSError, ValueError):
+            die("prepared palette data is missing")
+        palette = dms_palette(theme)
+        PALETTE_DIR.mkdir(parents=True, exist_ok=True)
+        dest = PALETTE_DIR / f"{sid}.json"
+        dest.write_text(json.dumps(palette, indent=1) + "\n")
+        manifest = get_manifest()
+        manifest.setdefault("palettes", {})[sid] = {"name": palette["name"], "names": ["x-" + sid], "paths": [str(dest)], "file": "theme.json"}
+        get_manifest_save(manifest)
+        result = {"installed": True, "names": ["x-" + sid], "paths": [str(dest)], "skipped": []}
+    else:
+        found = get_find(kind, data)
+        if not found:
+            die("prepared theme files are missing")
+        manifest = get_manifest()
+        owned = {p for e in manifest.get(kind, {}).values() for p in e.get("paths", [])}
+        placed, skipped = [], []
+        for src in found:
+            dest = get_place(src, get_dirs()[kind], owned)
+            (placed if dest else skipped).append(dest or src.name)
+        if not placed:
+            die("already there from somewhere else (not replaced): " + ", ".join(str(s) for s in skipped))
+        names = [p.name if kind in ("icons", "cursors", "gtk") else p.stem if kind == "colors" else p.name for p in placed]
+        manifest.setdefault(kind, {})[sid] = {"name": metadata["label"], "names": names, "paths": [str(p) for p in placed],
+                                               "file": metadata["file"], "version": metadata["version"], "changed": metadata["changed"]}
+        get_manifest_save(manifest)
+        result = {"installed": True, "names": names, "paths": [str(p) for p in placed], "skipped": [str(s) for s in skipped]}
+    pending_download_discard(token)
+    return result
+
+
+ANTIVIRUS_DB = Path("/var/lib/clamav")
+ANTIVIRUS_MAX_DB_AGE = 7 * 24 * 60 * 60
+PENDING_DOWNLOADS = XDG_CACHE / "flamenco" / "pending-downloads"
+
+
+def antivirus_status() -> dict:
+    scanner, sandbox, updater = (shutil.which(x) for x in ("clamscan", "bwrap", "freshclam"))
+    databases = [p for p in ANTIVIRUS_DB.glob("*") if p.is_file() and p.suffix in (".cvd", ".cld")]
+    newest = max((p.stat().st_mtime for p in databases), default=0)
+    age = max(0, int(time.time() - newest)) if newest else None
+    version = ""
+    if scanner:
+        try:
+            p = subprocess.run([scanner, "--version"], capture_output=True, text=True, timeout=10)
+            version = (p.stdout or p.stderr).strip().splitlines()[0] if p.returncode == 0 else ""
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    ready = bool(scanner and sandbox and databases and age is not None and age <= ANTIVIRUS_MAX_DB_AGE and version)
+    return {
+        "ready": ready, "scanner": bool(scanner), "sandbox": bool(sandbox), "updater": bool(updater),
+        "version": version, "databaseCount": len(databases), "databaseAgeSeconds": age,
+        "databaseCurrent": bool(age is not None and age <= ANTIVIRUS_MAX_DB_AGE),
+        "daemon": systemctl_state("clamav-daemon.service"),
+        "updaterService": systemctl_state("clamav-freshclam.service"),
+        "maxDatabaseAgeDays": 7,
+    }
+
+
+def antivirus_scan(path: Path) -> None:
+    st = antivirus_status()
+    if not st["scanner"]:
+        die(f"ClamAV isn't installed ({install_hint('clamav')})")
+    if not st["sandbox"]:
+        die(f"Bubblewrap isn't installed ({install_hint('bubblewrap')})")
+    if not st["databaseCount"]:
+        die("ClamAV virus definitions are missing; update them in Settings → Antivirus")
+    if not st["databaseCurrent"]:
+        die("ClamAV virus definitions are more than 7 days old; update them in Settings → Antivirus")
+    if not st["version"]:
+        die("ClamAV couldn't start; check its installation and virus definitions")
+    try:
+        target = path.resolve(strict=True)
+    except OSError as e:
+        die(f"can't scan download: {e}")
+    cmd = [
+        shutil.which("bwrap"), "--unshare-all", "--die-with-parent", "--new-session",
+        "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+        "--chdir", "/tmp", "--",
+        shutil.which("clamscan"), "--no-summary", "--recursive=yes", "--scan-archive=yes",
+        "--max-filesize=0", "--max-scansize=0", "--max-files=250000", "--max-recursion=100",
+        "--", str(target),
+    ]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        die(f"isolated ClamAV scan failed: {e}")
+    if result.returncode == 1:
+        die("ClamAV found a threat; the download was blocked" + (": " + result.stdout.strip().splitlines()[-1] if result.stdout.strip() else ""))
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip().splitlines()
+        die("isolated ClamAV scan failed" + (": " + detail[-1] if detail else f" (exit {result.returncode})"))
+
+
+def reject_install_scripts(root: Path) -> None:
+    """Never install executable or shell-script payloads from downloaded archives."""
+    shell_suffixes = {".sh", ".bash", ".zsh", ".fish", ".command"}
+    for path in root.rglob("*"):
+        if not path.is_file() or path.is_symlink():
+            continue
+        try:
+            mode = path.stat().st_mode
+            with path.open("rb") as f:
+                first = f.readline(512).lower()
+        except OSError as e:
+            die(f"can't inspect downloaded file {path.name}: {e}")
+        if path.suffix.lower() in shell_suffixes or mode & 0o111 or first.startswith(b"#!") and any(
+            interpreter in first for interpreter in (b"/sh", b"/bash", b"/zsh", b"/fish", b"env sh", b"env bash")
+        ):
+            die(f"download contains an executable or shell install script ({path.name}); it was not installed")
+
+
+def pending_download_dir() -> Path:
+    PENDING_DOWNLOADS.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(PENDING_DOWNLOADS, 0o700)
+    for d in PENDING_DOWNLOADS.iterdir():
+        try:
+            if d.is_dir() and not d.is_symlink() and time.time() - d.stat().st_mtime > 24 * 60 * 60:
+                shutil.rmtree(d)
+        except OSError:
+            continue
+    return PENDING_DOWNLOADS
+
+
+def pending_download_create(kind: str, label: str, data: Path, metadata: dict) -> dict:
+    import secrets
+    token = secrets.token_urlsafe(24)
+    dest = pending_download_dir() / token
+    dest.mkdir(mode=0o700)
+    shutil.move(str(data), str(dest / "data"))
+    (dest / "metadata.json").write_text(json.dumps({"kind": kind, "label": label, **metadata}) + "\n")
+    return {"token": token, "kind": kind, "label": label, "scan": "clean"}
+
+
+def pending_download_get(token: str, kind: str = "") -> tuple[Path, dict]:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", token):
+        die("invalid or expired download confirmation")
+    d = pending_download_dir() / token
+    try:
+        if d.is_symlink() or not d.is_dir() or time.time() - d.stat().st_mtime > 24 * 60 * 60:
+            die("download confirmation expired; download it again")
+        metadata = json.loads((d / "metadata.json").read_text())
+    except (OSError, ValueError):
+        die("download confirmation expired; download it again")
+    if (kind and metadata.get("kind") != kind) or not (d / "data").exists():
+        die("download confirmation doesn't match this item")
+    return d / "data", metadata
+
+
+def pending_download_discard(token: str) -> None:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", token):
+        die("invalid download confirmation")
+    d = pending_download_dir() / token
+    if d.is_symlink():
+        die("invalid download confirmation")
+    if d.exists():
+        shutil.rmtree(d)
+
+
+def cmd_antivirus(args: list[str]) -> int:
+    sub = args[0] if args else "status"
+    if sub == "status":
+        st = antivirus_status()
+        print(json.dumps(st) if "--json" in args else "\n".join(f"{k}: {v}" for k, v in st.items()))
+        return 0
+    if sub == "update":
+        if not shutil.which("freshclam"):
+            die(f"freshclam isn't installed ({install_hint('clamav')})")
+        return privileged(["freshclam"])
+    die("usage: flamenco antivirus status [--json] | update")
 
 
 def get_install_ocs(kind: str, sid: str, n: int) -> dict:
@@ -6580,8 +6853,8 @@ def cmd_get(args: list[str]) -> int:
     if sub == "palettes":
         print(json.dumps(palettes_list()))
         return 0
-    if sub not in ("search", "install", "remove") or kind not in GET_KINDS:
-        die("usage: flamenco get search KIND [QUERY] [PAGE] [SORT|CATEGORY] | install KIND ID [FILE] | remove KIND ID | list | kinds\n"
+    if sub not in ("search", "prepare", "commit", "discard", "install", "remove") or (sub in ("search", "prepare", "remove", "install") and kind not in GET_KINDS):
+        die("usage: flamenco get search KIND [QUERY] [PAGE] [SORT|CATEGORY] | prepare KIND ID [FILE] | commit TOKEN | discard TOKEN | remove KIND ID | list | kinds\n"
             "  KIND: " + ", ".join(GET_KINDS) + "; SORT (store): rating, downloads, new; CATEGORY (fonts): sans-serif, serif, monospace, display, handwriting")
     if sub == "search":
         query = args[2] if len(args) > 2 else ""
@@ -6593,17 +6866,26 @@ def cmd_get(args: list[str]) -> int:
             res = {"results": [], "more": False, "error": f"{({'fonts': 'Fontsource', 'palettes': 'The theme registry'}).get(kind, 'KDE Store')}: {ai_http_error(e)}"}
         print(json.dumps(res))
         return 0
+    if sub == "commit" and len(args) == 2:
+        print(json.dumps(get_commit(args[1])))
+        return 0
+    if sub == "discard" and len(args) == 2:
+        pending_download_discard(args[1])
+        return 0
+    if sub == "prepare":
+        if len(args) < 3:
+            die("usage: flamenco get prepare KIND ID [FILE]")
+        n = int(args[3]) if len(args) > 3 and args[3].isdigit() else 0
+        print(json.dumps(get_prepare(kind, args[2], n)))
+        return 0
     if len(args) < 3:
         die(f"usage: flamenco get {sub} KIND ID")
     if sub == "remove":
         print(json.dumps(get_remove(kind, args[2])))
         return 0
-    if kind == "plymouth":
-        die("boot splashes install as root: use `flamenco plymouth get ID` (or Settings → Boot splash)")
-    n = int(args[3]) if len(args) > 3 and args[3].isdigit() else 0
-    res = get_install_font(args[2]) if kind == "fonts" else get_install_palette(args[2]) if kind == "palettes" else get_install_ocs(kind, args[2], n)
-    print(json.dumps(res))
-    return 0
+    if sub == "install":
+        die("direct installation is disabled; prepare the download, review the clean scan, then confirm it in Settings")
+    die("direct installation is disabled; prepare the download, review the clean scan, then confirm it in Settings")
 
 
 # ─────────────────────────────── boot splash (Plymouth) ──────────────────────
@@ -6815,6 +7097,68 @@ def plymouth_place(found: list[Path], sid: str, label: str, version: str = "") -
     return 0
 
 
+def plymouth_prepare(sid: str, n: int = 0) -> dict:
+    import hashlib
+    import tempfile
+    import urllib.parse
+    if not sid.isdigit():
+        die("not a KDE Store id")
+    items = live_fetch_json(f"{GET_OCS}/{sid}?" + urllib.parse.urlencode({"format": "json"})).get("data") or []
+    item = items[0] if isinstance(items, list) else items
+    if not item:
+        die("not found in the KDE Store")
+    files = get_files(item)
+    if not files:
+        die("it has no files to download")
+    file = next((x for x in files if x["n"] == n), None) if n else get_pick("plymouth", files)
+    if not file:
+        die(f"it has no file {n}")
+    label = get_plain(item.get("name"), 80)
+    with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
+        tmp = Path(tmp)
+        archive = tmp / "download"
+        name = get_download(file["url"], archive)
+        if file["md5"] and re.fullmatch(r"[0-9a-fA-F]{32}", file["md5"]):
+            if hashlib.md5(archive.read_bytes()).hexdigest().lower() != file["md5"].lower():
+                die("the download doesn't match the store's checksum: not installed")
+        antivirus_scan(archive)
+        data = tmp / "files"
+        get_unpack(archive, name or file["name"], data)
+        get_safe_links(data)
+        reject_install_scripts(data)
+        antivirus_scan(data)
+        if not plymouth_find(data):
+            die("no Plymouth theme (a folder with a .plymouth file) in that download")
+        return pending_download_create("plymouth", label, data, {
+            "id": sid, "version": str(item.get("version") or ""), "file": file["name"],
+        })
+
+
+def plymouth_prepare_file(archive: Path) -> dict:
+    import tempfile
+    if not archive.is_file():
+        die(f"no such file: {archive}")
+    with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
+        tmp = Path(tmp)
+        antivirus_scan(archive)
+        data = tmp / "files"
+        get_unpack(archive, archive.name, data)
+        get_safe_links(data)
+        reject_install_scripts(data)
+        antivirus_scan(data)
+        if not plymouth_find(data):
+            die("no Plymouth theme (a folder with a .plymouth file) in that archive")
+        return pending_download_create("plymouth", archive.name, data, {"id": "file:" + archive.name, "version": ""})
+
+
+def plymouth_commit(token: str) -> int:
+    data, metadata = pending_download_get(token, "plymouth")
+    reject_install_scripts(data)
+    result = plymouth_place(plymouth_find(data), str(metadata["id"]), str(metadata["label"]), str(metadata.get("version", "")))
+    pending_download_discard(token)
+    return result
+
+
 def plymouth_get(sid: str, n: int) -> int:
     import hashlib
     import tempfile
@@ -6898,13 +7242,22 @@ def cmd_plymouth(args: list[str]) -> int:
         return plymouth_set(args[1])
     if sub == "test" and len(args) in (2, 3):
         return plymouth_test(args[1], int(args[2]) if len(args) == 3 and args[2].isdigit() else 6)
-    if sub == "get" and len(args) in (2, 3):
-        return plymouth_get(args[1], int(args[2]) if len(args) == 3 and args[2].isdigit() else 0)
-    if sub == "install" and len(args) == 2:
-        return plymouth_install_file(Path(args[1]).expanduser())
+    if sub == "prepare" and len(args) in (2, 3):
+        print(json.dumps(plymouth_prepare(args[1], int(args[2]) if len(args) == 3 and args[2].isdigit() else 0)))
+        return 0
+    if sub == "prepare-file" and len(args) == 2:
+        print(json.dumps(plymouth_prepare_file(Path(args[1]).expanduser())))
+        return 0
+    if sub == "commit" and len(args) == 2:
+        return plymouth_commit(args[1])
+    if sub == "discard" and len(args) == 2:
+        pending_download_discard(args[1])
+        return 0
+    if sub in ("get", "install"):
+        die("direct installation is disabled; prepare the download, review the clean scan, then confirm it in Settings")
     if sub == "remove" and len(args) == 2:
         return plymouth_remove(args[1])
-    die("usage: flamenco plymouth status [--json] | set THEME | test THEME [SECONDS] | get STORE_ID [N] | install ARCHIVE | remove THEME")
+    die("usage: flamenco plymouth status [--json] | set THEME | test THEME [SECONDS] | prepare STORE_ID [N] | prepare-file ARCHIVE | commit TOKEN | discard TOKEN | remove THEME")
 
 
 # ─────────────────────────────── plugins ─────────────────────────────────────
@@ -7010,6 +7363,7 @@ print(json.dumps({"title": q.upper() or "Type something", "subtitle": "Copy in c
 
 
 def cmd_plugins(args: list[str]) -> int:
+    die("third-party plugins are disabled")
     sub = args[0] if args else "list"
     if sub == "list":
         pl = plugins_list()
@@ -7413,15 +7767,11 @@ def compat_list() -> list[dict]:
 
 
 def compat_repo(url: str, branch: str = "", refresh: bool = False) -> Path:
-    """A shallow clone of a git repository, kept in the cache and refreshed every 6 hours."""
+    """Fetch the fixed palette registry; external plugin repositories are disabled."""
     import hashlib
     import time
-    # addresses and branches come from plugin catalogs (other people's data): only https
-    # addresses, branch names that can't pass for git options, and "--" before them below
-    if not re.match(r"^https://[A-Za-z0-9.-]+(:\d+)?/\S+$", url):
-        die(f"not an https address: {url}")
-    if branch and not re.fullmatch(r"[A-Za-z0-9._][A-Za-z0-9._/-]{0,199}", branch):
-        die(f"not a branch name: {branch}")
+    if url != THEME_REGISTRY or branch:
+        die("third-party plugin downloads are disabled")
     name = re.sub(r"[^A-Za-z0-9._-]", "_", re.sub(r"^https?://", "", url).rstrip("/"))[:80]
     d = COMPAT_REPOS / (name + ("@" + branch if branch else "") + "-" + hashlib.sha1(url.encode()).hexdigest()[:6])
     if not shutil.which("git"):
@@ -7446,6 +7796,7 @@ def compat_repo(url: str, branch: str = "", refresh: bool = False) -> Path:
 
 
 def compat_catalog(kind: str, refresh: bool = False) -> list[dict]:
+    die("third-party plugins are disabled")
     installed = {p["key"] for p in compat_list()}
     out = []
     if kind == "noctalia":
@@ -7541,6 +7892,7 @@ def compat_lock_write() -> Path:
 
 
 def compat_install(spec: str, refresh: bool = False) -> str:
+    die("third-party plugins are disabled")
     src = compat_resolve(spec, refresh)
     return compat_install_from(src, spec)
 
@@ -7639,6 +7991,7 @@ def compat_key(arg: str) -> tuple[str, str]:
 def cmd_compat(args: list[str]) -> int:
     sub = args[0] if args else "list"
     js = "--json" in args
+    die("third-party plugins are disabled")
     refresh = "--refresh" in args
     rest = [a for a in args[1:] if not a.startswith("--")]
     if sub == "list":
@@ -10370,19 +10723,19 @@ def doctor_checks() -> list[dict]:
             in_i2c = False
         add("Extras", "i2c access", "ddcutil needs the i2c group and the i2c-dev module", in_i2c and exists("/dev/i2c-0", "/dev/i2c-1", "/dev/i2c-2"), "",
             hint="then log out and back in", fix='sudo usermod -aG i2c "$USER" && echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf >/dev/null && sudo modprobe i2c-dev')
-    # only asked for once the Super key is set to open the overview: the input group
-    # lets any program you run read the keyboard, so it isn't suggested otherwise
+    # the Super-key tap reads keyboard events, so the input group is only suggested
+    # while that action is enabled.
     try:
         ov = json.loads((CONFIG_DIR / "settings.json").read_text()).get("overview", {}) or {}
     except Exception:
         ov = {}
-    if ov.get("enabled") and ov.get("superKey", True):
+    if ov.get("superKeyAction", "launcher") != "off":
         import grp
         try:
             in_input = "input" in [grp.getgrgid(g).gr_name for g in os.getgroups()]
         except KeyError:
             in_input = False
-        add("Extras", "Super key access", "tapping Super opens the overview; that needs the input group", in_input, "",
+        add("Extras", "Super key access", "tapping Super opens the launcher or overview; that needs the input group", in_input, "",
             hint="then log out and back in", fix='sudo usermod -aG input "$USER"')
 
     # ── AI ──
@@ -12074,10 +12427,10 @@ def main(argv: list[str]) -> int:
         return cmd_ai(rest)
     if cmd == "settings-index":
         return cmd_settings_index(rest)
+    if cmd == "antivirus":
+        return cmd_antivirus(rest)
     if cmd == "privacy":
         return cmd_privacy(rest)
-    if cmd == "compat":
-        return cmd_compat(rest)
     if cmd == "super-watch":
         return cmd_super_watch(rest)
     if cmd == "record":
@@ -12086,8 +12439,6 @@ def main(argv: list[str]) -> int:
         return cmd_ddc(rest)
     if cmd == "keys":
         return cmd_keys(rest)
-    if cmd == "plugins":
-        return cmd_plugins(rest)
     if cmd == "wallhaven":
         return cmd_wallhaven(rest)
     if cmd == "live":

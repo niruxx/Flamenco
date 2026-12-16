@@ -6,6 +6,7 @@ import Quickshell.Widgets
 import qs.Commons
 import qs.Services
 import qs.Widgets
+import qs.Modules.Settings.Pages
 
 // The KDE Store's wallpapers (store.kde.org → Wallpapers KDE Plasma), through
 // `flamenco get`. A click downloads the biggest picture (one without a logo when
@@ -25,6 +26,7 @@ ColumnLayout {
     property string error: ""
     property string busy: ""                // the id being downloaded
     property int seq: 0
+    property var pending: null
 
     function search(again) {
         page = again ? page + 1 : 1;
@@ -37,14 +39,35 @@ ColumnLayout {
         return got[r.id] || (r.paths || [])[0] || "";
     }
     function pick(r) {
+        if (busy !== "" || pending)
+            return;
         const have = pathOf(r);
         if (have) {
             Wallpapers.set(have, screenName);
             return;
         }
         busy = r.id;
+        error = "";
         dl.item = r;
-        dl.command = [Paths.bin, "get", "install", "wallpapers", r.id];
+        dl.phase = "prepare";
+        dl.command = [Paths.bin, "get", "prepare", "wallpapers", r.id];
+        dl.running = true;
+    }
+    function confirmPending() {
+        if (!pending || dl.running)
+            return;
+        dl.phase = "commit";
+        dl.token = pending.token;
+        dl.command = [Paths.bin, "get", "commit", pending.token];
+        dl.running = true;
+    }
+    function discardPending() {
+        if (!pending || dl.running)
+            return;
+        dl.phase = "discard";
+        dl.token = pending.token;
+        dl.command = [Paths.bin, "get", "discard", pending.token];
+        pending = null;
         dl.running = true;
     }
 
@@ -72,6 +95,31 @@ ColumnLayout {
             onSelected: v => {
                 root.sorting = v;
                 root.search(false);
+            }
+        }
+    }
+
+    Group {
+        visible: root.pending !== null
+        title: I18n.tr("Safe download confirmation")
+        SettingRow {
+            title: root.pending ? root.pending.item.name : ""
+            subtitle: I18n.tr("ClamAV found no threats. This is not a guarantee of safety; review the source and install only if you trust it.")
+            icon: "verified_user"
+            Row {
+                spacing: 8
+                FButton {
+                    text: I18n.tr("Confirm and use")
+                    icon: "download"
+                    disabled: root.pending === null || dl.running
+                    onClicked: root.confirmPending()
+                }
+                FButton {
+                    text: I18n.tr("Cancel")
+                    variant: "outlined"
+                    disabled: root.pending === null || dl.running
+                    onClicked: root.discardPending()
+                }
             }
         }
     }
@@ -161,7 +209,7 @@ ColumnLayout {
                     }
                 }
                 StateLayer {
-                    disabled: root.busy !== ""
+                    disabled: root.busy !== "" || root.pending !== null
                     onClicked: root.pick(cell.modelData)
                 }
             }
@@ -208,23 +256,47 @@ ColumnLayout {
     Process {
         id: dl
         property var item
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const path = (JSON.parse(text).paths || [])[0] || "";
-                    if (path) {
-                        const g = Object.assign({}, root.got);
-                        g[dl.item.id] = path;
-                        root.got = g;
-                        Wallpapers.set(path, root.screenName);
-                        Wallpapers.rescan();
-                    }
-                } catch (e) {}
+        property string phase: ""
+        property string token: ""
+        stdout: StdioCollector { id: dlout }
+        stderr: StdioCollector {
+            id: dlerr
+        }
+        onExited: code => {
+            root.busy = "";
+            const output = dlout.text.trim();
+            if (code !== 0) {
+                root.error = (dlerr.text.trim().split("\n").pop() || "Download security check failed").replace(/^flamenco: /, "");
+                return;
+            }
+            let result;
+            try {
+                result = output ? JSON.parse(output) : {};
+            } catch (e) {
+                root.error = I18n.tr("The scan didn't produce a valid confirmation; installation was blocked.");
+                return;
+            }
+            if (dl.phase === "prepare") {
+                if (!result.token || result.scan !== "clean") {
+                    root.error = I18n.tr("The scan didn't produce a valid confirmation; installation was blocked.");
+                    return;
+                }
+                root.pending = { token: result.token, item: dl.item };
+            } else if (dl.phase === "commit") {
+                const path = (result.paths || [])[0] || "";
+                if (result.installed !== true || !path) {
+                    root.error = I18n.tr("The installer didn't confirm success.");
+                    return;
+                }
+                const g = Object.assign({}, root.got);
+                g[dl.item.id] = path;
+                root.got = g;
+                root.pending = null;
+                Wallpapers.set(path, root.screenName);
+                Wallpapers.rescan();
+            } else if (dl.phase === "discard") {
+                root.error = "";
             }
         }
-        stderr: StdioCollector {
-            onStreamFinished: if (text.trim()) root.error = text.trim().split("\n").pop().replace(/^flamenco: /, "")
-        }
-        onExited: root.busy = ""
     }
 }

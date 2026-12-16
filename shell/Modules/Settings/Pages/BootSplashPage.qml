@@ -34,6 +34,8 @@ Page {
     property bool loading: false
     property int seq: 0
     property bool searched: false
+    property var pending: null
+    property string prepareLabel: ""
 
     function themeColumns(width, spacing) {
         return Math.max(1, Math.min(3, Math.floor((width + spacing) / (248 * Theme.scale + spacing))));
@@ -46,6 +48,34 @@ Page {
     function inTerminal(args) {
         runner.command = Paths.termHold(Paths.shellQuote(Paths.bin) + " plymouth " + args);
         runner.running = true;
+    }
+    function prepareStore(item) {
+        if (prepareRunner.running || pending || runner.running)
+            return;
+        error = "";
+        prepareLabel = item.name;
+        prepareRunner.command = [Paths.bin, "plymouth", "prepare", item.id];
+        prepareRunner.running = true;
+    }
+    function prepareArchive(path) {
+        if (prepareRunner.running || pending || runner.running)
+            return;
+        error = "";
+        prepareLabel = Paths.fileName(path);
+        prepareRunner.command = [Paths.bin, "plymouth", "prepare-file", path];
+        prepareRunner.running = true;
+    }
+    function confirmPending() {
+        if (!pending || runner.running)
+            return;
+        inTerminal("commit " + Paths.shellQuote(pending.token));
+    }
+    function discardPending() {
+        if (!pending || prepareRunner.running)
+            return;
+        discardRunner.command = [Paths.bin, "plymouth", "discard", pending.token];
+        discardRunner.running = true;
+        pending = null;
     }
     function search(again) {
         pageNo = again ? pageNo + 1 : 1;
@@ -89,7 +119,32 @@ Page {
     // the terminal: look again once it's closed
     Process {
         id: runner
-        onExited: page.refresh()
+        onExited: {
+            page.pending = null;
+            page.refresh();
+        }
+    }
+    Process {
+        id: prepareRunner
+        stdout: StdioCollector { id: prepareOut }
+        stderr: StdioCollector { id: prepareErr }
+        onExited: code => {
+            if (code !== 0) {
+                page.error = (prepareErr.text.trim().split("\n").pop() || "Download security check failed").replace(/^flamenco: /, "");
+                return;
+            }
+            try {
+                const result = JSON.parse(prepareOut.text.trim());
+                if (!result.token || result.scan !== "clean")
+                    throw new Error("Missing clean scan confirmation");
+                page.pending = { token: result.token, label: result.label || page.prepareLabel };
+            } catch (e) {
+                page.error = I18n.tr("The scan didn't produce a valid confirmation; installation was blocked.");
+            }
+        }
+    }
+    Process {
+        id: discardRunner
     }
 
     // ── Plymouth itself ──
@@ -351,12 +406,12 @@ Page {
                 FButton {
                     id: installArchive
                     width: Math.min(implicitWidth, parent.width)
-                    text: I18n.tr("Install")
+                    text: prepareRunner.running ? I18n.tr("Scanning…") : I18n.tr("Scan and review")
                     icon: "download"
                     variant: "tonal"
                     implicitHeight: 38
-                    disabled: runner.running || archive.text.trim() === ""
-                    onClicked: page.inTerminal("install " + Paths.shellQuote(Paths.expand(archive.text.trim())))
+                    disabled: runner.running || prepareRunner.running || page.pending !== null || archive.text.trim() === ""
+                    onClicked: page.prepareArchive(Paths.expand(archive.text.trim()))
                 }
             }
         }
@@ -479,10 +534,10 @@ Page {
                             spacing: Theme.sp1
                             FButton {
                                 Layout.fillWidth: true
-                                text: sc.have ? I18n.tr("Installed") : I18n.tr("Install")
+                                text: sc.have ? I18n.tr("Installed") : prepareRunner.running ? I18n.tr("Scanning…") : I18n.tr("Scan and review")
                                 icon: sc.have ? "check" : "download"
-                                disabled: sc.have || runner.running || !page.st.installed
-                                onClicked: page.inTerminal("get " + Paths.shellQuote(sc.modelData.id))
+                                disabled: sc.have || runner.running || prepareRunner.running || page.pending !== null || !page.st.installed
+                                onClicked: page.prepareStore(sc.modelData)
                             }
                             FIconButton {
                                 visible: !!sc.modelData.page
@@ -510,6 +565,30 @@ Page {
         icon: "expand_more"
         variant: "tonal"
         onClicked: page.search(true)
+    }
+    Group {
+        visible: page.pending !== null
+        title: I18n.tr("Safe download confirmation")
+        SettingRow {
+            title: page.pending ? page.pending.label : ""
+            subtitle: I18n.tr("ClamAV found no threats. This is not a guarantee of safety; review the source and install only if you trust it. Shell and installer scripts are blocked.")
+            icon: "verified_user"
+            Row {
+                spacing: 8
+                FButton {
+                    text: I18n.tr("Confirm install")
+                    icon: "download"
+                    disabled: runner.running || !page.pending
+                    onClicked: page.confirmPending()
+                }
+                FButton {
+                    text: I18n.tr("Cancel")
+                    variant: "outlined"
+                    disabled: !page.pending || discardRunner.running
+                    onClicked: page.discardPending()
+                }
+            }
+        }
     }
     FText {
         Layout.fillWidth: true

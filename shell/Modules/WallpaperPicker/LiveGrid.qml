@@ -6,6 +6,7 @@ import Quickshell.Widgets
 import qs.Commons
 import qs.Services
 import qs.Widgets
+import qs.Modules.Settings.Pages
 
 // Live (video) wallpapers from online: Wikimedia Commons (no key), Pexels and
 // Pixabay (free API keys, kept by `flamenco live key`), or any link to a video
@@ -23,6 +24,7 @@ ColumnLayout {
     property bool needKey: false
     property string busy: ""                // the video being downloaded
     property string dlError: ""
+    property var pending: null
     readonly property string source: Settings.data.wallpaper.liveSource || "wikimedia"
     readonly property var sources: [{ value: "wikimedia", label: I18n.tr("Wikimedia"), icon: "public" }, { value: "pexels", label: I18n.tr("Pexels"), icon: "movie" }, { value: "pixabay", label: I18n.tr("Pixabay"), icon: "video_library" }]
 
@@ -39,11 +41,28 @@ ColumnLayout {
         finder.running = true;
     }
     function download(url) {
-        if (!url || dl.running)
+        if (!url || dl.running || pending)
             return;
         busy = url;
         dlError = "";
-        dl.command = [Paths.bin, "live", "get", url];
+        dl.url = url;
+        dl.phase = "prepare";
+        dl.command = [Paths.bin, "live", "prepare", url];
+        dl.running = true;
+    }
+    function confirmPending() {
+        if (!pending || dl.running)
+            return;
+        dl.phase = "commit";
+        dl.command = [Paths.bin, "live", "commit", pending.token];
+        dl.running = true;
+    }
+    function discardPending() {
+        if (!pending || dl.running)
+            return;
+        dl.phase = "discard";
+        dl.command = [Paths.bin, "live", "discard", pending.token];
+        pending = null;
         dl.running = true;
     }
     function fmtTime(s) {
@@ -183,8 +202,33 @@ ColumnLayout {
                 }
                 HoverHandler { id: hov }
                 StateLayer {
-                    disabled: root.busy !== ""
+                    disabled: root.busy !== "" || root.pending !== null
                     onClicked: root.download(cell.modelData.url)
+                }
+            }
+        }
+    }
+
+    Group {
+        visible: root.pending !== null
+        title: I18n.tr("Safe download confirmation")
+        SettingRow {
+            title: root.pending ? root.pending.name : ""
+            subtitle: I18n.tr("ClamAV found no threats. This is not a guarantee of safety; review the source and install only if you trust it.")
+            icon: "verified_user"
+            Row {
+                spacing: 8
+                FButton {
+                    text: I18n.tr("Confirm and use")
+                    icon: "download"
+                    disabled: root.pending === null || dl.running
+                    onClicked: root.confirmPending()
+                }
+                FButton {
+                    text: I18n.tr("Cancel")
+                    variant: "outlined"
+                    disabled: root.pending === null || dl.running
+                    onClicked: root.discardPending()
                 }
             }
         }
@@ -214,7 +258,7 @@ ColumnLayout {
         FButton {
             text: root.busy !== "" && root.busy === link.text.trim() ? I18n.tr("Downloading…") : I18n.tr("Download")
             icon: "download"
-            disabled: link.text.trim() === "" || root.busy !== ""
+            disabled: link.text.trim() === "" || root.busy !== "" || root.pending !== null
             onClicked: root.download(link.text.trim())
         }
     }
@@ -248,19 +292,46 @@ ColumnLayout {
 
     Process {
         id: dl
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const path = text.trim();
-                if (path) {
-                    Wallpapers.set(path, root.screenName);
-                    Wallpapers.rescan();
-                    link.text = "";
+        property string phase: ""
+        property string url: ""
+        stdout: StdioCollector { id: dlout }
+        stderr: StdioCollector {
+            id: dlerr
+        }
+        onExited: code => {
+            root.busy = "";
+            if (code !== 0) {
+                root.dlError = (dlerr.text.trim().split("\n").pop() || "Download security check failed").replace(/^flamenco: /, "");
+                return;
+            }
+            if (dl.phase === "commit") {
+                const path = dlout.text.trim();
+                if (!path) {
+                    root.dlError = I18n.tr("The installer didn't confirm success.");
+                    return;
                 }
+                root.pending = null;
+                Wallpapers.set(path, root.screenName);
+                Wallpapers.rescan();
+                link.text = "";
+                return;
+            }
+            let result;
+            try {
+                result = dlout.text.trim() ? JSON.parse(dlout.text.trim()) : {};
+            } catch (e) {
+                root.dlError = I18n.tr("The scan didn't produce a valid confirmation; installation was blocked.");
+                return;
+            }
+            if (dl.phase === "prepare") {
+                if (!result.token || result.scan !== "clean") {
+                    root.dlError = I18n.tr("The scan didn't produce a valid confirmation; installation was blocked.");
+                    return;
+                }
+                root.pending = { token: result.token, name: result.label || root.busy, url: dl.url };
+            } else if (dl.phase === "discard") {
+                root.dlError = "";
             }
         }
-        stderr: StdioCollector {
-            onStreamFinished: if (text.trim()) root.dlError = text.trim().split("\n").pop().replace(/^flamenco: /, "")
-        }
-        onExited: root.busy = ""
     }
 }

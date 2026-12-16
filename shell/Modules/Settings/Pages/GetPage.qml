@@ -32,6 +32,7 @@ Page {
     property var chosen: ({})                 // id → which of its files (0: the best match)
     property var changed: ({})                // id → { installed, ours, names } since the search
     property string status: ""
+    property var pending: null
 
     readonly property bool fonts: kind === "fonts"
     readonly property var kinds: [
@@ -76,13 +77,31 @@ Page {
         changed = c;
     }
     function install(r) {
-        setBusy(r.id, "install");
-        status = "Installing " + r.name + "…";
-        runner.createObject(page, { item: r, remove: false, command: [Paths.bin, "get", "install", kind, r.id, String(chosen[r.id] ?? 0)] }).running = true;
+        if (pending || Object.keys(busy).length)
+            return;
+        setBusy(r.id, "scan");
+        status = I18n.tr("Downloading and scanning ") + r.name + "…";
+        runner.createObject(page, { item: r, action: "prepare", itemKind: kind,
+            command: [Paths.bin, "get", "prepare", kind, r.id, String(chosen[r.id] ?? 0)] }).running = true;
+    }
+    function confirmPending() {
+        if (!pending)
+            return;
+        setBusy(pending.item.id, "install");
+        runner.createObject(page, { item: pending.item, action: "commit", itemKind: pending.itemKind, token: pending.token,
+            command: [Paths.bin, "get", "commit", pending.token] }).running = true;
+    }
+    function discardPending() {
+        if (!pending)
+            return;
+        runner.createObject(page, { item: pending.item, action: "discard", itemKind: pending.itemKind, token: pending.token,
+            command: [Paths.bin, "get", "discard", pending.token] }).running = true;
+        pending = null;
+        setBusy("", "");
     }
     function uninstall(r) {
         setBusy(r.id, "remove");
-        runner.createObject(page, { item: r, remove: true, command: [Paths.bin, "get", "remove", kind, r.id] }).running = true;
+        runner.createObject(page, { item: r, action: "remove", itemKind: kind, command: [Paths.bin, "get", "remove", kind, r.id] }).running = true;
     }
     // GTK themes come in variants: the one that matches light or dark mode
     function variant(names) {
@@ -171,6 +190,31 @@ Page {
         color: page.error !== "" ? Theme.error : Theme.textDim
         font.pixelSize: Theme.fsSm
         wrapMode: Text.Wrap
+    }
+
+    Group {
+        visible: page.pending !== null
+        title: I18n.tr("Safe download confirmation")
+        SettingRow {
+            title: page.pending ? page.pending.item.name : ""
+            subtitle: I18n.tr("ClamAV found no threats. This is not a guarantee of safety; review the source and install only if you trust it. Shell and installer scripts are blocked.")
+            icon: "verified_user"
+            Row {
+                spacing: 8
+                FButton {
+                    text: I18n.tr("Confirm install")
+                    icon: "download"
+                    disabled: page.pending === null || Object.keys(page.busy).some(k => page.busy[k] === "install")
+                    onClicked: page.confirmPending()
+                }
+                FButton {
+                    text: I18n.tr("Cancel")
+                    variant: "outlined"
+                    disabled: page.pending === null
+                    onClicked: page.discardPending()
+                }
+            }
+        }
     }
 
     // ── what was found ──
@@ -327,9 +371,9 @@ Page {
                             spacing: Theme.sp1
                             FButton {
                                 visible: !card.r.installed || card.doing !== ""
-                                text: card.doing === "install" ? I18n.tr("Installing…") : card.doing === "remove" ? I18n.tr("Removing…") : I18n.tr("Install")
+                                text: card.doing === "scan" ? I18n.tr("Downloading and scanning…") : card.doing === "install" ? I18n.tr("Installing…") : card.doing === "remove" ? I18n.tr("Removing…") : I18n.tr("Install")
                                 icon: card.doing === "" ? "download" : ""
-                                disabled: card.doing !== ""
+                                disabled: card.doing !== "" || Object.keys(page.busy).length > 0 || page.pending !== null
                                 onClicked: page.install(card.r)
                             }
                             FButton {
@@ -431,34 +475,59 @@ Page {
         Process {
             id: rp
             property var item
-            property bool remove
+            property string action: ""
+            property string itemKind: ""
+            property string token: ""
             stdout: StdioCollector { id: rout }
             stderr: StdioCollector { id: rerr }
             onExited: code => {
-                const r = rp.item;
-                page.setBusy(r.id, "");
+                const r = rp.item || {};
+                const output = rout.text.trim();
+                const errorText = (rerr.text.trim().split("\n").pop() || output.split("\n").pop() || "It didn't work").replace(/^flamenco: /, "");
+                if (r.id)
+                    page.setBusy(r.id, "");
                 if (code === 0) {
                     let d = {};
                     try {
-                        d = JSON.parse(rout.text);
-                    } catch (e) {}
-                    if (rp.remove) {
+                        d = JSON.parse(output);
+                    } catch (e) {
+                        d = null;
+                    }
+                    if (rp.action === "prepare") {
+                        if (!d || typeof d.token !== "string" || d.scan !== "clean") {
+                            page.error = I18n.tr("The scan didn't produce a valid confirmation; installation was blocked.");
+                        } else {
+                            page.pending = Object.assign({}, d, { item: r, itemKind: rp.itemKind });
+                            page.status = "";
+                        }
+                    } else if (rp.action === "discard") {
+                        page.status = I18n.tr("Download discarded");
+                    } else if (rp.action === "remove") {
+                        page.setBusy(r.id, "");
                         page.update(r.id, { installed: false, ours: false, names: [], paths: [] });
                         page.status = r.name + " removed";
+                    } else if (rp.action === "commit" && (!d || d.installed !== true)) {
+                        page.setBusy(r.id, "");
+                        page.error = I18n.tr("The installer didn't confirm success.");
                     } else {
+                        page.pending = null;
+                        page.setBusy(r.id, "");
                         page.update(r.id, { installed: true, ours: true, names: d.names || [], paths: d.paths || [] });
                         page.status = r.name + " installed" + ((d.skipped || []).length ? " (left alone, already there: " + d.skipped.join(", ") + ")" : "");
                     }
-                    AppTheming.refreshInstalled();
-                    if (page.kind === "palettes")
-                        Palettes.refresh();
-                    if (page.kind === "icons")
-                        UiIcons.load();                 // a pack the shell uses may have changed
-                    if (page.kind === "wallpapers")
-                        Wallpapers.rescan();
+                    if (rp.action === "commit" || rp.action === "remove") {
+                        AppTheming.refreshInstalled();
+                        if (rp.itemKind === "palettes")
+                            Palettes.refresh();
+                        if (rp.itemKind === "icons")
+                            UiIcons.load();                 // a pack the shell uses may have changed
+                        if (rp.itemKind === "wallpapers")
+                            Wallpapers.rescan();
+                    }
                 } else {
-                    page.status = "";
-                    page.error = (rerr.text.trim().split("\n").pop() || "It didn't work").replace(/^flamenco: /, "");
+                    page.setBusy(r.id, "");
+                    page.status = rp.action === "prepare" ? "" : page.status;
+                    page.error = errorText;
                 }
                 rp.destroy();
             }

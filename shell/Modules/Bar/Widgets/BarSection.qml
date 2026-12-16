@@ -52,21 +52,13 @@ Rectangle {
             delegate: Loader {
                 required property string modelData
                 Layout.alignment: Qt.AlignCenter
-                // "plugin:<id>" entries are plugins' widgets (Plugins service)
-                // "tp:<kind>/<id>" are Noctalia and DMS plugins' widgets (ThirdParty service)
-                sourceComponent: sec.registry[modelData] ?? (modelData.startsWith("plugin:") ? sec.registry["plugin"] ?? null
-                    : modelData.startsWith("tp:") ? sec.registry["thirdparty"] ?? null
-                    : modelData.startsWith("separator") ? sec.registry["separator"] ?? null
+                sourceComponent: sec.registry[modelData] ?? (modelData.startsWith("separator") ? sec.registry["separator"] ?? null
                     : modelData.startsWith("spacer") ? sec.registry["spacer"] ?? null
                     : modelData.startsWith("custom:") ? sec.registry["custom"] ?? null : null)
                 // widgets that adapt to tight bars declare `barLevel`
                 onLoaded: {
                     if (item && item.customId !== undefined)
                         item.customId = modelData;
-                    if (item && item.pluginId !== undefined)
-                        item.pluginId = modelData.slice(7);
-                    if (item && item.key !== undefined && modelData.startsWith("tp:"))
-                        item.key = modelData.slice(3);
                     if (item && item.barLevel !== undefined)
                         item.barLevel = Qt.binding(() => sec.level);
                 }

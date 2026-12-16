@@ -6,6 +6,7 @@ import Quickshell.Widgets
 import qs.Commons
 import qs.Services
 import qs.Widgets
+import qs.Modules.Settings.Pages
 
 // Wallhaven (wallhaven.cc), safe-for-work images at least the screen's size.
 // A click downloads it into <wallpaper folder>/wallhaven and sets it.
@@ -22,6 +23,33 @@ ColumnLayout {
     property bool loading: false
     property string error: ""
     property string busy: ""                // the image being downloaded
+    property var pending: null
+
+    function prepare(url, name) {
+        if (busy !== "" || pending)
+            return;
+        error = "";
+        busy = url;
+        dl.item = { url: url, name: name };
+        dl.phase = "prepare";
+        dl.command = [Paths.bin, "wallhaven", "prepare", url];
+        dl.running = true;
+    }
+    function confirmPending() {
+        if (!pending || dl.running)
+            return;
+        dl.phase = "commit";
+        dl.command = [Paths.bin, "wallhaven", "commit", pending.token];
+        dl.running = true;
+    }
+    function discardPending() {
+        if (!pending || dl.running)
+            return;
+        dl.phase = "discard";
+        dl.command = [Paths.bin, "wallhaven", "discard", pending.token];
+        pending = null;
+        dl.running = true;
+    }
 
     function search(more) {
         page = more ? page + 1 : 1;
@@ -75,6 +103,31 @@ ColumnLayout {
             onSelected: v => {
                 root.sorting = v;
                 root.search(false);
+            }
+        }
+    }
+
+    Group {
+        visible: root.pending !== null
+        title: I18n.tr("Safe download confirmation")
+        SettingRow {
+            title: root.pending ? root.pending.name : ""
+            subtitle: I18n.tr("ClamAV found no threats. This is not a guarantee of safety; review the source and install only if you trust it.")
+            icon: "verified_user"
+            Row {
+                spacing: 8
+                FButton {
+                    text: I18n.tr("Confirm and use")
+                    icon: "download"
+                    disabled: root.pending === null || dl.running
+                    onClicked: root.confirmPending()
+                }
+                FButton {
+                    text: I18n.tr("Cancel")
+                    variant: "outlined"
+                    disabled: root.pending === null || dl.running
+                    onClicked: root.discardPending()
+                }
             }
         }
     }
@@ -134,12 +187,8 @@ ColumnLayout {
                     styleColor: "#80000000"
                 }
                 StateLayer {
-                    disabled: root.busy !== ""
-                    onClicked: {
-                        root.busy = cell.modelData.path;
-                        dl.command = [Paths.bin, "wallhaven", "get", cell.modelData.path];
-                        dl.running = true;
-                    }
+                    disabled: root.busy !== "" || root.pending !== null
+                    onClicked: root.prepare(cell.modelData.path, cell.modelData.id || cell.modelData.resolution || I18n.tr("Wallhaven image"))
                 }
             }
         }
@@ -154,18 +203,45 @@ ColumnLayout {
 
     Process {
         id: dl
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const path = text.trim();
-                if (path) {
-                    Wallpapers.set(path, root.screenName);
-                    Wallpapers.rescan();
+        property string phase: ""
+        property var item: null
+        stdout: StdioCollector { id: dlout }
+        stderr: StdioCollector {
+            id: dlerr
+        }
+        onExited: code => {
+            root.busy = "";
+            if (code !== 0) {
+                root.error = (dlerr.text.trim().split("\n").pop() || "Download security check failed").replace(/^flamenco: /, "");
+                return;
+            }
+            if (dl.phase === "commit") {
+                const path = dlout.text.trim();
+                if (!path) {
+                    root.error = I18n.tr("The installer didn't confirm success.");
+                    return;
                 }
+                root.pending = null;
+                Wallpapers.set(path, root.screenName);
+                Wallpapers.rescan();
+                return;
+            }
+            let result;
+            try {
+                result = dlout.text.trim() ? JSON.parse(dlout.text.trim()) : {};
+            } catch (e) {
+                root.error = I18n.tr("The scan didn't produce a valid confirmation; installation was blocked.");
+                return;
+            }
+            if (dl.phase === "prepare") {
+                if (!result.token || result.scan !== "clean") {
+                    root.error = I18n.tr("The scan didn't produce a valid confirmation; installation was blocked.");
+                    return;
+                }
+                root.pending = { token: result.token, name: dl.item.name };
+            } else if (dl.phase === "discard") {
+                root.error = "";
             }
         }
-        stderr: StdioCollector {
-            onStreamFinished: if (text.trim()) root.error = text.trim().replace(/^flamenco: /, "")
-        }
-        onExited: root.busy = ""
     }
 }
