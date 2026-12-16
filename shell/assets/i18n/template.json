@@ -486,12 +486,9 @@
  "Create": "",
  "Create a plugin": "",
  "Create virtual display": "",
-<<<<<<< Updated upstream
  "Creates and enables a headless output. Arrange it and choose its resolution above.": "",
  "Couldn't create a virtual display": "",
-=======
  "Creating virtual display…": "",
->>>>>>> Stashed changes
  "Critical": "",
  "Critical color": "",
  "Crop": "",
@@ -2211,14 +2208,10 @@
  "Videos from Pixabay (free to use)": "",
  "View": "",
  "View log": "",
-<<<<<<< Updated upstream
  "Virtual displays": "",
  "Virtual outputs can only be created on Hyprland; niri does not support creating them at runtime.": "",
-=======
  "Virtual display name": "",
  "Virtual display operation failed.": "",
- "Virtual displays": "",
->>>>>>> Stashed changes
  "Virtual terminal": "",
  "Visible as “": "",
  "Visible results": "",

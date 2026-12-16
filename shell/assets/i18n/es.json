@@ -473,12 +473,9 @@
  "Create": "Crear",
  "Create a plugin": "Crear un plugin",
  "Create virtual display": "Crear pantalla virtual",
-<<<<<<< Updated upstream
  "Creates and enables a headless output. Arrange it and choose its resolution above.": "Crea y activa una salida sin pantalla. Organízala y elige su resolución arriba.",
  "Couldn't create a virtual display": "No se pudo crear una pantalla virtual",
-=======
  "Creating virtual display…": "Creando pantalla virtual…",
->>>>>>> Stashed changes
  "Critical": "Crítico",
  "Critical color": "Color crítico",
  "Crop": "Recortar",
@@ -2183,14 +2180,10 @@
  "Videos from Pixabay (free to use)": "Vídeos de Pixabay (de uso libre)",
  "View": "Vista",
  "View log": "Ver registro",
-<<<<<<< Updated upstream
  "Virtual displays": "Pantallas virtuales",
  "Virtual outputs can only be created on Hyprland; niri does not support creating them at runtime.": "Solo se pueden crear salidas virtuales en Hyprland; niri no permite crearlas durante la ejecución.",
-=======
  "Virtual display name": "Nombre de pantalla virtual",
  "Virtual display operation failed.": "Error al gestionar la pantalla virtual.",
- "Virtual displays": "Pantallas virtuales",
->>>>>>> Stashed changes
  "Virtual terminal": "Terminal virtual",
  "Visible as “": "Visible como «",
  "Visible results": "Resultados visibles",

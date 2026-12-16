@@ -47,11 +47,7 @@
   flamenco keyboard get | defaults | functions | layouts | apply --json SPEC
   flamenco launch APP_ID       start a desktop app (used by app shortcuts)
   flamenco printers [--json] | default NAME | test NAME | cancel ID|all | service ACTION | add
-<<<<<<< Updated upstream
-  flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | fallback
-=======
-  flamenco display list | apply --json SPEC | save --json SPEC | virtual-create --json SPEC | virtual-remove NAME | fallback
->>>>>>> Stashed changes
+  flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | virtual-create --json SPEC | virtual-remove NAME | fallback
   flamenco pointer get | apply --json SPEC   mouse / touchpad speed, acceleration, scrolling, tapping
   flamenco screenshot [region|screen|window] [--delay N] [--no-save]   niri's own screenshot tools
   flamenco compositor get | apply --json SPEC   gaps, focus ring, corners, cursor hiding, named workspaces…
@@ -1535,10 +1531,8 @@ def cmd_display(args: list[str]) -> int:
     hypr = compositor() == "hyprland" and "--from" not in args
     if sub == "fallback":
         return display_fallback("--quiet" in args)
-<<<<<<< Updated upstream
     if sub == "create-virtual":
         return display_create_virtual()
-=======
     if sub == "virtual-create":
         if not hypr:
             die("virtual displays are only supported on Hyprland")
@@ -1554,7 +1548,6 @@ def cmd_display(args: list[str]) -> int:
         if len(args) != 2:
             die("usage: flamenco display virtual-remove HEADLESS-NAME")
         return hypr_virtual_remove(args[1])
->>>>>>> Stashed changes
     if sub == "list":
         raw = Path(args[args.index("--from") + 1]).read_text() if "--from" in args else None
         outs = hypr_display_list() if hypr else display_list(raw)
@@ -1580,11 +1573,7 @@ def cmd_display(args: list[str]) -> int:
         for c in display_commands(spec):
             print(" ".join(c))
         return 0
-<<<<<<< Updated upstream
-    die("usage: flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | fallback")
-=======
-    die("usage: flamenco display list | apply --json SPEC | save --json SPEC | virtual-create --json SPEC | virtual-remove NAME | fallback")
->>>>>>> Stashed changes
+    die("usage: flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | virtual-create --json SPEC | virtual-remove NAME | fallback")
 
 
 # ─────────────────────────────── niri config ─────────────────────────────────
@@ -9197,6 +9186,16 @@ def hypr_output_command(*args: str) -> subprocess.CompletedProcess:
     return result
 
 
+def hypr_virtual_mode_command(output: str, width: int, height: int, refresh: str):
+    mode = f"{width}x{height}@{refresh}"
+    if hypr_lua():
+        spec = (f"hl.monitor({{ output = {lua_str(output)}, mode = {lua_str(mode)}, "
+                f"position = \"auto-right\", scale = \"1\" }})")
+        hypr_output_command("eval", spec)
+    else:
+        hypr_output_command("keyword", "monitor", f"{output},{mode},auto,1")
+
+
 def hypr_virtual_create(spec: dict) -> int:
     name = spec.get("name")
     if not isinstance(name, str):
@@ -9214,16 +9213,31 @@ def hypr_virtual_create(spec: dict) -> int:
     if output in {o["name"] for o in hypr_display_list()}:
         die(f"a display named {output} already exists")
 
-    hypr_output_command("output", "create", "headless", output)
     hz = f"{refresh:.3f}".rstrip("0").rstrip(".")
+    lua_config = hypr_lua()
+    if lua_config:
+        # Lua monitor rules must exist before Hyprland creates the output.
+        hypr_virtual_mode_command(output, width, height, hz)
+    hypr_output_command("output", "create", "headless", output)
     try:
-        hypr_output_command("keyword", "monitor", f"{output},{width}x{height}@{hz},auto,1")
+        hypr_virtual_mode_command(output, width, height, hz)
     except SystemExit:
         try:
             hypr_output_command("output", "remove", output)
         except SystemExit:
             die(f"couldn't remove {output} after its mode could not be configured")
         raise
+
+    created = next((o for o in hypr_display_list() if o["name"] == output), None)
+    current = created.get("current") if created else None
+    expected_refresh = round(refresh * 1000)
+    if (not current or current["w"] != width or current["h"] != height
+            or abs(current["r"] - expected_refresh) > 10):
+        try:
+            hypr_output_command("output", "remove", output)
+        except SystemExit:
+            die(f"Hyprland created {output} but did not apply {width}x{height}@{hz} Hz, and the output could not be removed")
+        die(f"Hyprland created {output} but did not apply {width}x{height}@{hz} Hz")
     print(f"display: created {output} at {width}×{height}@{hz} Hz")
     return 0
 
