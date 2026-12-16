@@ -86,13 +86,13 @@ Rectangle {
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fsSm
                 color: root.duplicate || (root.key && !root.validKey) ? Theme.error : Theme.warning
-                text: root.key && !root.validKey ? I18n.tr("Use niri key names joined by +, e.g. Mod+Shift+S, Ctrl+Alt+T, XF86AudioPlay")
+                text: root.key && !root.validKey ? I18n.tr("Use key names joined by +, e.g. Mod+Shift+S, Ctrl+Alt+T, XF86AudioPlay")
                     : root.duplicate ? "Another Flamenco shortcut already uses " + root.key
-                    : root.conflict ? "Replaces your niri binding: " + root.conflict + " (it's commented out, not deleted)" : ""
+                    : root.conflict ? I18n.tr("Replaces your compositor binding: ") + root.conflict + " (it's commented out, not deleted)" : ""
             }
             FText {
                 Layout.fillWidth: true
-                text: I18n.tr("Mod is Super (the Windows key). Combinations niri already uses won't reach this window, so type those instead.")
+                text: I18n.tr("Mod is Super (the Windows key). Combinations your compositor already uses won't reach this window, so type those instead.")
                 dim: true
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fsXs
@@ -153,7 +153,7 @@ Rectangle {
             FText {
                 visible: root.type === "none"
                 Layout.fillWidth: true
-                text: I18n.tr("The key will do nothing. Use this to switch off a niri binding you don't want; your original line is commented out and comes back if you delete this.")
+                text: I18n.tr("The key will do nothing. Use this to switch off a compositor binding you don't want; your original binding comes back if you delete this.")
                 dim: true
                 wrapMode: Text.Wrap
             }
@@ -180,6 +180,13 @@ Rectangle {
                     onEdited: t => root.value = t.trim()
                 }
             }
+            FText {
+                visible: root.type === "niri" && Niri.hyprland
+                Layout.fillWidth: true
+                text: I18n.tr("On Hyprland, only niri actions with a Hyprland equivalent will work.")
+                dim: true
+                wrapMode: Text.Wrap
+            }
         }
 
         // title + lock
@@ -190,7 +197,7 @@ Rectangle {
             FTextField {
                 Layout.fillWidth: true
                 icon: "label"
-                placeholder: I18n.tr("Name in niri's hotkey overlay (optional)")
+                placeholder: I18n.tr("Shortcut name (optional)")
                 text: root.title
                 onEdited: t => root.title = t
             }

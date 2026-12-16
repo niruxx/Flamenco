@@ -11,9 +11,11 @@ Page {
 
     property var draft: []
     property string selected: ""
+    property string virtualStatus: ""
     readonly property var sel: draft.find(o => o.name === selected) ?? null
     readonly property var selInfo: Displays.outputs.find(o => o.name === selected) ?? null
     readonly property bool dirty: JSON.stringify(draft) !== JSON.stringify(Displays.specFrom(Displays.outputs))
+    readonly property var virtualDisplays: draft.filter(o => String(o.name).startsWith("HEADLESS"))
 
     function reset() {
         draft = Displays.specFrom(Displays.outputs);
@@ -356,6 +358,72 @@ Page {
                 text: page.sel ? page.sel.x + ", " + page.sel.y : ""
                 mono: true
                 dim: true
+            }
+        }
+    }
+
+    Group {
+        title: I18n.tr("Virtual displays")
+
+        SettingRow {
+            title: I18n.tr("Create virtual display")
+            subtitle: Niri.hyprland
+                ? I18n.tr("Creates and enables a headless output. Arrange it and choose its resolution above.")
+                : I18n.tr("Virtual outputs can only be created on Hyprland; niri does not support creating them at runtime.")
+            icon: "monitor"
+            FButton {
+                visible: Niri.hyprland
+                text: I18n.tr("Create")
+                icon: "add"
+                disabled: virtualCreator.running
+                onClicked: {
+                    page.virtualStatus = "";
+                    virtualCreator.command = [Paths.bin, "display", "create-virtual"];
+                    virtualCreator.running = true;
+                }
+            }
+        }
+
+        Repeater {
+            model: page.virtualDisplays
+            SettingRow {
+                required property var modelData
+                title: modelData.name
+                subtitle: modelData.enabled
+                    ? I18n.tr("Enabled")
+                    : I18n.tr("Disabled")
+                icon: "desktop_windows"
+                FSwitch {
+                    checked: modelData.enabled
+                    onToggled: checked => {
+                        if (!checked && page.draft.filter(o => o.enabled).length <= 1)
+                            return;
+                        page.update(modelData.name, { enabled: checked });
+                    }
+                }
+            }
+        }
+
+        FText {
+            visible: !!page.virtualStatus
+            Layout.fillWidth: true
+            text: page.virtualStatus
+            dim: true
+            elide: Text.ElideRight
+        }
+
+        Process {
+            id: virtualCreator
+            stdout: StdioCollector {
+                onStreamFinished: page.virtualStatus = text.trim()
+            }
+            stderr: StdioCollector {
+                onStreamFinished: if (text.trim()) page.virtualStatus = text.trim().split("\n").pop()
+            }
+            onExited: code => {
+                if (code !== 0 && !page.virtualStatus)
+                    page.virtualStatus = I18n.tr("Couldn't create a virtual display");
+                Displays.refresh();
             }
         }
     }

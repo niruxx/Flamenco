@@ -5,8 +5,8 @@ import Quickshell
 import Quickshell.Io
 import qs.Commons
 
-// Keyboard layout + shortcuts, kept in settings.json and written into niri's
-// config (`flamenco keyboard apply`). niri reloads its config live.
+// Keyboard layout + shortcuts, kept in settings.json and written into the active
+// compositor's config (`flamenco keyboard apply`).
 Singleton {
     id: root
 
@@ -156,7 +156,7 @@ Singleton {
                 try {
                     d = JSON.parse(text);
                 } catch (e) {
-                    root.status = "Couldn't read the niri config";
+                    root.status = I18n.tr("Couldn't read the compositor's keyboard config");
                     return;
                 }
                 root.others = d.others ?? [];
@@ -226,7 +226,7 @@ Singleton {
         }
         onExited: code => {
             if (code === 0)
-                root.status = "Saved to niri config · " + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP");
+                root.status = I18n.tr(Niri.hyprland ? "Saved to Hyprland config" : "Saved to niri config") + " · " + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP");
             getter.running = true;
         }
     }

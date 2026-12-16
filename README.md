@@ -206,7 +206,7 @@ Flamenco Shell is a complete desktop shell built with [Quickshell](https://quick
 | **📷 Screenshots** | niri's own area / screen / window screenshots (grim + slurp on Hyprland) from Settings, the keyboard or `flamenco screenshot`: pointer on/off, save to disk or clipboard only, delay, file name |
 | **⌨️ Keyboard** | Layouts, variants, layout switching, Caps Lock / Compose, key repeat, and shortcuts that open apps, run commands, call Flamenco functions or niri actions. Keys are recorded or typed, and per-shortcut or full resets to the defaults are available. Written to niri's config |
 | **🖱️ Mouse & Touchpad** | Pointer speed, flat or adaptive acceleration, scroll speed, natural scrolling, left-handed, tap to click, disable while typing; written to the niri or Hyprland config |
-| **🖥️ Displays** | Per-display resolution, refresh rate, scale, orientation (rotate and flip) and VRR; drag-to-arrange layout; live apply with 15-second auto-revert; saved to niri's config. Turns the laptop screen back on if every screen would otherwise be off |
+| **🖥️ Displays** | Per-display resolution, refresh rate, scale, orientation (rotate and flip) and VRR; drag-to-arrange layout; live apply with 15-second auto-revert; saved to the compositor's config. Create and enable virtual headless outputs on Hyprland. Turns the laptop screen back on if every screen would otherwise be off |
 
 #### ⚙️ System
 
@@ -214,9 +214,9 @@ Flamenco Shell is a complete desktop shell built with [Quickshell](https://quick
 |---|---|
 | **🌐 Network & VPN** | Wi-Fi and wired connections edited right in Settings (addresses, DNS, security, MAC, metered…), or in your own network app if you prefer, plus NetworkManager VPNs (WireGuard, OpenVPN) |
 | **🔊 Sound** | **Audio visualizer** (cava), one look for the bar, the desktop widget and the dashboard: six styles (bars, mirror, wave, LED dots, radial, peaks with falling caps), five color themes (accent, palette, rainbow, fire, plain), four animations (smooth, snappy, bouncy, gravity), detail and frame rate, with a live preview; and **big on the desktop**: a band across the screen under your windows (bottom, middle or top, its height and opacity) while something plays. Pick an installed sound theme (shared with GTK, GNOME and KDE apps), notification, volume and brightness sounds, output/input devices |
-| **🔑 Keyring** | Choose which keyring stores app passwords: GNOME Keyring, KDE Wallet, KeePassXC, oo7, or none. Shows what's running and whether it unlocks at login |
+| **🔑 Keyring** | Choose GNOME Keyring or KDE Wallet for app passwords. Shows what's running and whether it unlocks at login |
 | **🛡️ Firewall** | Detects ufw or firewalld: turn it on/off, default policies or zones, add/remove ports, services and rules (applied with one sudo prompt) |
-| **🖥️ Screen sharing** | Choose the xdg-desktop-portal backend for screen sharing, screenshots and file pickers. **Plasma apps** setup: KDE's portal for file pickers and other dialogs and, for sharing, wlr with Flamenco's **Share your screen** window (each screen with a live picture) on niri, or Hyprland's own portal; no GNOME packages. (KDE's own sharing window needs KWin, so it can't work on niri or Hyprland.) The lightweight wlr setup avoids GNOME; also a screen picker and frame-rate limit |
+| **🖥️ Screen sharing** | Choose GNOME or KDE portals for screen sharing, screenshots and file pickers. KDE's file picker works here, but KDE screen capture requires KWin and won't work on niri or Hyprland |
 | **🖨️ Printers** | CUPS: start and enable the service, set the default printer, print test pages, manage the queue |
 | **🕒 Date & Time** | Time zone (search, or **automatic**: follows where you are), keeping the clock synced (systemd-timesyncd) with your distribution's time servers or your own (host names or IPs), setting the time by hand, 24-hour time. System changes ask for your password in a terminal; automatic time zone sets up a polkit rule once so administrators can change just the time zone without one |
 | **🔋 Power** | Power profiles, sleep on/off, idle suspend (battery / plugged in), lock before sleep, lid actions (battery / plugged in / docked) and the power button |
@@ -388,7 +388,7 @@ The parts Flamenco Settings manages live in separate files:
 
 **What works on Hyprland:**
 - **The bar:** workspaces, the window title and the keyboard layout come from Hyprland's event socket and `hyprctl`.
-- **Settings → Keyboard:** Flamenco functions, apps and commands bind directly. niri actions with a Hyprland equivalent are translated (close window, focus/move to workspace, floating, focus direction, quit, screenshots, layout switching); the rest are skipped with a comment.
+- **Settings → Keyboard:** Flamenco functions, app shortcuts and commands use the same actions as on niri. App shortcuts run `flamenco launch <desktop-id>`; niri-specific actions work only when they have a Hyprland equivalent.
 - **Settings → Displays and the cursor theme** write their files and reload Hyprland.
 - **Screen sharing** uses `hyprland-portals.conf`.
 - **`flamenco doctor`** shows Hyprland checks.
@@ -782,17 +782,14 @@ Sounds are looked up in the chosen theme, then the themes it inherits from, then
 
 Apps (browsers, mail clients, Git, VS Code…) save passwords through the **Secret Service** (`org.freedesktop.secrets`). Whichever keyring daemon answers it is "your keyring".
 
-**Settings → Keyring** shows which one is answering right now and lets you pick:
+**Settings → Keyring** shows which one is answering right now and offers GNOME Keyring or KDE Wallet:
 
 | Keyring | Package | Notes |
 |---|---|---|
 | GNOME Keyring | `gnome-keyring` (+ `seahorse`) | The common choice; COSMIC uses it too |
 | KDE Wallet | `kwallet` (+ `kwalletmanager`) | Flamenco turns on its Secret Service support (`kwalletrc`) |
-| KeePassXC | `keepassxc` | Also enable *Secret Service Integration* inside KeePassXC |
-| oo7 | `oo7` | A newer Rust implementation |
-| None | | No keyring starts |
 
-**How the choice sticks:** your choice is written to `~/.local/share/dbus-1/services/org.freedesktop.secrets.service`. That per-user D-Bus activation file overrides the system ones, so the chosen keyring is the one started when an app asks. Choosing one also stops whichever other keyring is running, and keeps GNOME Keyring's own startup out of the way when it isn't chosen. **Reset** goes back to the system default. From a terminal: `flamenco keyring get`, `flamenco keyring use kde`.
+**How the choice sticks:** your choice is written to `~/.local/share/dbus-1/services/org.freedesktop.secrets.service`. That per-user D-Bus activation file overrides the system ones, so the chosen keyring is the one started when an app asks. Choosing one also stops whichever other keyring is running, and keeps GNOME Keyring's own startup out of the way when it isn't chosen. From a terminal: `flamenco keyring get`, `flamenco keyring use kde`.
 
 > [!NOTE]
 > **Unlock at login:** this is done by PAM in `/etc/pam.d`, not by Flamenco. The page shows whether your login manager unlocks the keyring. If it doesn't, the page gives the exact line to add. Flamenco won't edit PAM files itself, because a mistake there can lock you out.
@@ -851,28 +848,21 @@ Lid and power-button settings belong to systemd-logind. **Apply** writes `/etc/s
 
 ### 🖥️ Screen sharing
 
-Apps share your screen, take portal screenshots and open file pickers through **xdg-desktop-portal**, which hands each feature to a *backend*. On niri, screen capture works through two backends:
+Apps share your screen, take portal screenshots and open file pickers through **xdg-desktop-portal**, which hands each feature to a *backend*. Settings offers GNOME and KDE:
 
-| Backend | On niri | |
+| Backend | Screen capture | File picker |
 |---|---|---|
-| `xdg-desktop-portal-wlr` | ✓ whole screens | Small; no GNOME dependencies. Can't share a single window |
-| `xdg-desktop-portal-gnome` | ✓ screens and single windows | Pulls in GNOME libraries |
-| `xdg-desktop-portal-kde` | ✗ for capture | Its screen capture only works with KWin. Its **file chooser** is fine on niri |
-| `xdg-desktop-portal-cosmic` | ✗ | Built for COSMIC's compositor |
-| `xdg-desktop-portal-gtk` | n/a | File chooser, dark-mode preference and other basics |
+| GNOME | Screens and single windows on niri; not available on Hyprland | GNOME's dialog |
+| KDE | Requires KWin; unavailable on niri and Hyprland | KDE's Qt dialog |
 
-**File picker:** choose the open/save dialog: **GTK**, **Qt (KDE)**, **COSMIC** or **GNOME**. Each row shows whether that portal is installed, with **Install** or **Use** buttons. Only the picker is taken from KDE or COSMIC, so their screen capture never comes into play.
+**File picker:** choose GNOME, KDE, or **Same as screen sharing**. Each option shows whether its portal is installed, with **Install** or **Select** buttons.
 - **Which apps follow it:** apps that use the portal do: Flatpaks, Firefox, Chromium and Electron apps.
-- **All GTK apps:** turn on **Use it in every GTK app** to route regular GTK apps through it too. This sets `GTK_USE_PORTAL` and `GDK_DEBUG=portals` in niri's environment, and takes effect at your next login.
+- **All GTK apps:** turn on **Use it in every GTK app** to route regular GTK apps through it too. This sets `GTK_USE_PORTAL` and `GDK_DEBUG=portals` in the compositor's environment, and takes effect at your next login.
 - **Qt apps** keep their own dialog, so qt6ct theming keeps working.
 
-**Settings → Screen sharing & files** sets this up:
-- **Lightweight** installs and uses wlr + gtk.
-- **Full** uses gnome.
-- **Per-feature dropdowns** cover screen sharing, screenshots, file chooser and everything else, listing only installed backends and marking which work on niri.
-- **With wlr:** choose **Ask each time** (click the screen to share; needs `slurp`) or always share a specific screen, and optionally cap the frame rate.
+**Settings → Screen sharing & files** lets you select GNOME or KDE for sharing and screenshots, and either portal for file picking. KDE capture is shown with a warning because it needs KWin.
 
-**Apply** writes `~/.config/xdg-desktop-portal/niri-portals.conf`, plus `~/.config/xdg-desktop-portal-wlr/config` when wlr is used. It keeps a one-time copy of your previous files in `~/.local/state/flamenco/backup/portals/`, and restarts the portal service. Apps that were already open may need a restart. From a terminal: `flamenco portals get` / `flamenco portals apply --json '{"ScreenCast":"wlr","Screenshot":"wlr","FileChooser":"gtk"}'`.
+**Apply** writes the active compositor's portal config (`niri-portals.conf` or `hyprland-portals.conf`). It keeps a one-time copy of your previous file in `~/.local/state/flamenco/backup/portals/` and restarts the portal service. Apps that were already open may need a restart. From a terminal: `flamenco portals get` / `flamenco portals apply --json '{"ScreenCast":"gnome","Screenshot":"gnome","FileChooser":"kde"}'`.
 
 ### 🩺 System check
 
@@ -901,7 +891,7 @@ The page also has buttons to view the shell log and to write the niri config.
 
 ### ⌨️ Keyboard & shortcuts
 
-**Settings → Keyboard** edits your keyboard setup and shortcuts. Everything is written into `~/.config/niri/config.kdl` and niri applies it immediately.
+**Settings → Keyboard** edits your keyboard setup and shortcuts. Changes apply immediately: niri writes to `~/.config/niri/config.kdl`; Hyprland writes to its managed Flamenco config.
 
 #### Layout
 
@@ -920,26 +910,26 @@ The page also has buttons to view the shell log and to write the niri config.
 
 Each shortcut is a key combination and one of:
 
-| Kind | Example | Becomes in niri |
-|---|---|---|
-| **Shell function** | launcher, settings, control center, dashboard, performance, lock, power menu, volume, brightness, keyboard backlight, media, random wallpaper, dark/light, Do Not Disturb, caffeine, night light, restart the shell | `spawn "flamenco" …` |
-| **Open app** | any installed app | `spawn "flamenco" "launch" "<app id>"` |
-| **Run command** | `grim -g "$(slurp)" - \| wl-copy` | `spawn-sh "…"` |
-| **niri action** | `toggle-overview`, `focus-workspace 3`, `screenshot` | `{ toggle-overview; }` |
+| Kind | Example | niri | Hyprland |
+|---|---|---|---|
+| **Shell function** | launcher, settings, control center, dashboard, performance, lock, power menu, volume, brightness, keyboard backlight, media, random wallpaper, dark/light, Do Not Disturb, caffeine, night light, restart the shell | `spawn "flamenco" …` | `exec, flamenco …` |
+| **Open app** | any installed app | `spawn "flamenco" "launch" "<app id>"` | `exec, flamenco launch "<app id>"` |
+| **Run command** | `grim -g "$(slurp)" - \| wl-copy` | `spawn-sh "…"` | `exec, …` |
+| **niri action** | `toggle-overview`, `focus-workspace 3`, `screenshot` | `{ toggle-overview; }` | translated when Hyprland has an equivalent |
 
 - **Close windows with:** Super+Q (niri's default), Ctrl+Q, Alt+F4 or Super+Shift+Q. Any choice other than Super+Q *replaces* it, using a **Disable key** entry that comments out niri's `Mod+Q` line. Ctrl+Q is how many apps quit, and they won't receive it while it closes windows.
-- **Disable key:** any shortcut can be of type **Disable key**, which switches off a niri binding you don't want (the original line is commented out, and comes back if you delete the entry).
-- **Launcher key:** the **Open the launcher with** row switches between Super+Space, Ctrl+Space, Alt+Space and Super+D in one click. niri can't tell left Ctrl from right Ctrl, so Ctrl+Space works with either, and apps no longer receive Ctrl+Space.
-- **Choosing keys:** click **Click to record** and press the combination, or type it (`Mod+Shift+S`, `Ctrl+Alt+T`, `XF86AudioPlay`). `Mod` is the Super key. niri catches combinations it already uses before they reach the settings window, so type those instead.
-- **Options:** give a shortcut a name for niri's hotkey overlay, and let shell functions, apps and commands work on the lock screen.
-- **Conflicts:** duplicates within Flamenco's shortcuts are blocked. If a shortcut takes a key one of your own niri bindings uses, the row says what it replaces.
+- **Disable key:** any shortcut can be of type **Disable key**, which switches off a compositor binding you don't want (the original comes back if you delete the entry).
+- **Launcher key:** the **Open the launcher with** row switches between Super+Space, Ctrl+Space, Alt+Space and Super+D in one click. On niri, Ctrl+Space works with either Ctrl key and apps no longer receive it.
+- **Choosing keys:** click **Click to record** and press the combination, or type it (`Mod+Shift+S`, `Ctrl+Alt+T`, `XF86AudioPlay`). `Mod` is the Super key. If the compositor catches a combination before it reaches Settings, type it instead.
+- **Options:** name a shortcut and let shell functions, apps and commands work on the lock screen.
+- **Conflicts:** duplicates within Flamenco's shortcuts are blocked. If a shortcut takes a key already bound in the compositor, the row says what it replaces when that binding can be read.
 - **Defaults:** **Reset all to defaults** (click twice) restores the default set. The ↺ button on a row restores just that key's default action.
 
 **What happens in the config:**
 - Flamenco keeps its shortcuts in a marked section at the top of the `binds { }` block. Only that section is rewritten; everything else in `binds` is yours.
 - When a Flamenco shortcut takes a key you'd bound yourself, your line is commented out with `// flamenco: replaced by a Flamenco shortcut:`, not deleted. Remove the Flamenco shortcut and your binding comes back.
-- Every change is checked with `niri validate` first; if niri rejects it, the config isn't touched and the page shows the error.
-- A copy of your config from before the first keyboard change is kept at `~/.local/state/flamenco/backup/niri-config.before-keyboard.kdl`.
+- On niri, every change is checked with `niri validate` first; if niri rejects it, the config isn't touched and the page shows the error.
+- On niri, a copy of your config from before the first keyboard change is kept at `~/.local/state/flamenco/backup/niri-config.before-keyboard.kdl`.
 
 From a terminal:
 
@@ -947,7 +937,7 @@ From a terminal:
 flamenco keyboard get              # current layout settings + shortcuts (JSON)
 flamenco keyboard defaults         # the default shortcuts
 flamenco keyboard apply --json '{"shortcuts":[{"key":"Mod+B","type":"app","value":"firefox"}]}'
-flamenco launch firefox            # what app shortcuts run
+flamenco launch firefox            # the same command app shortcuts run on both compositors
 ```
 
 **Cheat sheet:** **Settings → Keyboard → Cheat sheet → Show**, `flamenco keys show`, or the Flamenco function *Keyboard shortcuts cheat sheet* (bind it to a key) shows every binding in your compositor config, grouped and searchable.
@@ -986,6 +976,8 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
 3. **Apply:** changes take effect immediately. A **Keep these display settings?** prompt appears on every screen. Press **Keep changes** (or `Enter`) to save them, or **Revert** (or `Esc`). If you do nothing for 15 seconds, the previous settings come back on their own, so a mode your monitor can't show won't strand you.
 
 **Identify** shows each display's name on its screen.
+
+**Virtual displays:** on Hyprland, choose **Create virtual display** to add and enable a headless output. Use its switch to enable or disable it and arrange it on the canvas. niri does not currently support creating virtual outputs at runtime.
 
 **Brightness of external monitors:** monitors that support DDC/CI get a brightness slider in quick settings and under **Settings → Displays → Brightness (external monitors)**. On a desktop with no built-in screen, the brightness keys change the focused monitor.
 
@@ -1309,7 +1301,7 @@ Files written:
 | Bar widgets overlap or disappear on one screen | That screen's bar is compacting to fit. Remove widgets you don't need in **Settings → Bar** (or give that screen its own, shorter layout), lower **Thickness**/**Scale**, or move the bar to a longer edge |
 | Dock never appears | Check **Show dock** in **Settings → Dock**. With auto-hide on, push the pointer against the bottom edge, or raise **Reveal edge**; on some VM displays the pointer can't reach the last few pixels |
 | Display change left a blank screen | Wait 15 seconds; it reverts on its own. If you already kept it, restore `~/.local/state/flamenco/backup/niri-config.before-displays.kdl` |
-| Screen sharing shows nothing to pick, or fails | Open **Settings → Screen sharing**: screen sharing must use **wlr** or **gnome** (kde and cosmic can't capture on niri). With wlr and **Ask each time**, install `slurp`. Restart the app afterwards |
+| Screen sharing shows nothing to pick, or fails | Open **Settings → Screen sharing** and select an installed portal. GNOME capture works on niri; KDE capture requires KWin and won't work on niri or Hyprland. The GNOME portal also can't capture on Hyprland. Restart the app afterwards |
 | A shortcut does nothing | Check it in **Settings → Keyboard** and look at the status line for niri's error. `Mod+Shift+/` in niri shows what each key does. App shortcuts need the app's desktop file; try `flamenco launch <id>` in a terminal |
 | Locked in by an SDDM theme | Press **Ctrl+Alt+Shift+L** on the lock screen to switch to the built-in lock |
 | Tray menu misplaced or not opening | Turn on **Settings → Bar → Native Qt menus** |

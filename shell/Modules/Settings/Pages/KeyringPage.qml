@@ -16,6 +16,7 @@ Page {
     property bool loaded: false
     property string status: ""
 
+    readonly property var choices: st.keyrings.filter(k => k.value === "gnome" || k.value === "kde")
     readonly property var current: st.keyrings.find(k => k.value === (st.owner.kind || st.chosen)) ?? null
     readonly property var pamServices: Object.keys(st.pam ?? {})
     readonly property var unlocking: pamServices.filter(s => (st.pam[s] ?? []).length > 0)
@@ -77,7 +78,13 @@ Page {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     dim: true
-                    text: page.st.chosen === "none" ? I18n.tr("Set to none: apps can't store passwords") : page.st.chosen ? I18n.tr("Chosen in Flamenco; starts automatically when an app needs it") : I18n.tr("Using the system default (whichever keyring starts first)")
+                    text: page.st.chosen === "none"
+                        ? I18n.tr("No keyring is configured; choose GNOME Keyring or KDE Wallet.")
+                        : page.st.chosen && page.st.chosen !== "gnome" && page.st.chosen !== "kde"
+                            ? I18n.tr("A different keyring is configured; choose GNOME Keyring or KDE Wallet to switch.")
+                            : page.st.chosen
+                                ? I18n.tr("Chosen in Flamenco; starts automatically when an app needs it")
+                                : I18n.tr("Using the system default (whichever keyring starts first)")
                 }
             }
             FIconButton { icon: "refresh"; onClicked: page.load() }
@@ -89,7 +96,7 @@ Page {
         title: I18n.tr("Keyring")
 
         Repeater {
-            model: page.st.keyrings
+            model: page.choices
             SettingRow {
                 id: kr
                 required property var modelData
@@ -118,31 +125,6 @@ Page {
                         onClicked: page.use(kr.modelData.value)
                     }
                 }
-            }
-        }
-
-        SettingRow {
-            title: I18n.tr("None")
-            subtitle: I18n.tr("Don't start any keyring; apps that need one will ask or fail to save passwords")
-            icon: page.st.chosen === "none" ? "radio_button_checked" : "radio_button_unchecked"
-            FButton {
-                text: page.st.chosen === "none" ? I18n.tr("In use") : I18n.tr("Use")
-                variant: "outlined"
-                disabled: page.st.chosen === "none" || user.running
-                onClicked: page.use("none")
-            }
-        }
-
-        SettingRow {
-            visible: page.st.chosen !== ""
-            title: I18n.tr("Back to the system default")
-            subtitle: I18n.tr("Remove Flamenco's choice and let whichever keyring starts first answer")
-            icon: "undo"
-            FButton {
-                text: I18n.tr("Reset")
-                variant: "outlined"
-                disabled: user.running
-                onClicked: page.use("default")
             }
         }
 

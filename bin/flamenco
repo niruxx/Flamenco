@@ -47,7 +47,7 @@
   flamenco keyboard get | defaults | functions | layouts | apply --json SPEC
   flamenco launch APP_ID       start a desktop app (used by app shortcuts)
   flamenco printers [--json] | default NAME | test NAME | cancel ID|all | service ACTION | add
-  flamenco display list | apply --json SPEC | save --json SPEC | fallback
+  flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | fallback
   flamenco pointer get | apply --json SPEC   mouse / touchpad speed, acceleration, scrolling, tapping
   flamenco screenshot [region|screen|window] [--delay N] [--no-save]   niri's own screenshot tools
   flamenco compositor get | apply --json SPEC   gaps, focus ring, corners, cursor hiding, named workspaces…
@@ -1460,6 +1460,29 @@ def display_power(name: str, on: bool, hypr: bool) -> bool:
     return r.returncode == 0
 
 
+def display_create_virtual() -> int:
+    if compositor() != "hyprland":
+        die("creating virtual displays is currently supported on Hyprland only")
+    used = {o["name"] for o in hypr_display_list()}
+    number = 1
+    while f"HEADLESS-FLAMENCO-{number}" in used:
+        number += 1
+    name = f"HEADLESS-FLAMENCO-{number}"
+
+    created = subprocess.run(["hyprctl", "output", "create", "headless", name], capture_output=True, text=True)
+    create_message = created.stderr.strip() or created.stdout.strip()
+    if created.returncode != 0 or "error" in (created.stdout + created.stderr).lower():
+        die("could not create virtual display: " + (create_message or "hyprctl failed"))
+
+    enabled = subprocess.run(["hyprctl", "keyword", "monitor", f"{name},preferred,auto,1"], capture_output=True, text=True)
+    enable_message = enabled.stderr.strip() or enabled.stdout.strip()
+    if enabled.returncode != 0 or "error" in (enabled.stdout + enabled.stderr).lower():
+        die(f"created {name}, but could not enable it: " + (enable_message or "hyprctl failed"))
+
+    print(f"displays: created and enabled {name}")
+    return 0
+
+
 def display_fallback(quiet: bool = False) -> int:
     hypr = compositor() == "hyprland"
     try:
@@ -1507,6 +1530,8 @@ def cmd_display(args: list[str]) -> int:
     hypr = compositor() == "hyprland" and "--from" not in args
     if sub == "fallback":
         return display_fallback("--quiet" in args)
+    if sub == "create-virtual":
+        return display_create_virtual()
     if sub == "list":
         raw = Path(args[args.index("--from") + 1]).read_text() if "--from" in args else None
         outs = hypr_display_list() if hypr else display_list(raw)
@@ -1532,7 +1557,7 @@ def cmd_display(args: list[str]) -> int:
         for c in display_commands(spec):
             print(" ".join(c))
         return 0
-    die("usage: flamenco display list | apply --json SPEC | save --json SPEC | fallback")
+    die("usage: flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | fallback")
 
 
 # ─────────────────────────────── niri config ─────────────────────────────────
@@ -1855,6 +1880,10 @@ def bind_line(sc: dict) -> str:
     if sc.get("title"):
         props += " hotkey-overlay-title=" + kdl_quote(sc["title"])
     return f"{key}{props} {{ {action}; }}"
+
+
+def app_launch_command(app_id: str) -> str:
+    return shlex.join(["flamenco", "launch", app_id])
 
 
 def norm_key(k: str) -> str:
@@ -8930,7 +8959,9 @@ def hypr_bind_line(sc: dict) -> str:
             raise ValueError(f"unknown Flamenco function: {v!r}")
         return f"{flag} = {mods}, {key}, exec, flamenco {' '.join(SHELL_FUNCTIONS[v][1])}{note}"
     if t == "app":
-        return f"{flag} = {mods}, {key}, exec, flamenco launch {v}{note}"
+        if not v:
+            raise ValueError(f"{sc['key']}: no app chosen")
+        return f"{flag} = {mods}, {key}, exec, {app_launch_command(v)}{note}"
     if t == "command":
         return f"{flag} = {mods}, {key}, exec, {v}{note}"
     if t == "niri":
@@ -9215,7 +9246,9 @@ def lua_apply_shortcuts(shortcuts: list[dict]):
                 raise ValueError(f"unknown Flamenco function: {v!r}")
             action = "hl.dsp.exec_cmd(" + lua_str("flamenco " + " ".join(SHELL_FUNCTIONS[v][1])) + ")"
         elif t == "app":
-            action = "hl.dsp.exec_cmd(" + lua_str("flamenco launch " + v) + ")"
+            if not v:
+                raise ValueError(f"{sc['key']}: no app chosen")
+            action = "hl.dsp.exec_cmd(" + lua_str(app_launch_command(v)) + ")"
         elif t == "command":
             action = "hl.dsp.exec_cmd(" + lua_str(v) + ")"
         elif t == "niri":
@@ -9333,7 +9366,7 @@ def cmd_hyprland_lua_config(args: list[str]) -> int:
         lua_apply_shortcuts(saved.get("keyboard", {}).get("shortcuts") or DEFAULT_SHORTCUTS)
     if not (HYPR_LUA_DIR / "input.lua").exists():
         lua_apply_input(saved.get("keyboard", {}) or {}, saved.get("pointer"))
-    for name in ("cursor", "monitors"):
+    for name in ("cursor", "monitors", "layout"):
         if not (HYPR_LUA_DIR / f"{name}.lua").exists():
             lua_write(name, [])
     if HYPR_LUA.exists():

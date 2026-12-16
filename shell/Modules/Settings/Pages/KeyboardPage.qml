@@ -7,7 +7,9 @@ import qs.Widgets
 Page {
     id: page
     title: I18n.tr("Keyboard")
-    subtitle: I18n.tr("Layouts and shortcuts. Everything here is written to your niri config (~/.config/niri/config.kdl) and applies immediately.")
+    subtitle: Niri.hyprland
+        ? I18n.tr("Layouts and shortcuts. Changes are written to Hyprland's Flamenco config and apply immediately.")
+        : I18n.tr("Layouts and shortcuts. Everything here is written to your niri config (~/.config/niri/config.kdl) and applies immediately.")
 
     readonly property var k: Settings.data.keyboard
     property int editing: -2          // -2: none · -1: new shortcut · n: editing shortcut n
@@ -150,7 +152,7 @@ Page {
 
         SettingRow {
             title: page.layouts.length ? I18n.tr("Add a layout") : I18n.tr("Layouts")
-            subtitle: page.layouts.length ? "" : I18n.tr("None set: niri uses the system keymap (localectl)")
+            subtitle: page.layouts.length ? "" : I18n.tr("None set: the compositor uses the system keymap (localectl)")
             icon: "add"
             FDropdown {
                 implicitWidth: 300
@@ -164,7 +166,7 @@ Page {
         SettingRow {
             visible: page.layouts.length > 1
             title: I18n.tr("Switch layouts with")
-            subtitle: I18n.tr("Or click the keyboard widget in the bar, or bind niri's switch-layout")
+            subtitle: I18n.tr("Or click the keyboard widget in the bar, or bind the compositor's layout-switch action")
             icon: "swap_horiz"
             FDropdown {
                 implicitWidth: 300
@@ -297,7 +299,7 @@ Page {
 
         SettingRow {
             title: I18n.tr("Open the launcher with")
-            subtitle: Keyboard.norm(page.launcherKey) === "ctrl+space" ? "niri can't tell left and right Ctrl apart, so either works. Apps no longer receive Ctrl+Space (e.g. VS Code suggestions, input-method switching)." : I18n.tr("Or set any key in the launcher's row below")
+            subtitle: Keyboard.norm(page.launcherKey) === "ctrl+space" && !Niri.hyprland ? "niri can't tell left and right Ctrl apart, so either works. Apps no longer receive Ctrl+Space (e.g. VS Code suggestions, input-method switching)." : I18n.tr("Or set any key in the launcher's row below")
             icon: "apps"
             FSegmented {
                 implicitWidth: 420
@@ -314,7 +316,7 @@ Page {
 
         SettingRow {
             title: I18n.tr("Close windows with")
-            subtitle: Keyboard.norm(page.closeKey) === "ctrl+q" ? I18n.tr("Replaces Super+Q. Many apps use Ctrl+Q to quit (Firefox, file managers, editors); with this they no longer get it.") : Keyboard.norm(page.closeKey) === "mod+q" ? "niri's default" : I18n.tr("Replaces Super+Q")
+            subtitle: Keyboard.norm(page.closeKey) === "ctrl+q" ? I18n.tr("Replaces Super+Q. Many apps use Ctrl+Q to quit (Firefox, file managers, editors); with this they no longer get it.") : Keyboard.norm(page.closeKey) === "mod+q" ? (Niri.hyprland ? I18n.tr("Hyprland's default") : I18n.tr("niri's default")) : I18n.tr("Replaces Super+Q")
             icon: "close"
             FSegmented {
                 implicitWidth: 420
@@ -395,7 +397,7 @@ Page {
                 SettingRow {
                     visible: page.editing !== srow.index
                     title: srow.modelData.title || Keyboard.describe(srow.modelData)
-                    subtitle: (srow.modelData.title ? Keyboard.describe(srow.modelData) : "") + (srow.conflict ? (srow.modelData.title ? " · " : "") + "replaces: " + srow.conflict : "")
+                    subtitle: (srow.modelData.title ? Keyboard.describe(srow.modelData) : "") + (srow.conflict ? (srow.modelData.title ? " · " : "") + I18n.tr("Replaces your compositor binding: ") + srow.conflict : "")
                     icon: srow.modelData.type === "none" ? "block" : srow.modelData.type === "app" ? "apps" : srow.modelData.type === "command" ? "terminal" : srow.modelData.type === "niri" ? "view_column" : "local_fire_department"
 
                     Row {
