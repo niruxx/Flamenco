@@ -6,8 +6,12 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
+<<<<<<< Updated upstream
 // Screen sharing and the file picker, written to
 // the active compositor's portal config. Apply restarts the portals, so
+=======
+// Screen sharing and the file picker, written to the current desktop's portals.conf. Apply restarts the portals, so
+>>>>>>> Stashed changes
 // the choice works right away: no logging out.
 Page {
     id: page
@@ -24,12 +28,21 @@ Page {
     readonly property bool hypr: Niri.hyprland
     property bool gtkUsePortal: false
 
-    readonly property var sharers: [
+    readonly property var sharers: (hypr ? [
+        { value: "hyprland", label: I18n.tr("Hyprland"), pkg: "xdg-desktop-portal-hyprland", icon: "hyprland",
+          note: I18n.tr("Hyprland's own portal; shares screens and windows.") }
+    ] : []).concat([
         { value: "gnome", label: I18n.tr("GNOME"), pkg: "xdg-desktop-portal-gnome", icon: "select_window",
           note: I18n.tr("Whole screens and single windows, with GNOME's own picker. Pulls in some GNOME libraries.") },
+<<<<<<< Updated upstream
         { value: "kde", label: I18n.tr("KDE"), pkg: "xdg-desktop-portal-kde", icon: "select_window",
           note: I18n.tr("KDE's portal needs KWin for screen capture; it won't capture on niri or Hyprland.") }
     ]
+=======
+        { value: "wlr", label: I18n.tr("wlr"), pkg: "xdg-desktop-portal-wlr", icon: "feather",
+          note: I18n.tr("Whole screens, picked in Flamenco's \"Share your screen\" window. Very light.") }
+    ])
+>>>>>>> Stashed changes
     readonly property var pickers: [
         { value: "gnome", label: I18n.tr("GNOME"), pkg: "xdg-desktop-portal-gnome", note: I18n.tr("GNOME's dialog (pulls in GNOME libraries).") },
         { value: "kde", label: I18n.tr("KDE"), pkg: "xdg-desktop-portal-kde", note: I18n.tr("KDE's Qt dialog with Dolphin-style places.") }
@@ -73,9 +86,18 @@ Page {
                     const d = JSON.parse(text);
                     page.st = d;
                     const cast = d.current.ScreenCast ?? "";
+<<<<<<< Updated upstream
                     page.screenCast = cast === "gnome" || cast === "kde" ? cast : "";
                     const chooser = d.current.FileChooser ?? "";
                     page.fileChooser = chooser === "gnome" || chooser === "kde" ? chooser : "";
+=======
+                    page.screenCast = cast === "gnome" || cast === "wlr" || (page.hypr && cast === "hyprland") ? cast : "";
+                    page.fileChooser = d.current.FileChooser ?? "";
+                    page.wlrOutput = d.wlr.output_name ?? "";
+                    page.wlrChooser = (d.wlr.chooser_type ?? "dmenu") === "simple" ? "slurp" : "flamenco";
+                    page.maxFps = parseInt(d.wlr.max_fps ?? "0") || 0;
+                    page.forceLinear = (d.wlr.force_mod_linear ?? "0") === "1";
+>>>>>>> Stashed changes
                     page.gtkUsePortal = d.gtkUsePortal ?? false;
                     page.loaded = true;
                 } catch (e) {

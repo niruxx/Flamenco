@@ -473,8 +473,12 @@
  "Create": "Crear",
  "Create a plugin": "Crear un plugin",
  "Create virtual display": "Crear pantalla virtual",
+<<<<<<< Updated upstream
  "Creates and enables a headless output. Arrange it and choose its resolution above.": "Crea y activa una salida sin pantalla. Organízala y elige su resolución arriba.",
  "Couldn't create a virtual display": "No se pudo crear una pantalla virtual",
+=======
+ "Creating virtual display…": "Creando pantalla virtual…",
+>>>>>>> Stashed changes
  "Critical": "Crítico",
  "Critical color": "Color crítico",
  "Crop": "Recortar",
@@ -866,6 +870,7 @@
  "Hub": "Centro",
  "Humidity": "Humedad",
  "Hyprland only: niri doesn't blur behind other programs' surfaces yet": "Solo Hyprland: niri aún no desenfoca tras las superficies de otros programas",
+ "Hyprland's own portal; shares screens and windows.": "Portal propio de Hyprland; comparte pantallas y ventanas.",
  "Hyprland uses the mouse speed for touchpads too": "Hyprland usa la velocidad del ratón también para los touchpads",
  "Hyprland's own portal (with its Qt picker)": "El portal propio de Hyprland (con su selector Qt)",
  "Hyprland's default": "El predeterminado de Hyprland",
@@ -1602,6 +1607,7 @@
  "Removes the saved password and settings": "Borra la contraseña y los ajustes guardados",
  "Removes this profile": "Borra este perfil",
  "Removing…": "Quitando…",
+ "Removing virtual display…": "Quitando pantalla virtual…",
  "Rename": "Renombrar",
  "Repeat delay": "Retraso de repetición",
  "Repeat rate": "Velocidad de repetición",
@@ -2012,6 +2018,7 @@
  "The name it sends, e.g. Discord": "El nombre que envía, p. ej. Discord",
  "The one on your desktop now: ": "El de tu escritorio ahora: ",
  "The overview is off (Settings → Overview)": "La vista general está desactivada (Ajustes → Vista general)",
+ "The output is named HEADLESS-<name> and lasts until Hyprland exits.": "La salida se llamará HEADLESS-<nombre> y estará activa hasta que Hyprland se cierre.",
  "The pointer jumps to a window focused from the keyboard": "El puntero salta a la ventana enfocada con el teclado",
  "The previews show your battery now, or try a level": "Las vistas previas muestran tu batería ahora, o prueba un nivel",
  "The quick brown fox jumps over the lazy dog": "El veloz murciélago hindú comía feliz cardillo y kiwi",
@@ -2176,8 +2183,14 @@
  "Videos from Pixabay (free to use)": "Vídeos de Pixabay (de uso libre)",
  "View": "Vista",
  "View log": "Ver registro",
+<<<<<<< Updated upstream
  "Virtual displays": "Pantallas virtuales",
  "Virtual outputs can only be created on Hyprland; niri does not support creating them at runtime.": "Solo se pueden crear salidas virtuales en Hyprland; niri no permite crearlas durante la ejecución.",
+=======
+ "Virtual display name": "Nombre de pantalla virtual",
+ "Virtual display operation failed.": "Error al gestionar la pantalla virtual.",
+ "Virtual displays": "Pantallas virtuales",
+>>>>>>> Stashed changes
  "Virtual terminal": "Terminal virtual",
  "Visible as “": "Visible como «",
  "Visible results": "Resultados visibles",
@@ -2339,6 +2352,7 @@
  "comment (optional)": "comentario (opcional)",
  "current": "actual",
  "e.g. ~/bin/status.sh, or: date +%A": "p. ej. ~/bin/status.sh, o: date +%A",
+ "e.g. Studio": "p. ej. Estudio",
  "from (optional): 192.168.1.0/24": "desde (opcional): 192.168.1.0/24",
  "https://… or webcal://…": "https://… o webcal://…",
  "https://…/basic.ics  or  ~/.calendars/work": "https://…/basic.ics  o  ~/.calendars/work",

@@ -47,7 +47,11 @@
   flamenco keyboard get | defaults | functions | layouts | apply --json SPEC
   flamenco launch APP_ID       start a desktop app (used by app shortcuts)
   flamenco printers [--json] | default NAME | test NAME | cancel ID|all | service ACTION | add
+<<<<<<< Updated upstream
   flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | fallback
+=======
+  flamenco display list | apply --json SPEC | save --json SPEC | virtual-create --json SPEC | virtual-remove NAME | fallback
+>>>>>>> Stashed changes
   flamenco pointer get | apply --json SPEC   mouse / touchpad speed, acceleration, scrolling, tapping
   flamenco screenshot [region|screen|window] [--delay N] [--no-save]   niri's own screenshot tools
   flamenco compositor get | apply --json SPEC   gaps, focus ring, corners, cursor hiding, named workspaces…
@@ -90,6 +94,7 @@ from __future__ import annotations
 
 import configparser
 import json
+import math
 import re
 import os
 import shlex
@@ -1530,8 +1535,26 @@ def cmd_display(args: list[str]) -> int:
     hypr = compositor() == "hyprland" and "--from" not in args
     if sub == "fallback":
         return display_fallback("--quiet" in args)
+<<<<<<< Updated upstream
     if sub == "create-virtual":
         return display_create_virtual()
+=======
+    if sub == "virtual-create":
+        if not hypr:
+            die("virtual displays are only supported on Hyprland")
+        if "--json" not in args or args.index("--json") + 1 >= len(args):
+            die("usage: flamenco display virtual-create --json {name,width,height,refresh}")
+        spec = json.loads(args[args.index("--json") + 1])
+        if not isinstance(spec, dict):
+            die("virtual display settings must be a JSON object")
+        return hypr_virtual_create(spec)
+    if sub == "virtual-remove":
+        if not hypr:
+            die("virtual displays are only supported on Hyprland")
+        if len(args) != 2:
+            die("usage: flamenco display virtual-remove HEADLESS-NAME")
+        return hypr_virtual_remove(args[1])
+>>>>>>> Stashed changes
     if sub == "list":
         raw = Path(args[args.index("--from") + 1]).read_text() if "--from" in args else None
         outs = hypr_display_list() if hypr else display_list(raw)
@@ -1557,7 +1580,11 @@ def cmd_display(args: list[str]) -> int:
         for c in display_commands(spec):
             print(" ".join(c))
         return 0
+<<<<<<< Updated upstream
     die("usage: flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | fallback")
+=======
+    die("usage: flamenco display list | apply --json SPEC | save --json SPEC | virtual-create --json SPEC | virtual-remove NAME | fallback")
+>>>>>>> Stashed changes
 
 
 # ─────────────────────────────── niri config ─────────────────────────────────
@@ -7810,7 +7837,7 @@ def cmd_fingerprint(args: list[str]) -> int:
 
 # ─────────────────────────────── portals (screen sharing) ────────────────────
 # Which xdg-desktop-portal backend handles each feature is set per desktop in
-# ~/.config/xdg-desktop-portal/niri-portals.conf.
+# ~/.config/xdg-desktop-portal/{niri,hyprland}-portals.conf.
 
 PORTAL_CONF = XDG_CONFIG / ("xdg-desktop-portal/" + ("hyprland" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "niri") + "-portals.conf")
 XDPW_CONF = XDG_CONFIG / "xdg-desktop-portal-wlr/config"
@@ -7828,7 +7855,8 @@ PORTAL_NIRI = {
     "hyprland": ("works" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "no", "screens and windows on Hyprland" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "Hyprland only"),
     "gtk": ("n/a", "file chooser, settings and other basics; no screen capture"),
 }
-PORTAL_PACKAGES = {"gnome": "xdg-desktop-portal-gnome", "wlr": "xdg-desktop-portal-wlr", "kde": "xdg-desktop-portal-kde",
+PORTAL_PACKAGES = {"gnome": "xdg-desktop-portal-gnome", "wlr": "xdg-desktop-portal-wlr", "hyprland": "xdg-desktop-portal-hyprland",
+                   "kde": "xdg-desktop-portal-kde",
                    "gtk": "xdg-desktop-portal-gtk", "cosmic": "xdg-desktop-portal-cosmic"}
 
 
@@ -7861,7 +7889,7 @@ def read_portal_conf(path: Path) -> dict:
 
 
 def effective_portals() -> dict:
-    """User config if present, else the one niri ships."""
+    """User config if present, else the one the current desktop ships."""
     if PORTAL_CONF.is_file():
         return {"source": str(PORTAL_CONF), **read_portal_conf(PORTAL_CONF)}
     for d in data_dirs():
@@ -7888,7 +7916,8 @@ def portals_diagnose() -> int:
     # which backends are running right now (two answering ScreenCast is the classic problem)
     procs = "\n".join(l[:140] for l in run("ps", "-eo", "comm=,args=").splitlines() if l.startswith(("xdg-desktop-por", ".xdg-desktop-po")))
     print("== running portal processes:\n" + (procs or "(none)"))
-    for unit in ("xdg-desktop-portal", "xdg-desktop-portal-wlr", "xdg-desktop-portal-gnome", "plasma-xdg-desktop-portal-kde"):
+    for unit in ("xdg-desktop-portal", "xdg-desktop-portal-wlr", "xdg-desktop-portal-gnome",
+                 "xdg-desktop-portal-hyprland", "plasma-xdg-desktop-portal-kde"):
         print(f"== {unit}: " + run("systemctl", "--user", "is-active", unit + ".service"))
     for b in ("niri", "Hyprland"):
         if shutil.which(b):
@@ -7903,7 +7932,8 @@ def portals_diagnose() -> int:
     if shutil.which("journalctl"):
         print("== recent portal logs:")
         print(run("journalctl", "--user", "-b", "--no-pager", "-n", "60", "-u", "xdg-desktop-portal-wlr.service",
-                  "-u", "xdg-desktop-portal.service", "-u", "xdg-desktop-portal-gnome.service", timeout=20))
+                  "-u", "xdg-desktop-portal.service", "-u", "xdg-desktop-portal-gnome.service",
+                  "-u", "xdg-desktop-portal-hyprland.service", timeout=20))
     return 0
 
 
@@ -9148,6 +9178,67 @@ def hypr_display_list() -> list[dict]:
                     "logicalH": round((mo["width"] if rot else mo["height"]) / scale),
                     "scale": scale, "transform": tf, "vrrSupported": True, "vrrEnabled": bool(mo.get("vrr")), "physical": None})
     return sorted(out, key=lambda d: (d["x"], d["y"], d["name"]))
+
+
+def hypr_virtual_name(name: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}", name):
+        die("name must start with a letter or number and contain only letters, numbers, _ or - (up to 48 characters)")
+    return "HEADLESS-" + name
+
+
+def hypr_output_command(*args: str) -> subprocess.CompletedProcess:
+    try:
+        result = subprocess.run(["hyprctl", *args], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        die(f"couldn't run hyprctl: {e}")
+    response = (result.stdout + result.stderr).strip()
+    if result.returncode != 0 or "error" in response.lower():
+        die(response or f"hyprctl {' '.join(args)} failed")
+    return result
+
+
+def hypr_virtual_create(spec: dict) -> int:
+    name = spec.get("name")
+    if not isinstance(name, str):
+        die("name must be a string")
+    output = hypr_virtual_name(name.strip())
+    try:
+        width, height = int(spec["width"]), int(spec["height"])
+        refresh = float(spec["refresh"])
+    except (KeyError, TypeError, ValueError):
+        die("width, height and refresh are required numeric values")
+    if isinstance(spec["width"], bool) or isinstance(spec["height"], bool) or not 320 <= width <= 16384 or not 200 <= height <= 16384:
+        die("resolution must be between 320×200 and 16384×16384")
+    if isinstance(spec["refresh"], bool) or not math.isfinite(refresh) or not 1 <= refresh <= 1000:
+        die("refresh rate must be between 1 and 1000 Hz")
+    if output in {o["name"] for o in hypr_display_list()}:
+        die(f"a display named {output} already exists")
+
+    hypr_output_command("output", "create", "headless", output)
+    hz = f"{refresh:.3f}".rstrip("0").rstrip(".")
+    try:
+        hypr_output_command("keyword", "monitor", f"{output},{width}x{height}@{hz},auto,1")
+    except SystemExit:
+        try:
+            hypr_output_command("output", "remove", output)
+        except SystemExit:
+            die(f"couldn't remove {output} after its mode could not be configured")
+        raise
+    print(f"display: created {output} at {width}×{height}@{hz} Hz")
+    return 0
+
+
+def hypr_virtual_remove(output: str) -> int:
+    if not output.startswith("HEADLESS-"):
+        die("only Flamenco virtual outputs (HEADLESS-...) can be removed here")
+    suffix = output.removeprefix("HEADLESS-")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}", suffix):
+        die("invalid virtual display name")
+    if output not in {o["name"] for o in hypr_display_list()}:
+        die(f"virtual display {output} does not exist")
+    hypr_output_command("output", "remove", output)
+    print(f"display: removed {output}")
+    return 0
 
 
 def hypr_display_apply(spec: list[dict]) -> int:

@@ -16,7 +16,32 @@ Page {
     readonly property var sel: draft.find(o => o.name === selected) ?? null
     readonly property var selInfo: Displays.outputs.find(o => o.name === selected) ?? null
     readonly property bool dirty: JSON.stringify(draft) !== JSON.stringify(Displays.specFrom(Displays.outputs))
+<<<<<<< Updated upstream
     readonly property var virtualDisplays: draft.filter(o => String(o.name).startsWith("HEADLESS"))
+=======
+    readonly property var virtualOutputs: Displays.outputs.filter(o => o.name.startsWith("HEADLESS-"))
+
+    function createVirtual() {
+        if (virtualProcess.running)
+            return;
+        virtualStatus = I18n.tr("Creating virtual display…");
+        virtualProcess.command = [Paths.bin, "display", "virtual-create", "--json", JSON.stringify({
+            name: virtualName.text.trim(),
+            width: parseInt(virtualWidth.text, 10),
+            height: parseInt(virtualHeight.text, 10),
+            refresh: Number(virtualRefresh.text)
+        })];
+        virtualProcess.running = true;
+    }
+
+    function removeVirtual(name) {
+        if (virtualProcess.running)
+            return;
+        virtualStatus = I18n.tr("Removing virtual display…");
+        virtualProcess.command = [Paths.bin, "display", "virtual-remove", name];
+        virtualProcess.running = true;
+    }
+>>>>>>> Stashed changes
 
     function reset() {
         draft = Displays.specFrom(Displays.outputs);
@@ -83,6 +108,21 @@ Page {
     Component.onCompleted: {
         reset();
         Displays.refresh();
+    }
+
+    Process {
+        id: virtualProcess
+        stdout: StdioCollector {
+            onStreamFinished: if (text.trim()) page.virtualStatus = text.trim().split("\n").pop();
+        }
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim()) page.virtualStatus = text.trim().split("\n").pop().replace(/^flamenco: /, "");
+        }
+        onExited: exitCode => {
+            if (exitCode !== 0 && !page.virtualStatus)
+                page.virtualStatus = I18n.tr("Virtual display operation failed.");
+            Displays.refresh();
+        }
     }
 
     Connections {
@@ -474,6 +514,102 @@ Page {
             target: Settings.data.displays
             key: "fallback"
             onEdited: if (Settings.data.displays.fallback) Displays.checkFallback()
+        }
+    }
+
+    // ── Hyprland headless outputs ──
+    Group {
+        visible: Niri.hyprland
+        title: I18n.tr("Virtual displays")
+
+        SettingRow {
+            title: I18n.tr("Virtual display name")
+            subtitle: I18n.tr("The output is named HEADLESS-<name> and lasts until Hyprland exits.")
+            icon: "label"
+            FTextField {
+                id: virtualName
+                implicitWidth: 220
+                placeholder: I18n.tr("e.g. Studio")
+            }
+        }
+        SettingRow {
+            title: I18n.tr("Resolution")
+            icon: "aspect_ratio"
+            Row {
+                spacing: 8
+                FTextField {
+                    id: virtualWidth
+                    implicitWidth: 110
+                    text: "1920"
+                    placeholder: I18n.tr("Width")
+                    input.validator: IntValidator { bottom: 320; top: 16384 }
+                    input.inputMethodHints: Qt.ImhDigitsOnly
+                }
+                FText { text: "×"; anchors.verticalCenter: parent.verticalCenter; dim: true }
+                FTextField {
+                    id: virtualHeight
+                    implicitWidth: 110
+                    text: "1080"
+                    placeholder: I18n.tr("Height")
+                    input.validator: IntValidator { bottom: 200; top: 16384 }
+                    input.inputMethodHints: Qt.ImhDigitsOnly
+                }
+            }
+        }
+        SettingRow {
+            title: I18n.tr("Refresh rate")
+            icon: "speed"
+            FTextField {
+                id: virtualRefresh
+                implicitWidth: 150
+                text: "60"
+                placeholder: "Hz"
+                input.validator: DoubleValidator {
+                    bottom: 1
+                    top: 1000
+                    decimals: 3
+                    notation: DoubleValidator.StandardNotation
+                    locale: Qt.locale("C")
+                }
+                input.inputMethodHints: Qt.ImhFormattedNumbersOnly
+            }
+        }
+        SettingRow {
+            title: I18n.tr("Create virtual display")
+            icon: "add"
+            FButton {
+                text: I18n.tr("Create")
+                variant: "tonal"
+                disabled: virtualProcess.running
+                    || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(virtualName.text.trim())
+                    || !virtualWidth.input.acceptableInput || !virtualHeight.input.acceptableInput
+                    || !virtualRefresh.input.acceptableInput
+                onClicked: page.createVirtual()
+            }
+        }
+        Repeater {
+            model: page.virtualOutputs
+            SettingRow {
+                required property var modelData
+                title: modelData.name
+                subtitle: modelData.current
+                    ? modelData.current.w + " × " + modelData.current.h + " @ " + (modelData.current.r / 1000).toFixed(2) + " Hz"
+                    : ""
+                icon: "monitor"
+                FButton {
+                    text: I18n.tr("Remove")
+                    variant: "text"
+                    disabled: virtualProcess.running
+                    onClicked: page.removeVirtual(modelData.name)
+                }
+            }
+        }
+        FText {
+            Layout.fillWidth: true
+            visible: page.virtualStatus !== ""
+            text: page.virtualStatus
+            dim: true
+            wrapMode: Text.Wrap
         }
     }
 

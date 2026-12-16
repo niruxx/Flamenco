@@ -206,7 +206,11 @@ Flamenco Shell is a complete desktop shell built with [Quickshell](https://quick
 | **📷 Screenshots** | niri's own area / screen / window screenshots (grim + slurp on Hyprland) from Settings, the keyboard or `flamenco screenshot`: pointer on/off, save to disk or clipboard only, delay, file name |
 | **⌨️ Keyboard** | Layouts, variants, layout switching, Caps Lock / Compose, key repeat, and shortcuts that open apps, run commands, call Flamenco functions or niri actions. Keys are recorded or typed, and per-shortcut or full resets to the defaults are available. Written to niri's config |
 | **🖱️ Mouse & Touchpad** | Pointer speed, flat or adaptive acceleration, scroll speed, natural scrolling, left-handed, tap to click, disable while typing; written to the niri or Hyprland config |
+<<<<<<< Updated upstream
 | **🖥️ Displays** | Per-display resolution, refresh rate, scale, orientation (rotate and flip) and VRR; drag-to-arrange layout; live apply with 15-second auto-revert; saved to the compositor's config. Create and enable virtual headless outputs on Hyprland. Turns the laptop screen back on if every screen would otherwise be off |
+=======
+| **🖥️ Displays** | Per-display resolution, refresh rate, scale, orientation (rotate and flip) and VRR; drag-to-arrange layout; live apply with 15-second auto-revert; saved to niri's or Hyprland's config. On Hyprland, create named headless displays with a chosen resolution and refresh rate. Turns the laptop screen back on if every screen would otherwise be off |
+>>>>>>> Stashed changes
 
 #### ⚙️ System
 
@@ -849,21 +853,45 @@ Lid and power-button settings belong to systemd-logind. **Apply** writes `/etc/s
 
 ### 🖥️ Screen sharing
 
+<<<<<<< Updated upstream
 Apps share your screen, take portal screenshots and open file pickers through **xdg-desktop-portal**, which hands each feature to a *backend*. Settings offers GNOME and KDE:
+=======
+Apps share your screen, take portal screenshots and open file pickers through **xdg-desktop-portal**, which hands each feature to a *backend*. On niri, screen capture works through two backends; Hyprland also has its own native portal:
+>>>>>>> Stashed changes
 
 | Backend | Screen capture | File picker |
 |---|---|---|
+<<<<<<< Updated upstream
 | GNOME | Screens and single windows on niri; not available on Hyprland | GNOME's dialog |
 | KDE | Requires KWin; unavailable on niri and Hyprland | KDE's Qt dialog |
+=======
+| `xdg-desktop-portal-wlr` | ✓ whole screens | Small; no GNOME dependencies. Can't share a single window |
+| `xdg-desktop-portal-gnome` | ✓ screens and single windows | Pulls in GNOME libraries |
+| `xdg-desktop-portal-kde` | ✗ for capture | Its screen capture only works with KWin. Its **file chooser** is fine on niri |
+| `xdg-desktop-portal-cosmic` | ✗ | Built for COSMIC's compositor |
+| `xdg-desktop-portal-hyprland` | ✗ | Hyprland's native portal; shares screens and windows on Hyprland |
+| `xdg-desktop-portal-gtk` | n/a | File chooser, dark-mode preference and other basics |
+>>>>>>> Stashed changes
 
 **File picker:** choose GNOME, KDE, or **Same as screen sharing**. Each option shows whether its portal is installed, with **Install** or **Select** buttons.
 - **Which apps follow it:** apps that use the portal do: Flatpaks, Firefox, Chromium and Electron apps.
 - **All GTK apps:** turn on **Use it in every GTK app** to route regular GTK apps through it too. This sets `GTK_USE_PORTAL` and `GDK_DEBUG=portals` in the compositor's environment, and takes effect at your next login.
 - **Qt apps** keep their own dialog, so qt6ct theming keeps working.
 
+<<<<<<< Updated upstream
 **Settings → Screen sharing & files** lets you select GNOME or KDE for sharing and screenshots, and either portal for file picking. KDE capture is shown with a warning because it needs KWin.
 
 **Apply** writes the active compositor's portal config (`niri-portals.conf` or `hyprland-portals.conf`). It keeps a one-time copy of your previous file in `~/.local/state/flamenco/backup/portals/` and restarts the portal service. Apps that were already open may need a restart. From a terminal: `flamenco portals get` / `flamenco portals apply --json '{"ScreenCast":"gnome","Screenshot":"gnome","FileChooser":"kde"}'`.
+=======
+**Settings → Screen sharing & files** sets this up:
+- **Lightweight** installs and uses wlr + gtk.
+- **Full** uses gnome.
+- **Per-feature dropdowns** cover screen sharing, screenshots, file chooser and everything else, listing only installed backends and marking which work on niri.
+- **With wlr:** choose **Ask each time** (click the screen to share; needs `slurp`) or always share a specific screen, and optionally cap the frame rate.
+- **On Hyprland:** choose its native screen-sharing portal from the backend options.
+
+**Apply** writes `~/.config/xdg-desktop-portal/niri-portals.conf` or `hyprland-portals.conf`, depending on the desktop, plus `~/.config/xdg-desktop-portal-wlr/config` when wlr is used. It keeps a one-time copy of your previous files in `~/.local/state/flamenco/backup/portals/`, and restarts the portal service. Apps that were already open may need a restart. From a terminal: `flamenco portals get` / `flamenco portals apply --json '{"ScreenCast":"wlr","Screenshot":"wlr","FileChooser":"gtk"}'`.
+>>>>>>> Stashed changes
 
 ### 🩺 System check
 
@@ -964,7 +992,7 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
 
 ### 🖥️ Displays
 
-**Settings → Displays** (or `flamenco settings displays`) configures your monitors through niri.
+**Settings → Displays** (or `flamenco settings displays`) configures your monitors through niri or Hyprland.
 
 1. **Arrange:** drag screens on the canvas to position them. They snap to each other's edges. Click a screen to select it. Displays that are switched off are listed below the canvas.
 2. **Configure the selected display:**
@@ -978,7 +1006,11 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
 
 **Identify** shows each display's name on its screen.
 
+<<<<<<< Updated upstream
 **Virtual displays:** on Hyprland, choose **Create virtual display** to add and enable a headless output. Use its switch to enable or disable it and arrange it on the canvas. niri does not currently support creating virtual outputs at runtime.
+=======
+**Hyprland virtual displays:** create a named headless output with a chosen resolution and refresh rate. It lasts for the current Hyprland session and can be removed from the same page.
+>>>>>>> Stashed changes
 
 **Brightness of external monitors:** monitors that support DDC/CI get a brightness slider in quick settings and under **Settings → Displays → Brightness (external monitors)**. On a desktop with no built-in screen, the brightness keys change the focused monitor.
 

@@ -3,7 +3,11 @@
 # Builds from this local checkout:  cd packaging/arch && makepkg -si
 pkgname=flamenco-shell
 pkgver=0.62.0
+<<<<<<< Updated upstream
 pkgrel=17
+=======
+pkgrel=16
+>>>>>>> Stashed changes
 pkgdesc="Quickshell desktop shell for niri, with Qt and GTK app theming"
 arch=('any')
 url="https://github.com/niruxx/flamenco-shell"
@@ -43,6 +47,7 @@ optdepends=(
     'qt5ct: theme Qt 5 apps'
     'qt6ct: theme Qt 6 apps'
     'xdg-desktop-portal-wlr: lightweight screen sharing'
+    'xdg-desktop-portal-hyprland: native Hyprland screen sharing'
     'xdg-desktop-portal-gtk: file chooser and settings portal'
     'slurp: pick the screen to share with the wlr portal'
     'ufw: firewall (or firewalld)'
