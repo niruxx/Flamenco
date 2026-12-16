@@ -17,7 +17,7 @@
   flamenco apps-theme [--json SPEC | --restore]
   flamenco power logind get | apply --json SPEC | reset   lid / power-button handling
   flamenco keyring get | use gnome|kde|keepassxc|oo7|none|default
-  flamenco firewall status [--json] | apply --json SPEC | load
+  flamenco firewall status [--json] | apply --json SPEC | load | load-firewalld
   flamenco fonts [--json]      installed font families (and monospace ones)
   flamenco sound themes | play EVENT | find EVENT
   flamenco pick folder|image|file|save [START]   choose a folder or file (portal file chooser)
@@ -8463,6 +8463,7 @@ def apply_sound(s: "Spec", m: dict) -> list[str]:
 # Reads what it can without root; changes run through `sudo` in one batch.
 
 FW_CACHE = XDG_CACHE / "flamenco/firewall-ufw.json"
+FW_FWD_CACHE = XDG_CACHE / "flamenco/firewalld.json"
 PORT_RE = re.compile(r"^\d{1,5}(:\d{1,5})?(/(tcp|udp))?$")
 NAME_RE = re.compile(r"^[A-Za-z0-9_.:-]+$")
 
@@ -8529,6 +8530,13 @@ def firewalld_state() -> dict:
     st = {"installed": True, "service": unit_state("firewalld.service"), "readable": False,
           "defaultZone": "", "zones": [], "activeZones": {}, "services": [], "zoneInfo": {}}
     if not st["service"]["active"]:
+        return st
+    if os.geteuid() != 0:
+        try:
+            cached = json.loads(FW_FWD_CACHE.read_text())
+            st.update({k: cached[k] for k in ("readable", "defaultZone", "zones", "activeZones", "services", "zoneInfo") if k in cached})
+        except (OSError, ValueError):
+            pass
         return st
     r = fc("--get-default-zone")
     if r.returncode != 0:
@@ -8633,6 +8641,25 @@ def firewall_commands(backend: str, op: dict) -> list[list[str]]:
     raise ValueError(f"unknown change {kind!r} for {backend}")
 
 
+def privileged_batch(cmds: list[list[str]]) -> int:
+    """Run a firewall change batch with one authentication request; stop on first failure."""
+    if not cmds:
+        return 0
+    if os.geteuid() == 0:
+        for cmd in cmds:
+            result = subprocess.run(cmd)
+            if result.returncode:
+                return result.returncode
+        return 0
+
+    script = "set -e\n" + "\n".join(shlex.join(cmd) for cmd in cmds)
+    if sys.stdin.isatty() and shutil.which("sudo"):
+        return subprocess.run(["sudo", "--", "sh", "-c", script]).returncode
+    if shutil.which("pkexec"):
+        return subprocess.run(["pkexec", "sh", "-c", script]).returncode
+    die("need root: run this from a terminal (sudo) or install a polkit agent")
+
+
 def save_ufw_cache():
     """As the user, with sudo's cached credentials: keep a readable copy of ufw's status."""
     numbered = subprocess.run(["sudo", "-n", "ufw", "status", "numbered"], capture_output=True, text=True)
@@ -8671,15 +8698,44 @@ def cmd_firewall(args: list[str]) -> int:
         cmds = [c for c in cmds if c[:3] != ["ufw", "--force", "delete"]] + dels
         if backend == "firewalld" and any("--permanent" in c for c in cmds):
             cmds.append(["firewall-cmd", "--reload"])
-        failed = 0
         for c in cmds:
-            print("→ " + " ".join(c), flush=True)
-            if privileged(c) != 0:
-                failed += 1
+            print("→ " + shlex.join(c), flush=True)
+        rc = privileged_batch(cmds)
         if backend == "ufw" and shutil.which("sudo"):
             save_ufw_cache()
-        print("done" if not failed else f"{failed} step(s) failed")
-        return 1 if failed else 0
+        if backend == "firewalld":
+            FW_FWD_CACHE.unlink(missing_ok=True)
+        if rc:
+            print("firewall: batch stopped after a command failed or authentication was cancelled; remaining steps were not run", file=sys.stderr)
+            return rc
+        print("done")
+        return 0
+    if sub == "load-firewalld":
+        if not shutil.which("firewall-cmd"):
+            die("firewalld is not installed")
+        if os.geteuid() == 0:
+            state = firewall_state()["firewalld"]
+        else:
+            if sys.stdin.isatty() and shutil.which("sudo"):
+                auth = ["sudo", "--"]
+            elif shutil.which("pkexec"):
+                auth = ["pkexec"]
+            else:
+                die("need root: run this from a terminal (sudo) or install a polkit agent")
+            r = subprocess.run(auth + [sys.executable, str(Path(__file__).resolve()), "firewall", "status", "--json"],
+                              stdout=subprocess.PIPE, text=True)
+            if r.returncode:
+                return r.returncode
+            try:
+                state = json.loads(r.stdout)["firewalld"]
+            except (KeyError, json.JSONDecodeError) as e:
+                die(f"could not read firewalld status: {e}")
+        if not state.get("readable"):
+            die("firewalld did not return its configuration")
+        FW_FWD_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        FW_FWD_CACHE.write_text(json.dumps(state))
+        print("loaded firewalld configuration")
+        return 0
     if sub == "load":
         # read ufw rules with sudo once and keep a copy the settings page can read
         if shutil.which("ufw"):
@@ -8687,7 +8743,7 @@ def cmd_firewall(args: list[str]) -> int:
                 save_ufw_cache()
                 print("loaded ufw rules")
         return 0
-    die("usage: flamenco firewall status [--json] | apply --json SPEC | load")
+    die("usage: flamenco firewall status [--json] | apply --json SPEC | load | load-firewalld")
 
 
 # ─────────────────────────────── lid & power button (logind) ─────────────────

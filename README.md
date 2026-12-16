@@ -805,8 +805,9 @@ Apps (browsers, mail clients, Git, VS Code…) save passwords through the **Secr
 | Rules | list with delete; add port or range, TCP/UDP/both, allow/deny/reject/limit, optional source address and comment | per zone: open ports and services, add or remove them |
 
 **Applying changes:**
-- Changes queue up in a **pending changes** bar at the top, and **Apply** runs them all in a terminal with a single `sudo` prompt. Inputs are validated first, so a bad port or address never reaches the firewall.
+- Changes queue up in a **pending changes** bar at the top, and **Apply** runs them all in a terminal with a single `sudo` prompt. Inputs are validated first, so a bad port or address never reaches the firewall. The batch stops at the first command or authentication failure; check the current status before retrying, since earlier commands may already have succeeded.
 - firewalld changes are made permanent and then reloaded.
+- firewalld's protected configuration is loaded only when you click **Load with sudo**; normal page visits won't trigger a series of polkit prompts. Loading uses one sudo request, and the cache is cleared after changes.
 - ufw only shows its rules to root, so the page reads them via **Load rules** (one `sudo`) and keeps a copy that refreshes after each change.
 
 From a terminal: `flamenco firewall status`, `flamenco firewall apply --json '{"backend":"ufw","ops":[{"op":"add","port":"8080/tcp"}]}'`.
@@ -1352,7 +1353,7 @@ flamenco net list | get UUID | set UUID --json SPEC | up|down|delete UUID | add-
 flamenco portals get | apply --json SPEC
 flamenco fonts [--json]
 flamenco sound themes | play EVENT | find EVENT
-flamenco firewall status [--json] | apply --json SPEC | load
+flamenco firewall status [--json] | apply --json SPEC | load | load-firewalld
 flamenco keyring get | use gnome|kde|keepassxc|oo7|none|default
 flamenco power logind get | apply --json SPEC | reset
 flamenco keyboard get | defaults | functions | layouts | apply --json SPEC

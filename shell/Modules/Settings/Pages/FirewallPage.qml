@@ -274,8 +274,14 @@ Page {
         SettingRow {
             visible: !page.fwd.readable
             title: I18n.tr("Couldn't read firewalld")
-            subtitle: "firewall-cmd was refused; check that your user may query firewalld (polkit)"
+            subtitle: I18n.tr("Load the configuration explicitly with sudo; opening this page won't trigger repeated polkit prompts.")
             icon: "warning"
+            FButton {
+                text: I18n.tr("Load with sudo")
+                variant: "tonal"
+                disabled: runner.running
+                onClicked: page.runInTerminal("load-firewalld")
+            }
         }
 
         SettingRow {

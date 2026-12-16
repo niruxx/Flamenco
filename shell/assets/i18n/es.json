@@ -1059,6 +1059,8 @@
  "Live": "Animados",
  "Live wallpapers": "Fondos animados",
  "Load rules": "Cargar reglas",
+ "Load the configuration explicitly with sudo; opening this page won't trigger repeated polkit prompts.": "Carga la configuración explícitamente con sudo; abrir esta página no activará solicitudes repetidas de polkit.",
+ "Load with sudo": "Cargar con sudo",
  "Loading installed fonts…": "Cargando fuentes instaladas…",
  "Loading…": "Cargando…",
  "Location": "Ubicación",

@@ -1087,6 +1087,8 @@
  "Live": "",
  "Live wallpapers": "",
  "Load rules": "",
+ "Load the configuration explicitly with sudo; opening this page won't trigger repeated polkit prompts.": "",
+ "Load with sudo": "",
  "Loading installed fonts…": "",
  "Loading…": "",
  "Location": "",
