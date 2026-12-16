@@ -176,11 +176,52 @@ def ipc(target: str, fn: str, *args: str) -> int:
 
 
 LOG_FILE = XDG_CACHE / "flamenco/shell.log"
+SDL_WAYLAND_ENV = {
+    "SDL_VIDEO_DRIVER": "wayland",
+    "SDL_VIDEODRIVER": "wayland",
+}
+SDL_WAYLAND_ENV_FILE = XDG_CONFIG / "environment.d/90-sdl-wayland.conf"
+
+
+def configure_sdl_wayland_environment() -> None:
+    """Set SDL2/SDL3's Wayland driver for processes started after this session."""
+    try:
+        lines = SDL_WAYLAND_ENV_FILE.read_text().splitlines() if SDL_WAYLAND_ENV_FILE.exists() else []
+        present = {key: [] for key in SDL_WAYLAND_ENV}
+        for line in lines:
+            m = re.match(r"^\s*(SDL_VIDEO_DRIVER|SDL_VIDEODRIVER)\s*=\s*(.*?)\s*$", line)
+            if m:
+                present[m.group(1)].append(m.group(2))
+        conflicts = {key: values for key, values in present.items()
+                     if any(value != SDL_WAYLAND_ENV[key] for value in values)}
+        if conflicts:
+            detail = ", ".join(f"{key}={','.join(values)}" for key, values in conflicts.items())
+            print(f"flamenco: leaving {SDL_WAYLAND_ENV_FILE} unchanged; conflicting {detail}", file=sys.stderr)
+            return
+        missing = [f"{key}={value}" for key, value in SDL_WAYLAND_ENV.items() if not present[key]]
+        if missing:
+            SDL_WAYLAND_ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
+            old = SDL_WAYLAND_ENV_FILE.read_text() if SDL_WAYLAND_ENV_FILE.exists() else ""
+            prefix = "" if not old or old.endswith("\n") else "\n"
+            SDL_WAYLAND_ENV_FILE.write_text(old + prefix + "\n".join(missing) + "\n")
+    except OSError as e:
+        print(f"flamenco: couldn't configure SDL Wayland environment: {e}", file=sys.stderr)
+        return
+
+    os.environ.update(SDL_WAYLAND_ENV)
+    if shutil.which("systemctl"):
+        r = subprocess.run(["systemctl", "--user", "set-environment",
+                            *[f"{key}={value}" for key, value in SDL_WAYLAND_ENV.items()]],
+                           capture_output=True, text=True)
+        if r.returncode:
+            detail = r.stderr.strip() or r.stdout.strip() or f"exit {r.returncode}"
+            print(f"flamenco: couldn't update the user service environment: {detail}", file=sys.stderr)
 
 
 def cmd_run(args: list[str]) -> int:
     for d in (CONFIG_DIR, STATE_DIR, XDG_CACHE / "flamenco"):
         d.mkdir(parents=True, exist_ok=True)
+    configure_sdl_wayland_environment()
     if compositor() == "hyprland" and hypr_lua():
         lua_repair()
     # the login animation plays when niri starts the shell, not on `flamenco restart`
@@ -10551,7 +10592,7 @@ FLATPAK_KNOWN = {
     "sockets": ["wayland", "x11", "fallback-x11", "pulseaudio", "session-bus", "system-bus", "ssh-auth", "pcsc", "cups", "gpg-agent"],
     "devices": ["dri", "input", "usb", "kvm", "shm", "all"],
     "features": ["bluetooth", "devel", "multiarch", "canbus", "per-app-dev-shm"],
-    "filesystems": ["home", "host", "host-os", "host-etc", "xdg-download", "xdg-documents", "xdg-pictures",
+    "filesystems": ["home", "host", "host-os", "host-etc", "xdg-data/fonts", "xdg-download", "xdg-documents", "xdg-pictures",
                     "xdg-music", "xdg-videos", "xdg-desktop", "xdg-config", "xdg-run/pipewire-0"],
 }
 FLATPAK_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")

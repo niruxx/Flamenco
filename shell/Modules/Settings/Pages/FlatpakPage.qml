@@ -9,6 +9,7 @@ Page {
     id: page
     title: I18n.tr("Flatpak permissions")
     subtitle: I18n.tr("Override what a Flatpak app can reach. Changes are saved as your own overrides and apply the next time the app starts.")
+        + " " + I18n.tr("For fonts installed in your home folder, set User fonts to Read.")
 
     property bool available: true
     property var apps: []
@@ -51,6 +52,7 @@ Page {
             "host": "All files",
             "host-os": "System libraries and programs",
             "host-etc": "System configuration (/etc)",
+            "xdg-data/fonts": I18n.tr("User fonts (~/.local/share/fonts)"),
             "xdg-download": "Downloads",
             "xdg-documents": "Documents",
             "xdg-pictures": "Pictures",

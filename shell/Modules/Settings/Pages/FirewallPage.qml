@@ -18,6 +18,8 @@ Page {
     property string backend: ""            // which one this page manages
     property var ops: []                   // queued changes: [{ op, ..., label }]
     property string zone: ""               // firewalld zone being edited
+    property int firewalldLoadPolls: 0
+    property bool firewalldLoadTimedOut: false
 
     readonly property var ufw: st.ufw ?? ({})
     readonly property var fwd: st.firewalld ?? ({})
@@ -38,6 +40,12 @@ Page {
     function runInTerminal(args) {
         runner.command = Paths.termHold(Paths.shellQuote(Paths.bin) + " firewall " + args);
         runner.running = true;
+    }
+    function loadFirewalld() {
+        firewalldLoadPolls = 0;
+        firewalldLoadTimedOut = false;
+        firewalldLoadPoll.running = true;
+        runInTerminal("load-firewalld");
     }
     function apply() {
         const spec = { backend: page.backend, ops: page.ops.map(o => { const c = Object.assign({}, o); delete c.label; return c; }) };
@@ -68,6 +76,26 @@ Page {
         id: runner
         onExited: {
             page.ops = [];
+            page.refresh();
+        }
+    }
+
+    // Some terminals return as soon as their window opens, before sudo finishes.
+    Timer {
+        id: firewalldLoadPoll
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            if (page.fwd.readable) {
+                page.firewalldLoadTimedOut = false;
+                stop();
+                return;
+            }
+            if (++page.firewalldLoadPolls >= 60) {
+                stop();
+                page.firewalldLoadTimedOut = true;
+                return;
+            }
             page.refresh();
         }
     }
@@ -274,13 +302,15 @@ Page {
         SettingRow {
             visible: !page.fwd.readable
             title: I18n.tr("Couldn't read firewalld")
-            subtitle: I18n.tr("Load the configuration explicitly with sudo; opening this page won't trigger repeated polkit prompts.")
+            subtitle: page.firewalldLoadTimedOut
+                ? I18n.tr("The configuration still couldn't be loaded. Check the terminal for an error, then try again.")
+                : I18n.tr("Load the configuration explicitly with sudo; opening this page won't trigger repeated polkit prompts.")
             icon: "warning"
             FButton {
                 text: I18n.tr("Load with sudo")
                 variant: "tonal"
                 disabled: runner.running
-                onClicked: page.runInTerminal("load-firewalld")
+                onClicked: page.loadFirewalld()
             }
         }
 

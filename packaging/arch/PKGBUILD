@@ -3,7 +3,7 @@
 # Builds from this local checkout:  cd packaging/arch && makepkg -si
 pkgname=flamenco-shell
 pkgver=0.62.0
-pkgrel=19
+pkgrel=22
 pkgdesc="Quickshell desktop shell for niri, with Qt and GTK app theming"
 arch=('any')
 url="https://github.com/niruxx/flamenco-shell"
@@ -82,10 +82,10 @@ package() {
     install -Dm644 "$src/shell/Compat/Dms/LICENSE" "$pkgdir/usr/share/licenses/flamenco-shell/DankMaterialShell-MIT.txt"
     install -Dm644 "$src/shell/Compat/Dms/DankCommon/LICENSE" "$pkgdir/usr/share/licenses/flamenco-shell/dank-qml-common-MIT.txt"
     install -Dm644 "$src/shell/Compat/Noctalia/Assets/Fonts/tabler/tabler-icons-license.txt" "$pkgdir/usr/share/licenses/flamenco-shell/Tabler-Icons-MIT.txt"
-    # the default fonts for every app (GTK, the greeter), not just the shell;
-    # linked to the shell's copies, and fontconfig's pacman hook refreshes the cache
+    # the default fonts for every app (GTK, Flatpaks, the greeter), not just the shell;
+    # install real files here so Flatpak's host-font view doesn't encounter broken links
     install -d "$pkgdir/usr/share/fonts/flamenco-shell"
     for f in GoogleSansFlex.ttf GoogleSansCode.ttf GoogleSansCode-Italic.ttf; do
-        ln -s "../../flamenco-shell/shell/assets/fonts/$f" "$pkgdir/usr/share/fonts/flamenco-shell/$f"
+        install -m644 "$src/shell/assets/fonts/$f" "$pkgdir/usr/share/fonts/flamenco-shell/$f"
     done
 }

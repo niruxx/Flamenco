@@ -253,7 +253,7 @@ Flamenco (black and grey, with an ember accent), Material Design, Liquid Glass (
 
 ### 1️⃣ Install dependencies
 
-**Required:** `quickshell` (developed against 0.3.2 with Qt 6.12; 0.2 or newer should work), `niri`, `python3`. The *Material Symbols Rounded* icon font (Apache-2.0) and the default fonts, *Google Sans Flex* and *Google Sans Code* (OFL-1.1), are bundled in `shell/assets/fonts/`, so you don't need to install them. The Arch package also links the Google Sans fonts into `/usr/share/fonts`, so GTK apps and the login screen can use them too.
+**Required:** `quickshell` (developed against 0.3.2 with Qt 6.12; 0.2 or newer should work), `niri`, `python3`. The *Material Symbols Rounded* icon font (Apache-2.0) and the default fonts, *Google Sans Flex* and *Google Sans Code* (OFL-1.1), are bundled in `shell/assets/fonts/`, so you don't need to install them. The Arch package also installs the Google Sans fonts into `/usr/share/fonts`, so GTK apps, Flatpaks and the login screen can use them too.
 
 **Optional** (each enables one feature):
 
@@ -1302,11 +1302,13 @@ Files written:
 | Symptom | Fix |
 |---|---|
 | Icons show as words ("apps", "settings") | The icon font didn't load. Make sure `shell/assets/fonts/MaterialSymbolsRounded.ttf` exists in the installed shell (`flamenco doctor` checks for it) and restart the shell |
+| Flatpak app shows missing glyphs or squares | Restart the app after updating Flamenco's fonts. For extra fonts installed in `~/.local/share/fonts`, open **Settings → Flatpak permissions**, select the app, and set **User fonts** to **Read** |
 | Plain colored background, no wallpaper | `~/Pictures/Wallpapers` is missing or empty. Add images, or point **Settings → Wallpaper → Folder** at another folder (type a path, or use **Browse**). The icon next to the field shows whether the folder was found |
 | Dark background on workspaces, wallpaper only visible while switching | A `layer-rule` with `place-within-backdrop` matches the desktop wallpaper. Only `flamenco-wallpaper` (the blurred backdrop copy) should be in the backdrop; don't add a rule for `flamenco-desktop` |
 | Wallpaper hidden or flickering | Another wallpaper program or shell is running (`swaybg`, `swww`, DMS). Remove it from your niri config |
 | niri says `duplicate node binds` | Move the Flamenco key lines into your existing `binds { }` block |
 | Qt apps ignore the theme | `QT_QPA_PLATFORMTHEME` isn't `qt6ct`. Set it (the niri snippet does), log in again, and restart the app |
+| SDL games have barely moving mouse input on Wayland | Flamenco sets `SDL_VIDEO_DRIVER=wayland` (SDL 3) and `SDL_VIDEODRIVER=wayland` (SDL 2) for newly launched processes via `~/.config/environment.d/90-sdl-wayland.conf`. Restart Steam to pass the variables to games launched from an already-running Steam client; games already running are unaffected |
 | Cursor theme doesn't change | Press **Apply now** in **Settings → App Theming** and check `~/.config/niri/config.kdl` for the `cursor { }` block. Restart apps that were already open |
 | Bar widgets overlap or disappear on one screen | That screen's bar is compacting to fit. Remove widgets you don't need in **Settings → Bar** (or give that screen its own, shorter layout), lower **Thickness**/**Scale**, or move the bar to a longer edge |
 | Dock never appears | Check **Show dock** in **Settings → Dock**. With auto-hide on, push the pointer against the bottom edge, or raise **Reveal edge**; on some VM displays the pointer can't reach the last few pixels |
