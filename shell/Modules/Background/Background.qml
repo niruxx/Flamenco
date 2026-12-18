@@ -6,7 +6,7 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-// Wallpaper, drawn twice per screen:
+// Every screen gets a desktop. Only niri gets a separate overview backdrop.
 //
 //  • desktop  ("flamenco-desktop")   the wallpaper on your workspaces, with the
 //                                    animated transitions below.
@@ -470,7 +470,8 @@ Scope {
 
     // ── backdrop (niri overview / between workspaces) ──
     Variants {
-        model: Quickshell.screens
+        // Hyprland stacks both background surfaces on the desktop.
+        model: Niri.hyprland ? [] : Quickshell.screens
 
         PanelWindow {
             id: backdrop
