@@ -11,7 +11,6 @@ import qs.Services
 import qs.Modules.Assistant
 import qs.Modules.Background
 import qs.Modules.Frame
-import qs.Modules.Share
 import qs.Modules.Keys
 import qs.Modules.Notepad
 import qs.Modules.Clipboard

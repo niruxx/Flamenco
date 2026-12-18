@@ -1271,7 +1271,7 @@ Files written:
 | Wallpaper hidden or flickering | Another wallpaper program or shell is running (`swaybg`, `swww`, DMS). Remove it from your niri config |
 | niri says `duplicate node binds` | Move the Flamenco key lines into your existing `binds { }` block |
 | Qt apps ignore the theme | `QT_QPA_PLATFORMTHEME` isn't `qt6ct`. Set it (the niri snippet does), log in again, and restart the app |
-| SDL games have barely moving mouse input on Wayland | Flamenco sets `SDL_VIDEO_DRIVER=wayland` (SDL 3) and `SDL_VIDEODRIVER=wayland` (SDL 2) for newly launched processes via `~/.config/environment.d/90-sdl-wayland.conf`. Restart Steam to pass the variables to games launched from an already-running Steam client; games already running are unaffected |
+| SDL games have barely moving mouse input on Wayland | Flamenco sets `SDL_VIDEO_DRIVER=wayland` (SDL 3) and `SDL_VIDEODRIVER=wayland` (SDL 2) in the niri or Hyprland session config. Restart the compositor and Steam; already-running games are unaffected |
 | Cursor theme doesn't change | Press **Apply now** in **Settings → App Theming** and check `~/.config/niri/config.kdl` for the `cursor { }` block. Restart apps that were already open |
 | Bar widgets overlap or disappear on one screen | That screen's bar is compacting to fit. Remove widgets you don't need in **Settings → Bar** (or give that screen its own, shorter layout), lower **Thickness**/**Scale**, or move the bar to a longer edge |
 | Dock never appears | Check **Show dock** in **Settings → Dock**. With auto-hide on, push the pointer against the bottom edge, or raise **Reveal edge**; on some VM displays the pointer can't reach the last few pixels |

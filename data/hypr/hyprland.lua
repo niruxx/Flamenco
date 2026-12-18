@@ -67,6 +67,8 @@ end)
 -- Qt apps follow the Flamenco palette through qt6ct; Electron apps run natively on Wayland.
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+hl.env("SDL_VIDEO_DRIVER", "wayland")
+hl.env("SDL_VIDEODRIVER", "wayland")
 
 -----------------------
 ---- LOOK AND FEEL ----
