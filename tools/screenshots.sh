@@ -26,7 +26,7 @@ try:
     a = json.load(open(sys.argv[1])).get("appearance", {})
 except Exception:
     a = {}
-print(a.get("palette", "flamenco"), a.get("mode", "dark"))
+print(a.get("palette", "noir"), a.get("mode", "dark"))
 EOF
 )
 
@@ -62,6 +62,10 @@ flamenco theme "$orig_palette"
 flamenco theme dark
 close_all
 shot desktop
+open_panel launcher;      shot launcher
+open_panel control;       shot control-center
+close_all
+sleep 0.5
 
 if command -v notify-send >/dev/null; then
     notify-send -a "Flamenco" "Welcome to Flamenco" "Popups slide in, pause on hover, and swipe away."
@@ -69,8 +73,6 @@ if command -v notify-send >/dev/null; then
     shot notification-popups
 fi
 
-open_panel launcher;      shot launcher
-open_panel control;       shot control-center
 open_panel notifications; shot notification-center
 open_panel calendar;      shot calendar
 open_panel wallpapers;    shot wallpaper-picker
@@ -80,7 +82,7 @@ close_all
 flamenco settings appearance; shot settings-appearance
 flamenco settings apps;       shot settings-app-theming
 flamenco settings bar;        shot settings-bar
-for page in windows workspaces edges keyboard displays screenshots defaults autostart flatpak about; do
+for page in windows workspaces edges keyboard displays screenshots defaults autostart flatpak; do
     flamenco settings "$page"; shot "settings-$page"
 done
 close_all
@@ -88,14 +90,5 @@ close_all
 # a light-mode look at the control center
 flamenco theme light
 open_panel control; shot control-center-light
-
-# a few palettes on the desktop
-for p in catppuccin rosepine nord gruvbox dracula kanagawa tokyonight everforest; do
-    close_all
-    flamenco theme dark
-    flamenco theme "$p"
-    sleep 0.6   # palette cross-fade
-    shot "palette-$p"
-done
 
 echo "Done. The lock screen isn't captured: screenshot tools can't see it while the session is locked."

@@ -67,8 +67,7 @@ Choose from **19 built-in palettes** in **Settings → Appearance**. Each has a 
 
 ## Gallery
 
-<details>
-<summary>Browse desktop and Settings screenshots from an earlier layout</summary>
+Captured on niri at 1600 × 900 with the Flamenco layout and a custom wallpaper.
 
 <p align="center">
   <img src="docs/screenshots/desktop.png" alt="The Flamenco desktop" width="100%">
@@ -84,7 +83,7 @@ Choose from **19 built-in palettes** in **Settings → Appearance**. Each has a 
     <td align="center"><img src="docs/screenshots/notification-popups.png" alt="Notification popups"><br><b>Notification popups</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/calendar.png" alt="Calendar and weather"><br><b>Calendar & weather</b></td>
+    <td align="center"><img src="docs/screenshots/calendar.png" alt="Dashboard with clock and calendar"><br><b>Dashboard</b></td>
     <td align="center"><img src="docs/screenshots/wallpaper-picker.png" alt="Wallpaper picker"><br><b>Wallpaper picker</b></td>
   </tr>
   <tr>
@@ -93,7 +92,8 @@ Choose from **19 built-in palettes** in **Settings → Appearance**. Each has a 
   </tr>
 </table>
 
-### Settings
+<details>
+<summary>Explore 12 Settings pages</summary>
 
 <table>
   <tr>
