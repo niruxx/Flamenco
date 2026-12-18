@@ -88,12 +88,14 @@
 from __future__ import annotations
 
 import configparser
+import fcntl
 import json
 import math
 import re
 import os
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -237,6 +239,10 @@ def cmd_run(args: list[str]) -> int:
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     cmd = [qs_bin(), "-p", str(shell_dir()), "--no-duplicate"]
     if "--fg" in args:
+        if compositor() == "niri" and all(shutil.which(tool) for tool in ("xsettingsd", "xrandr", "xrdb")):
+            subprocess.Popen([sys.executable, self_path(), "xwayland-dpi", str(os.getpid())], env=env,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
         os.execvpe(cmd[0], cmd, env)
     # Background: detach, but keep the output. When niri starts the shell at
     # login there's no terminal, so this log is the only place errors show up.
@@ -245,7 +251,125 @@ def cmd_run(args: list[str]) -> int:
               f"WAYLAND_DISPLAY={env.get('WAYLAND_DISPLAY', '')} NIRI_SOCKET={env.get('NIRI_SOCKET', '')} "
               f"QT_QPA_PLATFORMTHEME={env.get('QT_QPA_PLATFORMTHEME', '')}\n")
     log.flush()
-    subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    shell = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    if compositor() == "niri" and all(shutil.which(tool) for tool in ("xsettingsd", "xrandr", "xrdb")):
+        subprocess.Popen([sys.executable, self_path(), "xwayland-dpi", str(shell.pid)], env=env,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    return 0
+
+
+def xwayland_primary_scale() -> float | None:
+    """Return the scale of the output XWayland marks primary, if both servers are ready."""
+    try:
+        xr = subprocess.run(["xrandr", "--query"], capture_output=True, text=True, timeout=3)
+        if xr.returncode:
+            return None
+        primary = next((line.split()[0] for line in xr.stdout.splitlines()
+                        if re.search(r"\bconnected primary\b", line)), None)
+        if not primary:
+            return None
+        outputs = display_list()
+        output = next((o for o in outputs if o["name"] == primary and o["enabled"]), None)
+        scale = float(output["scale"]) if output else 0
+        return max(1.0, scale) if math.isfinite(scale) and scale > 0 else None
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return None
+
+
+def xwayland_dpi_config(scale: float) -> str:
+    """Mirror xwayland-satellite's XSETTINGS DPI values for one chosen scale."""
+    dpi = round(96 * scale * 1024)
+    window_scale = max(1, int(scale))
+    unscaled_dpi = round(dpi / window_scale)
+    return (f"Xft/DPI {dpi}\n"
+            f"Gdk/WindowScalingFactor {window_scale}\n"
+            f"Gdk/UnscaledDPI {unscaled_dpi}\n")
+
+
+def cmd_xwayland_dpi(args: list[str]) -> int:
+    """Keep XWayland DPI aligned with the output XWayland marks primary in niri."""
+    if compositor() != "niri" or not all(shutil.which(tool) for tool in ("xsettingsd", "xrandr", "xrdb")):
+        return 0
+    try:
+        owner_pid = int(args[0])
+    except (IndexError, ValueError):
+        return 2
+
+    def owner_alive() -> bool:
+        try:
+            os.kill(owner_pid, 0)
+            return True
+        except OSError:
+            return False
+
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
+    lock = open(RUN_DIR / "xwayland-dpi.lock", "w")
+    while owner_alive():
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            time.sleep(0.5)
+    else:
+        lock.close()
+        return 0
+
+    config = STATE_DIR / "xwayland-primary-dpi.conf"
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    daemon = None
+    current = ""
+    stopping = False
+
+    def stop(_signum, _frame):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    try:
+        while not stopping and owner_alive():
+            scale = xwayland_primary_scale()
+            if scale is not None:
+                text = xwayland_dpi_config(scale)
+                dpi = round(96 * scale)
+                resource = subprocess.run(["xrdb", "-query"], capture_output=True, text=True)
+                match = re.search(r"^Xft\.dpi:\s*(\d+)\s*$", resource.stdout, re.M)
+                if resource.returncode == 0 and (not match or int(match.group(1)) != dpi):
+                    subprocess.run(["xrdb", "-merge"], input=f"Xft.dpi: {dpi}\n", text=True,
+                                   capture_output=True)
+                if text != current:
+                    if daemon is None:
+                        # Preserve a separately configured XSETTINGS manager.
+                        other = subprocess.run(["pgrep", "-x", "xsettingsd"], capture_output=True)
+                        if other.returncode == 0:
+                            time.sleep(2)
+                            continue
+                        tmp = config.with_suffix(".tmp")
+                        tmp.write_text(text)
+                        tmp.replace(config)
+                        daemon = subprocess.Popen([shutil.which("xsettingsd"), "--config", str(config)],
+                                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                                  stderr=subprocess.DEVNULL, start_new_session=True)
+                        current = text
+                    else:
+                        tmp = config.with_suffix(".tmp")
+                        tmp.write_text(text)
+                        tmp.replace(config)
+                        daemon.send_signal(signal.SIGHUP)
+                        current = text
+            if daemon is not None and daemon.poll() is not None:
+                daemon = None
+                current = ""
+            time.sleep(1)
+    finally:
+        if daemon is not None and daemon.poll() is None:
+            daemon.terminate()
+            try:
+                daemon.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                daemon.kill()
+        lock.close()
     return 0
 
 
@@ -9322,16 +9446,65 @@ def secrets_owner() -> dict:
 
 
 def pam_unlock() -> dict:
-    """Login-time unlock: which PAM modules are configured, per service file."""
+    """Keyring modules in each service's effective PAM auth stack.
+
+    The built-in lock calls Quickshell PamContext with config="login", which
+    runs auth only. Follow auth include/substack rules and ignore session-only
+    module lines so the UI does not confuse display-manager login with unlock.
+    """
+    pam_dir = PAM_DIR
+    services = ("login", "system-login", "sddm", "greetd", "gdm-password", "lightdm", "ly")
     found = {}
-    for svc in ("login", "system-login", "sddm", "greetd", "gdm-password", "lightdm", "ly"):
-        f = Path("/etc/pam.d") / svc
+
+    def auth_modules(service: str, seen: frozenset[str] = frozenset(), depth: int = 0) -> set[str]:
+        if depth > 12 or service in seen:
+            return set()
         try:
-            text = f.read_text(errors="ignore")
+            lines = (pam_dir / service).read_text(errors="ignore").splitlines()
         except OSError:
-            continue
-        mods = [k for k, v in KEYRINGS.items() if v["pam"] and re.search(r"^\s*[^#].*" + re.escape(v["pam"]), text, re.M)]
-        found[svc] = mods
+            return set()
+        result = set()
+        seen = seen | {service}
+        for line in lines:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            words = line.split()
+            # Legacy @include files include all PAM types; only collect auth.
+            if len(words) == 2 and words[0] == "@include":
+                result.update(auth_modules(words[1], seen, depth + 1))
+                continue
+            if not words or words[0].lstrip("-") != "auth":
+                continue
+            # PAM stack control may be a simple word or a bracket expression
+            # containing spaces (e.g. [success=1 default=ignore]).
+            rest = re.sub(r"^-?auth\s+", "", line, count=1)
+            if rest.startswith("["):
+                control_end = rest.find("]")
+                if control_end < 0:
+                    continue
+                control, args_text = rest[:control_end + 1], rest[control_end + 1:].strip()
+            else:
+                parts = rest.split(None, 1)
+                if len(parts) != 2:
+                    continue
+                control, args_text = parts
+            args = args_text.split()
+            if not args:
+                continue
+            if control in ("include", "substack"):
+                result.update(auth_modules(args[0], seen, depth + 1))
+                continue
+            module = args[0]
+            name = Path(module).name
+            for kind, spec in KEYRINGS.items():
+                if spec["pam"] and name == spec["pam"]:
+                    result.add(kind)
+        return result
+
+    for svc in services:
+        if (pam_dir / svc).is_file():
+            found[svc] = sorted(auth_modules(svc))
     return found
 
 
@@ -10690,6 +10863,10 @@ def doctor_checks() -> list[dict]:
         add("Session", "Screen sharing backend", f"niri-portals.conf sends screen sharing to '{sc}', which can't capture on niri",
             False, "", False, hint="pick gnome or wlr in Settings → Screen sharing")
     add("Session", "XWayland", "X11 apps (Steam, older apps)", have("xwayland-satellite"), "xwayland-satellite")
+    if compositor() == "niri" and have("xwayland-satellite"):
+        add("Session", "XWayland DPI", "use the primary monitor's scale for X11 apps",
+            have("xsettingsd") and have("xrandr") and have("xrdb"), "xsettingsd xorg-xrandr xorg-xrdb",
+            hint="Flamenco follows the XWayland primary output; install xsettingsd, xrandr, and xrdb to enable it")
     drm = Path("/sys/class/drm")
     cards = sorted(drm.glob("card[0-9]")) + sorted(drm.glob("card[0-9][0-9]")) if drm.is_dir() else []
     vendors = []
@@ -12387,6 +12564,8 @@ def main(argv: list[str]) -> int:
         return 0
     if cmd == "run":
         return cmd_run(rest)
+    if cmd == "xwayland-dpi":
+        return cmd_xwayland_dpi(rest)
     if cmd == "kill":
         return cmd_kill()
     if cmd == "restart":

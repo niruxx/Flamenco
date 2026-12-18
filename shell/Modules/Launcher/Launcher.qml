@@ -337,15 +337,61 @@ Variants {
 
         ColumnLayout {
             width: parent.width
-            spacing: Theme.sp3
+            spacing: Theme.sp4
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.sp3
+
+                Rectangle {
+                    Layout.preferredWidth: 52
+                    Layout.preferredHeight: 52
+                    radius: Theme.rXl
+                    color: Theme.accentContainer
+                    border.width: 1
+                    border.color: Theme.alpha(Theme.accent, 0.16)
+
+                    FIcon {
+                        anchors.centerIn: parent
+                        icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : panel.mode === "mux" ? "terminal" : "apps"
+                        size: 27
+                        fill: 1
+                        color: Theme.accent
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
+                    FText {
+                        Layout.fillWidth: true
+                        text: panel.mode === "apps" ? I18n.tr("Applications") : panel.mode === "calc" ? I18n.tr("Calculator") : panel.mode === "run" ? I18n.tr("Run a command") : panel.mode === "clip" ? I18n.tr("Clipboard") : panel.mode === "emoji" ? I18n.tr("Emoji") : panel.mode === "color" ? I18n.tr("Colors") : panel.mode === "files" ? I18n.tr("Files") : I18n.tr("Terminal sessions")
+                        font.pixelSize: Theme.fsXl
+                        font.weight: Font.Bold
+                    }
+                    FText {
+                        Layout.fillWidth: true
+                        text: panel.grid ? I18n.tr("Your apps, ready to go") : I18n.tr("Search, discover, and launch")
+                        font.pixelSize: Theme.fsSm
+                        dim: true
+                    }
+                }
+
+                FIcon {
+                    visible: panel.mode === "apps" && panel.grid
+                    icon: "keyboard_command_key"
+                    size: 20
+                    color: Theme.textDim
+                }
+            }
 
             FTextField {
                 id: field
                 Layout.fillWidth: true
-                implicitHeight: 52
-                radius: Theme.rLg
+                implicitHeight: 56
+                radius: Theme.rXl
                 icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : "search"
-                placeholder: I18n.tr("Search apps, windows, settings   ·   = calc   > run   ; clips   : emoji   # color   / files   @ terminals")
+                placeholder: I18n.tr("Search apps, windows, and settings…")
                 fontSize: Theme.fsLg
                 onEdited: t => {
                     panel.query = t;
@@ -384,10 +430,20 @@ Variants {
                 }
             }
 
+            FText {
+                Layout.fillWidth: true
+                visible: panel.mode === "apps" && !panel.query
+                text: I18n.tr("= Calculator     > Command     ; Clipboard     : Emoji     # Color     / Files     @ Sessions")
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: Theme.fsXs
+                dim: true
+                opacity: 0.9
+            }
+
             ListView {
                 id: list
                 Layout.fillWidth: true
-                implicitHeight: Math.min(count, Settings.data.launcher.maxResults) * 58
+                implicitHeight: Math.min(count, Settings.data.launcher.maxResults) * 64
                 clip: true
                 model: panel.results
                 keyNavigationWraps: true
@@ -404,10 +460,10 @@ Variants {
                 Behavior on implicitHeight { Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
 
                 highlight: Rectangle {
-                    radius: Theme.rMd
-                    color: Theme.alpha(Theme.accent, 0.16)
+                    radius: Theme.rXl
+                    color: Theme.accentContainer
                     border.width: 1
-                    border.color: Theme.alpha(Theme.accent, 0.4)
+                    border.color: Theme.alpha(Theme.accent, 0.24)
                 }
 
                 delegate: Item {
@@ -415,7 +471,7 @@ Variants {
                     required property var modelData
                     required property int index
                     width: list.width
-                    height: 58
+                    height: 64
 
                     // staggered entrance
                     opacity: 0
@@ -432,17 +488,20 @@ Variants {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 14
+                        anchors.leftMargin: Theme.sp3
+                        anchors.rightMargin: Theme.sp3
+                        spacing: Theme.sp3
 
-                        Item {
-                            Layout.preferredWidth: 36
-                            Layout.preferredHeight: 36
+                        Rectangle {
+                            Layout.preferredWidth: 44
+                            Layout.preferredHeight: 44
+                            radius: row.modelData.kind === "app" || row.modelData.kind === "window" ? Theme.rMd : Theme.rXl
+                            color: list.currentIndex === row.index ? Theme.alpha(Theme.accent, 0.14)
+                                : [Theme.accentContainer, Theme.alpha(Theme.accent2, 0.16), Theme.alpha(Theme.accent3, 0.16)][row.index % 3]
                             AppIcon {
                                 anchors.centerIn: parent
                                 visible: row.modelData.kind === "app" || row.modelData.kind === "window"
-                                implicitSize: 34
+                                implicitSize: 32
                                 name: row.modelData.kind === "app" || row.modelData.kind === "window" ? row.modelData.icon : ""
                                 scale: list.currentIndex === row.index && Theme.hoverZoom ? 1.1 : 1
                                 Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }
@@ -451,21 +510,21 @@ Variants {
                                 anchors.centerIn: parent
                                 visible: row.modelData.kind !== "app" && row.modelData.kind !== "window" && row.modelData.kind !== "emoji" && !row.modelData.swatch
                                 icon: row.modelData.icon
-                                size: 26
+                                size: 24
                                 color: Theme.accent
                             }
                             Text {
                                 anchors.centerIn: parent
                                 visible: row.modelData.kind === "emoji"
                                 text: row.modelData.glyph ?? ""
-                                font.pixelSize: 28
+                                font.pixelSize: 27
                             }
                             Rectangle {
                                 anchors.centerIn: parent
                                 visible: !!row.modelData.swatch
-                                width: 30
-                                height: 30
-                                radius: 15
+                                width: 28
+                                height: 28
+                                radius: Theme.rMd
                                 color: row.modelData.swatch ?? "transparent"
                                 border.width: 1
                                 border.color: Theme.border
@@ -474,11 +533,11 @@ Variants {
 
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 0
+                            spacing: 2
                             FText {
                                 Layout.fillWidth: true
                                 text: row.modelData.title
-                                font.weight: Font.DemiBold
+                                font.weight: list.currentIndex === row.index ? Font.DemiBold : Font.Medium
                                 font.pixelSize: row.modelData.kind === "calc" ? Theme.fsXl : Theme.fsMd
                                 elide: Text.ElideRight
                             }
@@ -538,16 +597,18 @@ Variants {
                         required property var modelData
                         readonly property bool on: panel.category === modelData.id
                         implicitWidth: chipText.implicitWidth + 24
-                        implicitHeight: 30
-                        radius: 15
-                        color: on ? Theme.accent : Theme.alpha(Theme.text, 0.07)
+                        implicitHeight: 34
+                        radius: Theme.rXl
+                        color: on ? Theme.accentContainer : Theme.alpha(Theme.text, 0.06)
+                        border.width: on ? 1 : 0
+                        border.color: Theme.alpha(Theme.accent, 0.28)
                         FText {
                             id: chipText
                             anchors.centerIn: parent
                             text: chip.modelData.label
                             font.pixelSize: Theme.fsSm
                             font.weight: Font.DemiBold
-                            color: chip.on ? Theme.onAccent : Theme.text
+                            color: chip.on ? Theme.accent : Theme.text
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -566,7 +627,7 @@ Variants {
                 Layout.fillWidth: true
                 readonly property int cols: Math.max(3, Math.floor(width / 112))
                 cellWidth: Math.floor(width / cols)
-                cellHeight: 108
+                cellHeight: 116
                 Layout.preferredHeight: Math.min(Math.ceil(count / cols), 4) * cellHeight
                 clip: true
                 model: panel.grid ? panel.gridApps : []
@@ -587,12 +648,22 @@ Variants {
                     readonly property bool pin: panel.pinned.includes(modelData.id)
                     width: appGrid.cellWidth
                     height: appGrid.cellHeight
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 3
+                        radius: Theme.rXl
+                        color: appGrid.currentIndex === cell.index ? Theme.accentContainer : "transparent"
+                        border.width: appGrid.currentIndex === cell.index ? 1 : 0
+                        border.color: Theme.alpha(Theme.accent, 0.28)
+                    }
                     ColumnLayout {
-                        anchors.centerIn: parent
-                        width: parent.width - 12
-                        spacing: 6
+                        anchors.fill: parent
+                        anchors.margins: Theme.sp2
+                        spacing: Theme.sp1
                         AppIcon {
                             Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 56
+                            Layout.preferredHeight: 56
                             implicitSize: 48
                             name: cell.modelData.icon
                             scale: appGrid.currentIndex === cell.index && Theme.hoverZoom ? 1.08 : 1

@@ -22,8 +22,9 @@ CompactPage {
 
     readonly property var choices: st.keyrings.filter(k => k.value === "gnome" || k.value === "kde")
     readonly property var current: st.keyrings.find(k => k.value === (st.owner.kind || st.chosen)) ?? null
-    readonly property var pamServices: Object.keys(st.pam ?? {})
-    readonly property var unlocking: pamServices.filter(s => (st.pam[s] ?? []).length > 0)
+    // Lock.qml authenticates against the `login` PAM service, regardless of
+    // which display manager handled the original sign-in.
+    readonly property var lockPam: st.pam?.login ?? []
 
     function load() {
         if (!getter.running)
@@ -140,27 +141,36 @@ CompactPage {
         }
     }
 
-    // ── unlock at login ──
+    // ── unlock at screen unlock ──
     Group {
         pane: "unlock-at-login"
-        title: I18n.tr("Unlock at login")
+        title: I18n.tr("Unlock at screen unlock")
 
         SettingRow {
-            visible: page.unlocking.length > 0
-            title: I18n.tr("Unlocks automatically")
-            subtitle: page.unlocking.map(s => s + ": " + page.st.pam[s].join(", ")).join(" · ")
+            visible: page.loaded && page.current?.value === "gnome" && page.lockPam.includes("gnome")
+            title: I18n.tr("GNOME Keyring PAM auth is configured for screen unlock")
+            subtitle: I18n.tr("The built-in lock uses /etc/pam.d/login. The module must run after password authentication; fingerprint unlock cannot provide your keyring password.")
             icon: "lock_open"
         }
 
         SettingRow {
-            visible: page.loaded && page.unlocking.length === 0
-            title: I18n.tr("Your keyring will ask for its password once per session")
-            subtitle: I18n.tr("To unlock it with your login password, the login manager's PAM file needs the module below. Flamenco doesn't edit PAM files automatically, because a mistake there can stop you logging in.")
+            visible: page.loaded && page.current?.value === "kde"
+            title: I18n.tr("KWallet cannot unlock at screen unlock with the built-in lock")
+            subtitle: page.lockPam.includes("kde")
+                ? I18n.tr("KWallet's PAM auth module is present in /etc/pam.d/login, but its integration needs a session phase. The built-in lock runs authentication only.")
+                : I18n.tr("The built-in lock runs PAM authentication only. KWallet's PAM integration needs a session phase, so adding its PAM module cannot unlock it when the screen unlocks.")
+            icon: "info"
+        }
+
+        SettingRow {
+            visible: page.loaded && page.current?.value !== "kde" && (!page.current || !page.lockPam.includes(page.current.value))
+            title: I18n.tr("Screen unlock does not have a keyring PAM module")
+            subtitle: I18n.tr("Flamenco's built-in lock authenticates with /etc/pam.d/login. A module configured only for greetd, SDDM, or another login manager does not apply here.")
             icon: "password"
         }
 
         Rectangle {
-            visible: page.loaded && page.unlocking.length === 0 && (page.current?.pam ?? "") !== ""
+            visible: page.loaded && page.current?.value === "gnome" && !page.lockPam.includes("gnome")
             Layout.fillWidth: true
             Layout.margins: 12
             implicitHeight: pamText.implicitHeight + 24
@@ -173,9 +183,8 @@ CompactPage {
                 mono: true
                 wrapMode: Text.WrapAnywhere
                 font.pixelSize: Theme.fsSm
-                text: "# add to /etc/pam.d/" + (page.pamServices.includes("sddm") ? "sddm" : page.pamServices.includes("greetd") ? "greetd" : "login") + "\n"
-                    + "auth     optional  " + (page.current?.pam ?? "") + "\n"
-                    + "session  optional  " + (page.current?.pam ?? "") + (page.current?.value === "gnome" ? " auto_start" : "")
+                text: "# add after password authentication in /etc/pam.d/login\n"
+                    + "auth     optional  " + (page.current?.pam ?? "")
             }
         }
     }
