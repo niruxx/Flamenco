@@ -3,13 +3,15 @@
 # Builds from this local checkout:  cd packaging/arch && makepkg -si
 pkgname=flamenco-shell
 pkgver=0.62.0
-pkgrel=31
+pkgrel=39
 pkgdesc="Quickshell desktop shell for niri, with Qt and GTK app theming"
 arch=('any')
 url="https://github.com/niruxx/flamenco-shell"
 license=('unknown' 'Apache-2.0' 'OFL-1.1' 'MIT')  # Apache-2.0: Material Symbols; OFL-1.1: Google Sans Flex / Code; MIT: shell/Compat (Noctalia, DMS, Tabler icons)
-depends=('quickshell' 'python' 'python-gobject' 'qt6-declarative' 'procps-ng' 'clamav' 'bubblewrap' 'xsettingsd' 'xorg-xrandr' 'xorg-xrdb' 'adwaita-icon-theme')
+depends=('quickshell' 'qt6-multimedia' 'qt6-multimedia-ffmpeg' 'python' 'python-gobject' 'qt6-declarative' 'procps-ng' 'clamav' 'bubblewrap' 'xsettingsd' 'xorg-xrandr' 'xorg-xrdb' 'adwaita-icon-theme')
 optdepends=(
+    'gamescope: native game resolution on scaled displays'
+    'sdl2-compat: USB and Bluetooth game controller profiles'
     'niri: compositor (or hyprland)'
     'hyprland: compositor (or niri)'
     'jq: Hyprland window screenshots'
@@ -32,8 +34,6 @@ optdepends=(
     'networkmanager: network status and Wi-Fi control'
     'brightnessctl: screen brightness'
     'matugen: colors from wallpaper'
-    'qt6-multimedia: live (video) wallpapers'
-    'qt6-multimedia-ffmpeg: live wallpapers: the video backend'
     'ffmpeg: live wallpapers: stills for thumbnails and colors'
     'cliphist: clipboard history in the launcher'
     'mako: mako notifications (Settings → Notifications), themed by Flamenco'

@@ -11,7 +11,8 @@ CompactPage {
     panes: [
         { value: "power", label: I18n.tr("Power") },
         { value: "sleep", label: I18n.tr("Sleep") },
-        { value: "buttons", label: I18n.tr("Buttons") },
+        { value: "lid", label: I18n.tr("Laptop lid") },
+        { value: "buttons", label: I18n.tr("Power button") },
         { value: "power-menu", label: I18n.tr("Power menu") },
         { value: "password-dialog", label: I18n.tr("Password dialog") }
     ]
@@ -24,7 +25,7 @@ CompactPage {
     property bool loaded: false
     readonly property bool dirty: Object.keys(draft).some(k => draft[k] !== logind[k])
     readonly property var actions: [
-        { value: "suspend", label: I18n.tr("Suspend") },
+        { value: "suspend", label: I18n.tr("Sleep (suspend)") },
         { value: "hibernate", label: I18n.tr("Hibernate") },
         { value: "suspend-then-hibernate", label: I18n.tr("Suspend, then hibernate") },
         { value: "lock", label: I18n.tr("Lock the screen only") },
@@ -291,7 +292,7 @@ CompactPage {
     }
 
     Group {
-        pane: "buttons"
+        pane: "lid"
         title: I18n.tr("Laptop lid")
         SettingRow {
             visible: page.loaded && !page.logind.hasLid
@@ -334,7 +335,7 @@ CompactPage {
 
     GridLayout {
         columns: width < 540 * Theme.scale ? 1 : 3
-        visible: page.activePane === "buttons" || page.dirty
+        visible: page.activePane === "lid" || page.activePane === "buttons" || page.dirty
         Layout.fillWidth: true
         columnSpacing: Theme.sp2
         rowSpacing: Theme.sp2
@@ -355,7 +356,7 @@ CompactPage {
         }
         FText {
             Layout.fillWidth: true
-            text: page.dirty ? I18n.tr("Lid and power-button changes need your password (systemd-logind).") : I18n.tr("Sleep settings apply immediately.")
+            text: page.dirty ? I18n.tr("Lid and power-button changes need your password (systemd-logind).") : I18n.tr("Apply changes to update system-wide settings.")
             dim: true
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fsSm

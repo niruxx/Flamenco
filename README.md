@@ -988,6 +988,14 @@ flamenco display save  --json '…'    # same format; writes niri's config
 flamenco display fallback      # turn a screen on if none is on
 ```
 
+#### Gaming on scaled displays
+
+Install `gamescope` and enable **Settings → Gaming → Preserve native game resolution**. Flamenco launches Game-category desktop entries in fullscreen Gamescope using the focused monitor’s current physical pixel dimensions at launch. Desktop scaling stays unchanged. If Gamescope or the display information is unavailable, the game launches normally.
+
+For Steam, paste `flamenco game -- %command%` into each game's **Properties → General → Launch Options**. Steam starts the game in its own process, even when you use a desktop shortcut. Select the game or enter its numeric Steam AppID in Gaming to override the render resolution or bypass Gamescope. Restart the game after changes.
+
+For a standalone command, use `flamenco game --id mygame -- /path/to/game` and enter `mygame` as the custom ID.
+
 <p align="right"><a href="#top">⬆️ Back to top</a></p>
 
 <a id="desktop-and-apps"></a>

@@ -50,3 +50,33 @@ class SuperKeyTests(unittest.TestCase):
                     tap.feed(0.1, flamenco.EV_KEY, other, 1)
                     tap.feed(0.2, flamenco.EV_KEY, other, 0)
                 self.assertEqual(tap.feed(0.3, flamenco.EV_KEY, meta, 0), other is None)
+
+
+class WorkspaceScrollTests(unittest.TestCase):
+    def test_upgrade_managed_layout_once(self):
+        for lua in (True, False):
+            with self.subTest(lua=lua), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(flamenco, "hypr_lua", return_value=lua), \
+                    patch.object(flamenco, "HYPR_LUA_DIR", Path(tmp)), \
+                    patch.object(flamenco, "HYPR_LAYOUT", Path(tmp) / "layout.conf"), \
+                    patch.object(flamenco, "CONFIG_DIR", Path(tmp)), \
+                    patch.object(flamenco, "hypr_ensure_layout_loaded"), \
+                    patch.object(flamenco, "hypr_reload") as reload:
+                path = Path(tmp) / ("layout.lua" if lua else "layout.conf")
+                prefix = "--" if lua else "#"
+                path.write_text(f"{prefix} {flamenco.MARKER}: managed\n"
+                                f'{prefix} flamenco-json: {{"windows": {{"gaps": 12}}}}\n'
+                                f"{prefix} existing workspace rules\n")
+                (Path(tmp) / "settings.json").write_text('{"workspaces":{"modScrollInvert":true}}')
+                flamenco.repair_workspace_scroll()
+                flamenco.repair_workspace_scroll()
+                text = path.read_text()
+                self.assertIn("existing workspace rules", text)
+                self.assertIn('"gaps": 12', text)
+                self.assertRegex(text, "mouse_down.*e-1")
+                self.assertRegex(text, "mouse_up.*e[+]1")
+                reload.assert_called_once()
+
+    def test_disabled_preference(self):
+        for generate in (flamenco.lua_workspace_scroll_lines, flamenco.hypr_workspace_scroll_lines):
+            self.assertFalse(any("e+1" in line for line in generate({"modScrollSwitch": False})))

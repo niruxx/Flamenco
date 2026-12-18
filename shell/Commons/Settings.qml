@@ -427,7 +427,15 @@ Singleton {
                 property string liveSource: "wikimedia" // online live wallpapers: wikimedia | pexels | pixabay
             }
 
+            property JsonObject gaming: JsonObject {
+                property bool nativeResolution: false
+                property var overrides: ({}) // desktop ID or Steam AppID → WxH or off
+            }
+
+            property var controllerProfiles: ({})
+
             property JsonObject lock: JsonObject {
+                property var screenScales: ({}) // output name → percentage
                 property bool autoLock: true
                 property int idleMinutes: 10          // plugged in (and computers without a battery)
                 property int screenOffMinutes: 15

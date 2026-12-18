@@ -549,7 +549,7 @@ CompactPage {
                     top: 1000
                     decimals: 3
                     notation: DoubleValidator.StandardNotation
-                    locale: Qt.locale("C")
+                    locale: "C"
                 }
                 input.inputMethodHints: Qt.ImhFormattedNumbersOnly
             }

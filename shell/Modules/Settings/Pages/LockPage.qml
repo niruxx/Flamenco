@@ -30,6 +30,33 @@ CompactPage {
             options: [{ value: "flamenco", label: I18n.tr("Flamenco") }, { value: "command", label: I18n.tr("Command") }]
         }
 
+        Repeater {
+            model: page.l.backend === "flamenco" ? Quickshell.screens : []
+            delegate: SettingRow {
+                id: scaleRow
+                required property var modelData
+                readonly property string output: modelData.name
+                title: I18n.tr("Lock screen scale") + " · " + output
+                subtitle: modelData.model || ""
+                icon: "zoom_in"
+                FSlider {
+                    width: Math.min(scaleRow.controlWidth, 260 * Theme.scale)
+                    accessibleName: I18n.tr("Lock screen scale") + " " + output
+                    from: 50
+                    to: 150
+                    stepSize: 5
+                    value: page.l.screenScales[output] ?? 100
+                    showValue: true
+                    valueText: Math.round(value) + "%"
+                    onMoved: v => {
+                        const scales = Object.assign({}, page.l.screenScales);
+                        scales[output] = Math.round(v);
+                        page.l.screenScales = scales;
+                    }
+                }
+            }
+        }
+
         TextRow {
             visible: page.l.backend === "command"
             title: I18n.tr("Lock command")

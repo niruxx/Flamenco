@@ -15,6 +15,8 @@
   flamenco theme PALETTE | dark | light | toggle | list
   flamenco ipc TARGET FUNCTION [ARGS...]
   flamenco apps-theme [--json SPEC | --restore]
+  flamenco game [--id APP_ID] -- COMMAND [ARGS...]   game resolution and controller profiles
+  flamenco controllers list | run COMMAND [ARGS...]   SDL gamepad profiles
   flamenco power logind get | apply --json SPEC | reset   lid / power-button handling
   flamenco keyring get | use gnome|kde|keepassxc|oo7|none|default
   flamenco firewall status [--json] | apply --json SPEC | load | load-firewalld
@@ -228,8 +230,10 @@ def cmd_run(args: list[str]) -> int:
     apply_sdl_wayland_environment()
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or os.environ.get("NIRI_SOCKET"):
         sync_launch_environment()
-    if compositor() == "hyprland" and hypr_lua():
-        lua_repair()
+    if compositor() == "hyprland":
+        if hypr_lua():
+            lua_repair()
+        repair_workspace_scroll()
     # the login animation plays when niri starts the shell, not on `flamenco restart`
     env = dict(os.environ, FLAMENCO_BIN=self_path(), FLAMENCO_INTRO="0" if "--no-intro" in args else "1")
     if fallback_enabled():
@@ -2413,6 +2417,147 @@ def find_desktop_entry(app_id: str) -> Path | None:
     return None
 
 
+def connected_controllers() -> list[dict]:
+    """Ask SDL for the same GUIDs and physical bindings games see."""
+    import ctypes as c
+    sdl = c.CDLL("libSDL2-2.0.so.0")
+    sdl.SDL_GameControllerMappingForDeviceIndex.restype = c.c_void_p
+    sdl.SDL_free.argtypes = [c.c_void_p]
+    sdl.SDL_JoystickNameForIndex.restype = c.c_char_p
+    if sdl.SDL_Init(0x2000) != 0:  # SDL_INIT_GAMECONTROLLER
+        raise OSError("Could not initialize SDL controllers")
+    try:
+        pads = []
+        for i in range(sdl.SDL_NumJoysticks()):
+            name = (sdl.SDL_JoystickNameForIndex(i) or b"Gamepad").decode(errors="replace")
+            ptr = sdl.SDL_GameControllerMappingForDeviceIndex(i)
+            mapping = ""
+            if ptr:
+                try:
+                    mapping = c.string_at(ptr).decode(errors="replace")
+                finally:
+                    sdl.SDL_free(ptr)
+            if not mapping:
+                continue
+            guid = mapping.partition(",")[0]
+            bus = {"0300": "USB", "0500": "Bluetooth"}.get(guid[:4], "SDL")
+            pads.append(dict(name=name, guid=guid, bus=bus, mapping=mapping))
+        return pads
+    finally:
+        sdl.SDL_Quit()
+
+
+def controller_mapping(profile: dict) -> str:
+    fields = profile["mapping"].split(",")
+    bindings = dict(field.split(":", 1) for field in fields[2:] if ":" in field)
+    for a, b in (("a", "b"), ("x", "y"), ("leftshoulder", "rightshoulder")):
+        if profile.get(a) and a in bindings and b in bindings:
+            bindings[a], bindings[b] = bindings[b], bindings[a]
+    for axis in ("lefty", "righty"):
+        if profile.get(axis) and axis in bindings:
+            value = bindings[axis]
+            bindings[axis] = value[:-1] if value.endswith("~") else value + "~"
+    return ",".join(fields[:2] + [f"{k}:{v}" for k, v in bindings.items()] + [""])
+
+
+def controller_environment() -> dict:
+    env = os.environ.copy()
+    try:
+        profiles = json.loads((CONFIG_DIR / "settings.json").read_text()).get("controllerProfiles", {})
+        mappings = [controller_mapping(p) for p in profiles.values()]
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        return env
+    key = "SDL_GAMECONTROLLERCONFIG"
+    if mappings:
+        env[key] = "\n".join(filter(None, [env.get(key), *mappings]))
+    return env
+
+
+def cmd_controllers(args: list[str]) -> int:
+    if args[:1] == ["run"] and len(args) > 1:
+        os.execvpe(args[1], args[1:], controller_environment())
+    if args != ["list"]:
+        die("usage: flamenco controllers list | run COMMAND [ARGS...]")
+    try:
+        print(json.dumps({"devices": connected_controllers()}))
+    except (OSError, AttributeError) as exc:
+        print(json.dumps({"error": str(exc)}))
+        return 1
+    return 0
+
+
+def game_output_size() -> tuple[int, int] | None:
+    """Physical pixels of the focused output, in desktop orientation."""
+    try:
+        if compositor() == "hyprland":
+            monitors = json.loads(run_out(["hyprctl", "-j", "monitors"]))
+            output = next(m for m in monitors if m.get("focused"))
+            mode = output
+            rotated = output.get("transform", 0) % 2
+        else:
+            output = json.loads(run_out(["niri", "msg", "--json", "focused-output"]))
+            mode = output["modes"][output["current_mode"]]
+            rotated = norm_transform(output["logical"]["transform"]) in ("90", "270", "flipped-90", "flipped-270")
+        w, h = int(mode["width"]), int(mode["height"])
+        if w > 0 and h > 0:
+            return (h, w) if rotated else (w, h)
+    except (ValueError, TypeError, KeyError, IndexError, StopIteration, AttributeError):
+        pass
+    return None
+
+
+def game_command(argv: list[str], app_id: str = "") -> list[str]:
+    try:
+        cfg = json.loads((CONFIG_DIR / "settings.json").read_text()).get("gaming", {})
+    except (OSError, ValueError, AttributeError):
+        return argv
+    if not isinstance(cfg, dict) or not cfg.get("nativeResolution") or not argv:
+        return argv
+    # Steam shortcuts contact an existing client. Wrap the actual game via %command%.
+    if (os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") or
+            any(Path(a).name.lower() in ("steam", "steam.sh", "com.valvesoftware.steam", "gamescope")
+                or a.startswith("steam://") for a in argv[:6])):
+        return argv
+    key = app_id.removesuffix(".desktop") or os.getenv("SteamAppId") or os.getenv("SteamGameId") or Path(argv[0]).name
+    overrides = cfg.get("overrides")
+    choice = overrides.get(key) if isinstance(overrides, dict) else None
+    if choice == "off" or not shutil.which("gamescope"):
+        return argv
+    size = game_output_size()
+    if not size:
+        return argv
+    w, h = size
+    match = re.fullmatch(r"([1-9][0-9]{2,3})x([1-9][0-9]{2,3})", str(choice))
+    gw, gh = match.groups() if match else (str(w), str(h))
+    # Gamescope strips SDL driver preferences from the child environment.
+    # Restore them after the separator so SDL sees the nested Wayland socket
+    # and relative pointer protocols. Keep explicit per-game choices intact.
+    # CS2 can submit invalid xdg_surface geometry to Gamescope. Use its
+    # nested X server and keep relative capture even during cursor changes.
+    if key in ("730", "steam-730", "cs2", "cs2.sh"):
+        flags = ["--force-grab-cursor"]
+        drivers = [f"{name}=x11" for name in SDL_WAYLAND_ENV]
+    else:
+        flags = ["--expose-wayland"]
+        drivers = [f"{name}={os.environ[name]}" for name in SDL_WAYLAND_ENV if os.getenv(name)]
+    if drivers:
+        argv = ["env", *drivers, *argv]
+    return ["gamescope", "-f", *flags, "-w", gw, "-h", gh,
+            "-W", str(w), "-H", str(h), "--", *argv]
+
+
+def cmd_game(args: list[str]) -> int:
+    app_id = ""
+    if args[:1] == ["--id"] and len(args) >= 2:
+        app_id, args = args[1], args[2:]
+    if args[:1] == ["--"]:
+        args = args[1:]
+    if not args:
+        die("usage: flamenco game [--id APP_ID] -- COMMAND [ARGS...]")
+    argv = game_command(args, app_id)
+    os.execvpe(argv[0], argv, controller_environment())
+
+
 def cmd_launch(args: list[str]) -> int:
     """Start a desktop app by id (what app shortcuts call)."""
     import shlex
@@ -2429,11 +2574,13 @@ def cmd_launch(args: list[str]) -> int:
         die(f"{entry} has no Exec line")
     argv = [a for a in shlex.split(exe) if not re.fullmatch(r"%[fFuUdDnNickvm]", a)]
     argv = [a.replace("%%", "%") for a in argv]
+    if "Game" in cp.get("Desktop Entry", "Categories", fallback="").split(";"):
+        argv = game_command(argv, args[0])
     if cp.get("Desktop Entry", "Terminal", fallback="false").lower() == "true":
         t = pick_terminal().split()
         name = Path(t[0]).name
         argv = t + (argv if name in ("kitty", "foot") else ["start", "--", *argv] if name == "wezterm" else ["--", *argv] if name in ("gnome-terminal", "kgx", "ptyxis") else ["-e", *argv])
-    subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.Popen(argv, env=controller_environment(), start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return 0
 
 
@@ -12537,7 +12684,39 @@ def hypr_ensure_layout_loaded():
 
 def workspace_scroll_norm(data: dict | None) -> dict:
     data = data or {}
-    return {"enabled": bool(data.get("enabled", True)), "inverted": bool(data.get("inverted", False))}
+    return {"enabled": bool(data.get("enabled", data.get("modScrollSwitch", True))),
+            "inverted": bool(data.get("inverted", data.get("modScrollInvert", False)))}
+
+
+def repair_workspace_scroll():
+    """Upgrade managed layouts that predate Super+wheel without resetting window rules."""
+    lua = hypr_lua()
+    path = HYPR_LUA_DIR / "layout.lua" if lua else HYPR_LAYOUT
+    prefix = "--" if lua else "#"
+    try:
+        if not path.is_file():
+            return
+        text = path.read_text()
+        if not text.startswith(f"{prefix} {MARKER}:") or "mouse_down" in text.lower() or "mouse_up" in text.lower():
+            return
+        meta = lua_read_json("layout") if lua else hypr_read_json(path)
+        if "workspaceScroll" in meta:
+            return
+        settings = CONFIG_DIR / "settings.json"
+        saved = json.loads(settings.read_text()) if settings.exists() else {}
+        cfg = workspace_scroll_norm(saved.get("workspaces"))
+        meta["workspaceScroll"] = cfg
+        lines = text.splitlines()[1:]
+        if lines and lines[0].startswith(f"{prefix} flamenco-json:"):
+            lines.pop(0)
+        if lua:
+            lua_write("layout", lines + lua_workspace_scroll_lines(cfg), meta)
+        else:
+            hypr_write(path, lines + hypr_workspace_scroll_lines(cfg), meta)
+        hypr_ensure_layout_loaded()
+        hypr_reload()
+    except (OSError, ValueError, AttributeError, TypeError) as exc:
+        print(f"Could not upgrade workspace scrolling: {exc}", file=sys.stderr)
 
 
 def hypr_workspace_scroll_lines(data: dict | None) -> list[str]:
@@ -12851,6 +13030,10 @@ def main(argv: list[str]) -> int:
         return cmd_emoji(rest)
     if cmd == "pick-color":
         return cmd_pick_color(rest)
+    if cmd == "game":
+        return cmd_game(rest)
+    if cmd == "controllers":
+        return cmd_controllers(rest)
     if cmd == "pointer":
         return cmd_pointer(rest)
     if cmd == "flatpak":

@@ -1,5 +1,6 @@
 import importlib.machinery
 import importlib.util
+import json
 import os
 import tempfile
 import unittest
@@ -16,6 +17,79 @@ loader.exec_module(flamenco)
 
 
 class AppLaunchTests(unittest.TestCase):
+    def test_physical_game_resolution(self):
+        monitors = [{"focused": False}, {"focused": True, "width": 3840, "height": 2160, "scale": 1.67}]
+        with patch.object(flamenco, "compositor", return_value="hyprland"), \
+                patch.object(flamenco, "run_out", side_effect=lambda _: json.dumps(monitors)):
+            self.assertEqual(flamenco.game_output_size(), (3840, 2160))
+            monitors[1]["transform"] = 1
+            self.assertEqual(flamenco.game_output_size(), (2160, 3840))
+        niri = {"current_mode": 0, "modes": [{"width": 2560, "height": 1440}],
+                "logical": {"transform": "Flipped90", "scale": 1.6}}
+        with patch.object(flamenco, "compositor", return_value="niri"), \
+                patch.object(flamenco, "run_out", return_value=json.dumps(niri)):
+            self.assertEqual(flamenco.game_output_size(), (1440, 2560))
+
+    def test_gamescope_overrides_and_bypass(self):
+        argv = ["/games/My Game", "--flag", "two words"]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(flamenco, "CONFIG_DIR", Path(tmp)), \
+                patch.object(flamenco, "game_output_size", return_value=(3840, 2160)) as size, \
+                patch.object(flamenco.shutil, "which", return_value="/usr/bin/gamescope") as which, \
+                patch.dict(os.environ, {"SteamAppId": "123"}, clear=True):
+            settings = Path(tmp) / "settings.json"
+            settings.write_text('{"gaming":{"nativeResolution":false}}')
+            self.assertEqual(flamenco.game_command(argv), argv)
+            settings.write_text('{"gaming":{"nativeResolution":true,"overrides":{"123":"1920x1080","skip":"off"}}}')
+            self.assertEqual(flamenco.game_command(argv, "skip.desktop"), argv)
+            self.assertEqual(flamenco.game_command(["steam", "steam://run/730"])[0], "steam")
+            size.assert_not_called()
+            wrapped = flamenco.game_command(argv)
+            self.assertEqual(wrapped[3:], ["-w", "1920", "-h", "1080", "-W", "3840", "-H", "2160", "--", *argv])
+            self.assertEqual(flamenco.game_command(argv, "other")[3:7], ["-w", "3840", "-h", "2160"])
+            with patch.dict(os.environ, flamenco.SDL_WAYLAND_ENV):
+                wrapped = flamenco.game_command(argv)
+                self.assertEqual(wrapped[wrapped.index("--") + 1:],
+                                 ["env", "SDL_VIDEO_DRIVER=wayland", "SDL_VIDEODRIVER=wayland", *argv])
+                self.assertEqual(flamenco.game_command(argv, "skip"), argv)
+                os.environ["SDL_VIDEO_DRIVER"] = "x11"
+                self.assertIn("SDL_VIDEO_DRIVER=x11", flamenco.game_command(argv))
+            size.return_value = None
+            self.assertEqual(flamenco.game_command(argv), argv)
+            size.return_value = (3840, 2160)
+            which.return_value = None
+            self.assertEqual(flamenco.game_command(argv), argv)
+
+    def test_cs2_uses_nested_x11_and_relative_capture(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(flamenco, "CONFIG_DIR", Path(tmp)), \
+                patch.object(flamenco, "game_output_size", return_value=(3840, 2160)), \
+                patch.object(flamenco.shutil, "which", return_value="/usr/bin/gamescope"), \
+                patch.dict(os.environ, dict(flamenco.SDL_WAYLAND_ENV, SteamAppId="730"), clear=True):
+            settings = Path(tmp) / "settings.json"
+            settings.write_text('{"gaming":{"nativeResolution":true,"overrides":{"730":"1920x1080"}}}')
+            argv = ["steam-launch-wrapper", "--", "/game/cs2"]
+            wrapped = flamenco.game_command(argv)
+            self.assertEqual(wrapped, ["gamescope", "-f", "--force-grab-cursor",
+                                       "-w", "1920", "-h", "1080", "-W", "3840", "-H", "2160",
+                                       "--", "env", "SDL_VIDEO_DRIVER=x11", "SDL_VIDEODRIVER=x11", *argv])
+            settings.write_text('{"gaming":{"nativeResolution":true,"overrides":{"730":"off"}}}')
+            self.assertEqual(flamenco.game_command(argv), argv)
+
+    def test_controller_profile_preserves_physical_bindings(self):
+        profile = {"mapping": "guid,Pad,a:b3,b:b7,x:b1,lefty:a2~,righty:a5,platform:Linux,",
+                   "a": True, "lefty": True, "righty": True}
+        self.assertEqual(flamenco.controller_mapping(profile),
+                         "guid,Pad,a:b7,b:b3,x:b1,lefty:a2,righty:a5~,platform:Linux,")
+
+    def test_controller_environment_preserves_other_gamepads(self):
+        key = "SDL_GAMECONTROLLERCONFIG"
+        with tempfile.TemporaryDirectory() as tmp, patch.object(flamenco, "CONFIG_DIR", Path(tmp)), \
+                patch.dict(os.environ, {key: "existing"}):
+            self.assertEqual(flamenco.controller_environment()[key], "existing")
+            profile = {"mapping": "guid,Pad,x:b4,y:b5,", "x": True}
+            (Path(tmp) / "settings.json").write_text(json.dumps({"controllerProfiles": {"guid": profile}}))
+            self.assertEqual(flamenco.controller_environment()[key], "existing\nguid,Pad,x:b5,y:b4,")
+            self.assertEqual(os.environ[key], "existing")
+
     def test_flatpak_exports_without_profile_script(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(flamenco, "XDG_DATA", Path(tmp)), \
                 patch.dict(os.environ, {"XDG_DATA_DIRS": "/custom/share"}):

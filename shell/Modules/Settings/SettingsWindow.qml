@@ -64,6 +64,7 @@ LazyLoader {
             { id: "edges", icon: "select_all", label: I18n.tr("Screen edges"), comp: edgesC },
             { id: "clock", icon: "schedule", label: I18n.tr("Clock & Weather"), comp: clockC },
             { id: "keyboard", icon: "keyboard", label: I18n.tr("Keyboard"), comp: keyboardC },
+            { id: "gaming", icon: "videogame_asset", label: I18n.tr("Gaming"), comp: gamingC },
             { id: "pointer", icon: "mouse", label: I18n.tr("Mouse & Touchpad"), comp: pointerC },
             { id: "night", icon: "nightlight", label: I18n.tr("Night light"), comp: nightC },
             { id: "printers", icon: "print", label: I18n.tr("Printers"), comp: printersC },
@@ -97,7 +98,7 @@ LazyLoader {
             { label: I18n.tr("Connections & hardware"), tint: "#6fb6ff", ids: ["network", "bluetooth", "displays", "sound", "power"] },
             { label: I18n.tr("Personalization"), tint: "#a993ff", ids: ["appearance", "effects", "wallpaper", "notifications", "apps", "get"] },
             { label: I18n.tr("Desktop"), tint: "#8fa6ff", ids: ["bar", "dock", "quicksettings", "launcher", "desktop", "app-switcher", "edges", "clock"] },
-            { label: I18n.tr("Input & tools"), tint: "#ff9d6e", ids: ["keyboard", "pointer", "night", "printers", "screenshots"] },
+            { label: I18n.tr("Input & tools"), tint: "#ff9d6e", ids: ["keyboard", "pointer", "gaming", "night", "printers", "screenshots"] },
             { label: I18n.tr("Windows"), tint: "#5fc9c2", ids: ["windows", "workspaces"] },
             { label: I18n.tr("Accounts & session"), tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock", "boot"] },
             { label: I18n.tr("Applications"), tint: "#e98fd0", ids: ["defaults", "autostart", "flatpak", "ai"] },
@@ -110,7 +111,7 @@ LazyLoader {
                 desktop: "Clocks, photos, monitors", "app-switcher": "Alt+Tab windows", edges: "Hot corners and edges", clock: "Clock, weather, calendars",
                 notifications: "Popups, do not disturb, mako", wellbeing: "Screen time and app limits", sound: "Devices, sounds, app volumes", screenshots: "Capture, save, copy",
                 displays: "Layout, scale, refresh rate", night: "Warmth and schedule", keyboard: "Layouts and shortcuts", pointer: "Speed, scrolling, gestures",
-                power: "Profiles, sleep, battery", printers: "Printers and print jobs",
+                gaming: "Resolution, Steam, game controllers", power: "Profiles, sleep, laptop lid", printers: "Printers and print jobs",
                 windows: "Tiling or floating, gaps, borders", workspaces: "Names and behaviour",
                 network: "Wi-Fi, wired, VPN", accounts: "Calendars from the web", sharing: "Screen sharing and the file picker",
                 defaults: "Browser, files, terminal", autostart: "Apps at login", flatpak: "Flatpak permissions", ai: "The AI assistant",
@@ -235,6 +236,7 @@ LazyLoader {
         Component { id: displaysC; DisplaysPage {} }
         Component { id: nightC; NightLightPage {} }
         Component { id: keyboardC; KeyboardPage {} }
+        Component { id: gamingC; GamingPage {} }
         Component { id: pointerC; PointerPage {} }
         Component { id: networkC; NetworkPage {} }
         Component { id: aiC; AiPage {} }

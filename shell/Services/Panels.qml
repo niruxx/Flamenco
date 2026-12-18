@@ -124,7 +124,9 @@ Singleton {
     }
 
     function openSettings(page) {
-        if (page)
+        if (page === "controllers")
+            findSetting("gaming", "Game controllers");
+        else if (page)
             settingsPage = page;
         settingsOpen = true;
         close();

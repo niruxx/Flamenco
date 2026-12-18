@@ -54,8 +54,19 @@ Item {
         opacity: 0.25 * root.p
     }
 
+    readonly property real requestedScale: Math.max(50, Math.min(150,
+        Number(Settings.data.lock.screenScales[screenName]) || 100)) / 100
+
+    // Leave room for authentication and the session buttons on short outputs.
+    readonly property real uiScale: Math.max(0, Math.min(requestedScale,
+        (height * 0.84 - 72) / (clock.height + auth.height + 52),
+        (width - 32) / Math.max(1, auth.width, controls.width, clock.width)))
+
     // clock
     ColumnLayout {
+        id: clock
+        scale: root.uiScale
+        transformOrigin: Item.Top
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height * 0.16 - (1 - root.p) * 80
         opacity: root.p
@@ -80,8 +91,10 @@ Item {
     // auth card
     ColumnLayout {
         id: auth
+        scale: root.uiScale
+        transformOrigin: Item.Top
         anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height * 0.58 + (1 - root.p) * 120
+        y: Math.min(parent.height * 0.58, parent.height - 56 - (height + 52) * scale) + (1 - root.p) * 120
         opacity: root.p
         spacing: Theme.sp4
 
@@ -227,6 +240,9 @@ Item {
 
     // media + session
     RowLayout {
+        id: controls
+        scale: root.uiScale
+        transformOrigin: Item.Bottom
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottomMargin: 40 - (1 - root.p) * 100
@@ -258,6 +274,8 @@ Item {
 
     // battery
     Row {
+        scale: root.uiScale
+        transformOrigin: Item.TopRight
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: 24
