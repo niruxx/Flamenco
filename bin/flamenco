@@ -40,7 +40,7 @@
   flamenco widgets [edit|done|toggle]   arrange desktop widgets (same as quick settings → Desktop widgets)
   flamenco net list | get UUID | set UUID --json SPEC | up|down|delete UUID | add-ethernet | add-wifi --json SPEC
                                Wi-Fi and wired connections (NetworkManager)
-  flamenco portals get | apply --json SPEC   screen sharing / file chooser backends
+  flamenco portals get | restart | apply --json SPEC   screen sharing / file chooser backends
   flamenco keyboard get | defaults | functions | layouts | apply --json SPEC
   flamenco launch APP_ID       start a desktop app (used by app shortcuts)
   flamenco printers [--json] | default NAME | test NAME | cancel ID|all | service ACTION | add
@@ -195,10 +195,39 @@ def apply_sdl_wayland_environment() -> None:
             print(f"flamenco: couldn't update the user service environment: {detail}", file=sys.stderr)
 
 
+def launch_data_dirs() -> list[str]:
+    paths = (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    for root in (XDG_DATA / "flatpak", Path("/var/lib/flatpak")):
+        export = root / "exports/share"
+        if export.is_dir() and str(export) not in paths:
+            paths.append(str(export))
+    return paths
+
+
+def sync_launch_environment() -> bool:
+    # Only publish the graphical session variables needed by activated services.
+    os.environ["XDG_DATA_DIRS"] = ":".join(launch_data_dirs())
+    if not os.environ.get("WAYLAND_DISPLAY"):
+        return False
+    keys = [k for k in ("WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "XDG_CURRENT_DESKTOP",
+                         "XDG_SESSION_TYPE", "XDG_DATA_DIRS", "NIRI_SOCKET", "HYPRLAND_INSTANCE_SIGNATURE")
+            if os.environ.get(k)]
+    for cmd in (["dbus-update-activation-environment", "--systemd"],
+                ["systemctl", "--user", "import-environment"]):
+        try:
+            if subprocess.run(cmd + keys, capture_output=True, timeout=3).returncode == 0:
+                return True
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+    return False
+
+
 def cmd_run(args: list[str]) -> int:
     for d in (CONFIG_DIR, STATE_DIR, XDG_CACHE / "flamenco"):
         d.mkdir(parents=True, exist_ok=True)
     apply_sdl_wayland_environment()
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or os.environ.get("NIRI_SOCKET"):
+        sync_launch_environment()
     if compositor() == "hyprland" and hypr_lua():
         lua_repair()
     # the login animation plays when niri starts the shell, not on `flamenco restart`
@@ -8503,7 +8532,7 @@ def portals_restart(conf: dict) -> bool:
         return False
     sysd = lambda *a: subprocess.run(["systemctl", "--user", *a], capture_output=True, timeout=20)
     # the session's display, so freshly started backends find the compositor
-    sysd("import-environment", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "NIRI_SOCKET", "HYPRLAND_INSTANCE_SIGNATURE")
+    sync_launch_environment()
     wanted = {v for k, v in conf.items() if v}
     capture = {"wlr", "gnome", "hyprland"}
     sysd("stop", "xdg-desktop-portal.service")
@@ -8528,6 +8557,23 @@ def portals_restart(conf: dict) -> bool:
 
 def cmd_portals(args: list[str]) -> int:
     sub = args[0] if args else "get"
+    if sub == "restart":
+        if not sync_launch_environment():
+            die("could not publish the Wayland session environment")
+        try:
+            for unit in ("flatpak-session-helper", "xdg-desktop-portal-gtk", "xdg-desktop-portal"):
+                action = "restart" if unit == "xdg-desktop-portal" else "try-restart"
+                if action == "try-restart" and subprocess.run(
+                        ["systemctl", "--user", "is-active", "--quiet", unit + ".service"]).returncode:
+                    continue
+                subprocess.run(["systemctl", "--user", action, unit + ".service"], check=True, timeout=20)
+            subprocess.run(["busctl", "--user", "get-property", "org.freedesktop.portal.Desktop",
+                            "/org/freedesktop/portal/desktop", "org.freedesktop.portal.OpenURI", "version"],
+                           stdout=subprocess.DEVNULL, check=True, timeout=8)
+        except (OSError, subprocess.SubprocessError) as exc:
+            die(f"app launch recovery failed: {exc}")
+        print("The OpenURI portal is responding. Retry opening the app.")
+        return 0
     if sub == "get":
         cur = effective_portals()
         env = kdl_block(NIRI_CONFIG.read_text(), "environment") if NIRI_CONFIG.is_file() else None
@@ -8591,7 +8637,7 @@ def cmd_portals(args: list[str]) -> int:
         return 0
     if sub == "diagnose":
         return portals_diagnose()
-    die("usage: flamenco portals get | apply --json SPEC | diagnose")
+    die("usage: flamenco portals get | restart | apply --json SPEC | diagnose")
 
 
 # ─────────────────────────────── fonts & sounds ──────────────────────────────
@@ -10739,7 +10785,7 @@ def cmd_icons(args: list[str]) -> int:
 # ─────────────────────────────── installed themes ────────────────────────────
 
 def data_dirs() -> list[Path]:
-    dirs = [XDG_DATA] + [Path(d) for d in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":") if d]
+    dirs = [XDG_DATA] + [Path(d) for d in launch_data_dirs() if d]
     for extra in (Path("/usr/share"), Path("/usr/local/share")):
         if extra not in dirs:
             dirs.append(extra)

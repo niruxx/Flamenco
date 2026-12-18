@@ -820,6 +820,12 @@ The same actions are available as `flamenco printers …`.
 
 Lid and power-button settings belong to systemd-logind. **Apply** writes `/etc/systemd/logind.conf.d/90-flamenco.conf` with `sudo` in a terminal, then has logind reload it without ending your session. **Back to system defaults** removes that file. *Show the power menu* tells logind to ignore the button and adds an `XF86PowerOff` shortcut instead.
 
+### Opening apps and folders
+
+If Flatpak apps stop opening links or launching other apps, finish any screen sharing and run `flamenco portals restart` in a host terminal inside Flamenco. It refreshes the session environment, restarts the active Flatpak helper and GTK portal and restarts the desktop portal. It checks that OpenURI responds and leaves your default apps unchanged. Retry the original action afterward.
+
+New Hyprland configs let apps bring a window forward when they request activation. This also allows background apps to take focus. For an existing config, add `focus_on_activate = true,` inside the `misc` table in `~/.config/hypr/hyprland.lua` (omit the comma in the `misc` block of hyprland.conf). Run `hyprctl reload` in Hyprland.
+
 ### 🖥️ Screen sharing
 
 Apps share your screen and take portal screenshots through **xdg-desktop-portal**. Flamenco selects the compositor's supported backend: GNOME on niri, Hyprland's native portal on Hyprland.
@@ -1322,7 +1328,7 @@ flamenco notepad                      # the notepad
 flamenco calendar events [--refresh]  # calendar events as JSON
 flamenco ai providers | models P | test P | ask TEXT… | key set|delete P   # AI connections
 flamenco net list | get UUID | set UUID --json SPEC | up|down|delete UUID | add-ethernet | add-wifi --json SPEC   # Wi-Fi and wired connections
-flamenco portals get | apply --json SPEC
+flamenco portals get | restart | apply --json SPEC
 flamenco fonts [--json]
 flamenco sound themes | play EVENT | find EVENT
 flamenco firewall status [--json] | apply --json SPEC | load | load-firewalld
