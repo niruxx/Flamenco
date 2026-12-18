@@ -50,8 +50,6 @@ environment {
 // Its log is at ~/.cache/flamenco/shell.log if it doesn't appear.
 spawn-at-startup "flamenco" "run"
 
-prefer-no-csd
-
 hotkey-overlay {
     skip-at-startup
 }

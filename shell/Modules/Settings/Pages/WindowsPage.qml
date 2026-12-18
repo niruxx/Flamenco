@@ -48,7 +48,15 @@ Page {
             options: [{ value: "never", label: I18n.tr("Never") }, { value: "on-overflow", label: I18n.tr("If it overflows") }, { value: "always", label: I18n.tr("Always") }]
             onEdited: Compositor.queue()
         }
-        SwitchRow { title: I18n.tr("Ask apps to skip their own title bars"); subtitle: page.w.floating && (page.w.floatingFrames ?? true) ? I18n.tr("In tiling mode. While windows float, apps keep their frames (below)") : I18n.tr("Most GTK and Qt apps then draw a plain window instead"); icon: "web_asset_off"; target: page.w; key: "preferNoCsd"; onEdited: Compositor.queue() }
+        SwitchRow {
+            visible: !Niri.hyprland
+            title: I18n.tr("Ask apps to skip their own title bars")
+            subtitle: I18n.tr("Leave this off for resize cursors and draggable edges in supported apps. Reopen apps after changing it.")
+            icon: "web_asset_off"
+            target: page.w
+            key: "preferNoCsd"
+            onEdited: Compositor.queue()
+        }
         SwitchRow {
             title: I18n.tr("Window frames when floating")
             subtitle: I18n.tr("Apps draw their own frames while windows float, so you can resize them by their edges, with the resize cursor. Takes effect for apps opened afterwards")

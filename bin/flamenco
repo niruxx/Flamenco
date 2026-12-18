@@ -1665,7 +1665,7 @@ def build_niri_config(old: str) -> str:
     outputs = carried("output")
     cursors = carried("cursor")
     term = pick_terminal().split()
-    text = niri_template().read_text()
+    text = niri_startup_gaps(niri_template().read_text())
     text = text.replace("@@INPUT@@", ("// carried over\n" + inputs[0]) if inputs else DEFAULT_INPUT)
     text = text.replace("@@OUTPUTS@@", ("// carried over\n" + "\n\n".join(outputs)) if outputs else
                         "// Displays: configure in Settings → Displays (writes output blocks here)")
@@ -11677,7 +11677,7 @@ WINDOW_DEFAULTS = {
     # the border's own colors ("" = the focus ring's), and a gradient on the focused window
     "borderActiveColor": "", "borderInactiveColor": "", "gradient": False, "gradientTo": "", "gradientAngle": 45,
     "focusFollowsMouse": False, "warpMouse": False, "hideCursorTyping": False, "hideCursorAfter": 0,
-    "preferNoCsd": True, "hotCorners": True, "skipHotkeyOverlay": True, "screenshotPath": SHOT_PATH,
+    "preferNoCsd": False, "hotCorners": True, "skipHotkeyOverlay": True, "screenshotPath": SHOT_PATH,
     "workspaceBackForth": False, "workspaces": [], "overviewCorners": ["top-left"],
     # window mode: every new window floats instead of tiling (Settings → Windows → Window mode)
     "floating": False,
@@ -11996,10 +11996,18 @@ def niri_windows_get(text: str) -> dict:
     return out
 
 
-def niri_per_corner() -> bool:
-    """niri 25.11 and later can turn on each corner (top-right…); before, only the top-left one."""
+def niri_25_11_or_newer() -> bool:
+    """Per-corner settings and maximize-to-edges rules arrived in niri 25.11."""
     m = re.search(r"(\d+)\.(\d+)", first_line(["niri", "--version"]) if shutil.which("niri") else "")
     return bool(m) and (int(m.group(1)), int(m.group(2))) >= (25, 11)
+
+
+def niri_startup_gaps(text: str) -> str:
+    """Keep initial maximize requests inside the gaps unless a later app rule overrides it."""
+    rule = "window-rule { open-maximized-to-edges false; }"
+    if rule in text.splitlines() or not niri_25_11_or_newer():
+        return text
+    return rule + "\n\n" + text
 
 
 def niri_hot_corners(text: str) -> list[str]:
@@ -12018,7 +12026,7 @@ def niri_set_hot_corners(text: str, corners: list[str]) -> str:
     so a config that already matches (or an older niri) isn't touched."""
     if niri_hot_corners(text) == corners:
         return text
-    per = niri_per_corner()
+    per = niri_25_11_or_newer()
     if not per:
         # older niri: on (top-left) or off; other overview corners are done by the shell
         if ("top-left" in corners) == bool(niri_hot_corners(text)):
@@ -12101,6 +12109,7 @@ def niri_windows_apply(text: str, w: dict) -> str:
         b = b + 1 if b < len(text) and text[b] == "\n" else b
         text = text[:a].rstrip("\n") + "\n" + text[b:]
     text = kdl_drop(text, kdl_top_nodes(text, "workspace"))
+    text = niri_startup_gaps(text)
     region = [LAYOUT_BEGIN, "window-rule {", f"    geometry-corner-radius {w['cornerRadius']}",
               f"    clip-to-geometry {'true' if w['cornerRadius'] else 'false'}", "}"]
     if w["floating"]:

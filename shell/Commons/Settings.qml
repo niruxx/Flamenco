@@ -546,7 +546,7 @@ Singleton {
                 property bool warpMouse: false        // move the pointer to newly focused windows
                 property bool hideCursorTyping: false
                 property int hideCursorAfter: 0       // ms idle before hiding the pointer (0 = never)
-                property bool preferNoCsd: true       // ask apps not to draw their own title bars
+                property bool preferNoCsd: false       // ask apps not to draw their own title bars
                 property bool floatingFrames: true    // floating mode: apps keep their frames (resize edges and cursors) anyway
                 // per-app rules (Settings → Windows → Window rules), written as niri / Hyprland window rules:
                 // [{ app, title, floating: ""|yes|no, width, height ("1200" or "50%"), maximized, fullscreen, output, workspace, opacity, noScreencast }]
