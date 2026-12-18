@@ -17,10 +17,6 @@ CompactPage {
     title: I18n.tr("Lock & Login")
     subtitle: I18n.tr("The lock screen, locking when idle, fingerprints, and the login screen you see at boot (greetd).")
     readonly property var l: Settings.data.lock
-    readonly property var sddmOptions: [{ value: "", label: I18n.tr("Select a theme…") }].concat(AppTheming.installed.sddm.map(t => ({ value: t.path, label: t.label })))
-
-    Component.onCompleted: AppTheming.refreshInstalled()
-
     Group {
         pane: "lock-screen"
         title: I18n.tr("Lock screen")
@@ -31,32 +27,7 @@ CompactPage {
             target: page.l
             key: "backend"
             segWidth: 112
-            options: [{ value: "flamenco", label: I18n.tr("Flamenco") }, { value: "sddm", label: I18n.tr("SDDM theme") }, { value: "command", label: I18n.tr("Command") }]
-        }
-
-        DropdownRow {
-            visible: page.l.backend === "sddm"
-            title: I18n.tr("SDDM theme")
-            subtitle: AppTheming.installed.sddm.length ? I18n.tr("Installed greeter themes (/usr/share/sddm/themes, ~/.local/share/sddm/themes)") : I18n.tr("No SDDM themes found. Install one, or point to a folder below.")
-            icon: "palette"
-            target: page.l
-            key: "sddmTheme"
-            options: page.sddmOptions
-        }
-        TextRow {
-            visible: page.l.backend === "sddm"
-            title: I18n.tr("Theme folder")
-            subtitle: I18n.tr("Any folder with an SDDM theme (metadata.desktop + Main.qml). Overrides the dropdown.")
-            icon: "folder"
-            target: page.l
-            key: "sddmThemePath"
-            placeholder: "~/Downloads/my-sddm-theme"
-        }
-        SettingRow {
-            visible: page.l.backend === "sddm"
-            title: I18n.tr("If a theme won't unlock")
-            subtitle: I18n.tr("Press Ctrl+Alt+Shift+L on the lock screen to switch to the Flamenco lock. Themes that fail to load fall back to it automatically.")
-            icon: "emergency_home"
+            options: [{ value: "flamenco", label: I18n.tr("Flamenco") }, { value: "command", label: I18n.tr("Command") }]
         }
 
         TextRow {

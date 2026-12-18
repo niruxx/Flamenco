@@ -35,9 +35,24 @@ BarChip {
 
     BarFlow {
         spacing: 4
-        FIcon { visible: root.showMic; icon: Audio.micMuted ? "mic_off" : "mic"; size: Theme.barIconSm; fill: 1; color: Theme.warning }
-        FIcon { visible: Privacy.camera; icon: "videocam"; size: Theme.barIconSm; fill: 1; color: Theme.success }
-        FIcon { visible: Privacy.screen; icon: "screen_share"; size: Theme.barIconSm; fill: 1; color: Theme.error }
+        Item {
+            visible: root.showMic
+            width: Theme.barVertical ? Theme.barItem : Theme.barIconSm + 4
+            height: Theme.barVertical ? Theme.barIconSm + 4 : Theme.barItem
+            FIcon { anchors.centerIn: parent; icon: Audio.micMuted ? "mic_off" : "mic"; size: Theme.barIconSm; fill: 1; color: Theme.warning }
+        }
+        Item {
+            visible: Privacy.camera
+            width: Theme.barVertical ? Theme.barItem : Theme.barIconSm + 4
+            height: Theme.barVertical ? Theme.barIconSm + 4 : Theme.barItem
+            FIcon { anchors.centerIn: parent; icon: "videocam"; size: Theme.barIconSm; fill: 1; color: Theme.success }
+        }
+        Item {
+            visible: Privacy.screen
+            width: Theme.barVertical ? Theme.barItem : Theme.barIconSm + 4
+            height: Theme.barVertical ? Theme.barIconSm + 4 : Theme.barItem
+            FIcon { anchors.centerIn: parent; icon: "screen_share"; size: Theme.barIconSm; fill: 1; color: Theme.error }
+        }
     }
 
     PopupWindow {

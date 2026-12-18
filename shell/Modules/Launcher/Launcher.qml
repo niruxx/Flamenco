@@ -17,8 +17,8 @@ Variants {
     OverlayPanel {
         id: panel
         name: "launcher"
-        // App-drawer motion: fixed to the bottom edge and rises into view.
-        placement: "bottom"
+        // The app finder is centered by default; users can anchor it to any edge or the bar.
+        placement: Settings.data.launcher.placement || "center"
         hAlign: "center"
         exclusiveKeyboard: true
         cardWidth: Math.round(Settings.data.launcher.width * Theme.scale)

@@ -281,6 +281,7 @@ Singleton {
             }
 
             property JsonObject launcher: JsonObject {
+                property string placement: "center" // center | bar | edge | corner
                 property string superKeyAction: "launcher" // launcher | off
                 property real superHold: 0.6          // s: Super held longer than this isn't a tap
                 property int maxResults: 8
@@ -434,9 +435,7 @@ Singleton {
                 property int idleMinutesBattery: 5    // on battery
                 property int screenOffMinutesBattery: 7
                 property bool showMedia: true
-                property string backend: "flamenco"  // flamenco | sddm | command
-                property string sddmTheme: ""         // theme folder (full path, or a name under /usr/share/sddm/themes)
-                property string sddmThemePath: ""     // or any folder containing an SDDM theme (overrides sddmTheme)
+                property string backend: "flamenco"  // flamenco | command
                 property string command: ""           // e.g. "hyprlock" or "swaylock -f"
                 property bool fingerprint: true       // also unlock with an enrolled finger (fprintd)
             }
@@ -733,7 +732,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 17
+    readonly property int currentVersion: 19
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -861,6 +860,8 @@ Singleton {
                 a.layoutPreset = "";
             }
         }
+        if (v < 19 && adapter.lock.backend === "sddm")
+            adapter.lock.backend = "flamenco";
         adapter.configVersion = currentVersion;
     }
 

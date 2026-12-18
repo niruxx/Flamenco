@@ -189,7 +189,7 @@ Flamenco Shell is a complete desktop shell built with [Quickshell](https://quick
 | **✨ AI assistant** | A chat panel for Claude, OpenAI, Gemini, OpenRouter, or a local model in LM Studio or Ollama. Set up in **Settings → AI**; keys stay in your keyring |
 | **🛡️ Download safety** | Settings → Antivirus reports ClamAV, Bubblewrap and virus-definition health, and lets you update definitions. UI downloads are scanned offline in an isolated sandbox; missing or stale scanners block installs, clean results require explicit confirmation, and executable or shell installer scripts are rejected. Third-party plugins are disabled and are not loaded |
 | **🖼️ Wallpaper** | A cover-flow switcher (3D carousel over the blurred picture, with its colors, search, shuffle and Wallhaven; or the classic grid). Animated transitions (Mosaic, Ripple, Sweep, Blinds, Circle, Wipe, Focus, Fade, or Mix) with soft edges and an accent glow, a blurred copy behind niri's overview, picker grid, auto-cycle, colors from wallpaper (matugen). **Live wallpapers**: videos (mp4, webm, mkv, mov) and GIFs in your folder play on the desktop, pausing in the Power saver profile or behind windows if you like; the **KDE Store** tab browses the store's Plasma wallpapers (the biggest picture, without a logo when there's a choice, saved to `kde-store/`); the switcher's **Live** tab finds more on Wikimedia Commons (no key), Pexels or Pixabay (free API keys), or downloads any link (`flamenco live`) |
-| **🔒 Lock screen** | PAM auth with password or **fingerprint** (enroll fingers in Settings), blurred wallpaper that clears as you unlock, media controls, auto-lock on idle and a screen-off timer (each with its own time on battery and plugged in), and idle sleep that suspends, hibernates or both. Can run any **SDDM greeter theme** as the lock screen, or hand off to a command such as `hyprlock` |
+| **🔒 Lock screen** | The built-in Flamenco lock with PAM password or **fingerprint** (enroll fingers in Settings), blurred wallpaper that clears as you unlock, media controls, auto-lock on idle and a screen-off timer (each with its own time on battery and plugged in), and idle sleep that suspends, hibernates or both. It can also hand off to a command such as `hyprlock` |
 | **👋 Session** | A welcome screen as you log in and a goodbye screen before logging out, restarting or shutting down: each can be turned off. Log out Flamenco's way or with niri's own "Exit niri?" prompt. After logging in the bar, dock and desktop widgets slide in one after another, at the speed you set (**Settings → Lock & Login → Session**) |
 | **🚪 Login screen** | Set up **Flamenco Greeter** (greetd) from Settings: wallpaper, blur and dim, fonts, the session picker, user list and power buttons, in the shell's palette. Edits greetd itself too: greeter, VT and auto-login |
 | **⚡ Power menu** | Lock, suspend, log out, restart, shut down. Keyboard navigation; log out, restart and shut down must be held for 3 seconds |
@@ -558,7 +558,7 @@ Past notifications stay in the notification center (`Mod+N`). It also has button
 
 ### 🔒 Lock screen and power menu
 
-- **Lock** (`Mod+L` or `Super+Alt+L`, or automatically after the idle time in **Settings → Lock & Login**): type your password and press `Enter`. `Esc` clears what you typed. See [Lock screen options](#lock-screen-options) to use an SDDM theme or another locker instead.
+- **Lock** (`Mod+L` or `Super+Alt+L`, or automatically after the idle time in **Settings → Lock & Login**): type your password and press `Enter`. `Esc` clears what you typed. Select **Command** in Lock & Login to use another locker.
 - **Power menu** (`Mod+Escape`): choose with the arrow keys or `h`/`l` and press `Enter`.
   - **Lock and Suspend** act immediately. Suspend locks the screen first.
   - **Log out, Restart and Shut down** must be **held for 3 seconds** by default (mouse button, or `Enter`/`Space`). The button fills up and shows the seconds left, and the action runs when it's full. Let go early to cancel.
@@ -586,23 +586,16 @@ Past notifications stay in the notification center (`Mod+N`). It also has button
 
 The same page has a duration slider, a greeting on/off switch, and **Preview** buttons that play either animation without logging you out (also `flamenco ipc session previewIntro` / `previewOutro`).
 
-<a id="lock-screen-options"></a>
+<a id="lock-screen"></a>
 
-### 🔐 Lock screen options
+### 🔐 Lock screen
 
 **Settings → Lock & Login → Lock screen** picks what locks your session. This applies everywhere: the idle timeout, `Mod+L`, `Super+Alt+L`, `flamenco lock`, and the power menu.
 
 | Option | What it does |
 |---|---|
 | **Flamenco** | The built-in lock screen (the default) |
-| **SDDM theme** | Runs an SDDM login theme as your lock screen |
 | **Command** | Runs another locker instead, e.g. `hyprlock` or `swaylock -f` |
-
-**Using an SDDM theme.** SDDM itself is a login manager and can't lock a running niri session. Its themes are plain QML, though, so Flamenco loads them inside its own secure lock.
-- **Picking a theme:** choose one from the dropdown, which lists `/usr/share/sddm/themes` and `~/.local/share/sddm/themes`. For a theme you've downloaded but not installed, put its folder in **Theme folder**.
-- **Logging in:** the theme's login form checks your password through PAM, just like the built-in lock. Its power buttons work too.
-- **Compatibility:** themes made for Qt 6 (`QtVersion=6` in `metadata.desktop`) work best. Qt 5-only themes are labeled; some load, and others fail on missing Qt 5 modules.
-- **Safety net:** if a theme fails to load, the built-in lock takes over automatically. If a theme loads but won't let you in, press **Ctrl+Alt+Shift+L** on the lock screen to switch to the built-in lock.
 
 Use **Lock now** on the same page to preview your choice.
 
@@ -613,7 +606,7 @@ Use **Lock now** on the same page to preview your choice.
 With `fprintd` installed and a supported reader, go to **Settings → Lock & Login → Fingerprint**:
 - **Add a fingerprint:** pick a finger, click **Add**, then touch the reader until the bar fills. The page tells you when to lift your finger or move it a little.
 - **Remove:** each enrolled finger has its own **Remove** button.
-- **Unlock the lock screen with a fingerprint:** on by default once a finger is enrolled. The lock screen shows "Or touch the fingerprint reader" under the password field, and both work. This uses a PAM file inside the shell (`shell/assets/pam/fingerprint`), so nothing in `/etc/pam.d` changes. It works with the built-in lock and SDDM themes, not with a lock command.
+- **Unlock the lock screen with a fingerprint:** on by default once a finger is enrolled. The lock screen shows "Or touch the fingerprint reader" under the password field, and both work. This uses a PAM file inside the shell (`shell/assets/pam/fingerprint`), so nothing in `/etc/pam.d` changes. It works with the built-in lock, not with a lock command.
 - **At the login screen:** turn on **Fingerprint login** in the Flamenco Greeter group. The check itself runs in greetd's PAM setup, which Flamenco doesn't edit. Settings shows the line to add to `/etc/pam.d/greetd` and copies it for you.
 
 > [!NOTE]
@@ -1294,7 +1287,6 @@ Files written:
 | Display change left a blank screen | Wait 15 seconds; it reverts on its own. If you already kept it, restore `~/.local/state/flamenco/backup/niri-config.before-displays.kdl` |
 | Screen sharing shows nothing to pick, or fails | Open **Settings → Screen sharing** and select an installed portal. GNOME capture works on niri; KDE capture requires KWin and won't work on niri or Hyprland. The GNOME portal also can't capture on Hyprland. Restart the app afterwards |
 | A shortcut does nothing | Check it in **Settings → Keyboard** and look at the status line for niri's error. `Mod+Shift+/` in niri shows what each key does. App shortcuts need the app's desktop file; try `flamenco launch <id>` in a terminal |
-| Locked in by an SDDM theme | Press **Ctrl+Alt+Shift+L** on the lock screen to switch to the built-in lock |
 | Tray menu misplaced or not opening | Turn on **Settings → Bar → Native Qt menus** |
 | **Black screen after logging in to niri** | Switch to a text console (`Ctrl+Alt+F3`), log in, and run `flamenco doctor`.<br>**In a virtual machine** this is almost always missing 3D acceleration: niri has no software renderer, so without it nothing is drawn. Turn on 3D in the VM settings (virt-manager: Video *VirtIO* with *3D acceleration*, and *OpenGL* on the Spice display; VirtualBox: *VMSVGA* with *3D acceleration*). The check *VM 3D acceleration* shows whether it's on.<br>**Otherwise:** if niri runs (`Mod+T` opens a terminal) but there's no bar or wallpaper, the shell didn't start. Check `flamenco logs` or run `flamenco run --fg` |
 | The shell crashes on start | Run `flamenco run --fg` and read the error. The crash report is under `~/.cache/quickshell/crashes/` |
@@ -1355,7 +1347,7 @@ flamenco defaults get | set CATEGORY APP_ID
 flamenco autostart list | set ID on|off | add APP_ID | add-command NAME CMD | remove ID | run
 flamenco flatpak list | info APP | set APP --json CHANGES | reset APP
 flamenco about [--json]
-flamenco list-themes [--json]   installed icon / cursor / GTK / Qt-style / Kvantum / SDDM themes
+flamenco list-themes [--json]   installed icon / cursor / GTK / Qt-style / Kvantum themes
 flamenco ipc TARGET FUNCTION [ARGS...]
 flamenco doctor [--json]
 flamenco niri-config

@@ -20,6 +20,7 @@ Singleton {
         control: { style: "grid", placement: "bar", align: "auto", width: 480, columns: 2, panelSpacing: 1 },
         dashboard: { style: "tabs", placement: "bar", width: 720, panelSpacing: 1.25, defaultTab: "overview" },
         visualizer: { style: "ribbon", colors: "accent", motion: "smooth" },
+        launcher: { placement: "center" },
         dock: { enabled: false }, notifications: { position: "top-right" }
     })
 
@@ -32,6 +33,7 @@ Singleton {
         control: { style: "grid", placement: "bar", align: "auto", width: 480, columns: 2, panelSpacing: 1 },
         dashboard: { style: "tabs", placement: "bar", width: 720, panelSpacing: 1.25, defaultTab: "overview" },
         visualizer: { style: "ribbon", colors: "accent", motion: "smooth" },
+        launcher: { placement: "center" },
         dock: { enabled: false }, notifications: { position: "top-right" }
     })
 

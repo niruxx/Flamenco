@@ -198,7 +198,7 @@ Group {
     SwitchRow {
         visible: Fingerprint.enrolled
         title: I18n.tr("Unlock the lock screen with a fingerprint")
-        subtitle: Settings.data.lock.backend === "command" ? I18n.tr("Only on Flamenco's own lock screen and SDDM themes, not with a lock command") : I18n.tr("Your password still works too")
+        subtitle: Settings.data.lock.backend === "command" ? I18n.tr("Only on Flamenco's own lock screen, not with a lock command") : I18n.tr("Your password still works too")
         icon: "lock_open"
         target: Settings.data.lock
         key: "fingerprint"

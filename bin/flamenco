@@ -56,7 +56,7 @@
                                the boot splash (Settings → Boot splash)
   flamenco antivirus status [--json] | update   ClamAV and isolated download scanning
   flamenco about [--json]      system information
-  flamenco list-themes [--json]  installed icon/cursor/GTK/Qt-style/Kvantum/SDDM themes
+  flamenco list-themes [--json]  installed icon/cursor/GTK/Qt-style/Kvantum themes
   flamenco doctor [--json]
   flamenco niri-config [--print | --snippet]   write a complete ~/.config/niri/config.kdl (backs up the old one)
   flamenco hyprland-config [--lua|--conf] [--print]   write a complete Hyprland config (hyprland.lua or .conf; old one backed up)
@@ -10900,32 +10900,9 @@ def kvantum_themes() -> list[str]:
     return sorted(names, key=str.lower)
 
 
-def sddm_themes() -> list[dict]:
-    """SDDM greeter themes, usable as Flamenco lock screens."""
-    found: dict[str, dict] = {}
-    for root in [XDG_DATA / "sddm/themes"] + [d / "sddm/themes" for d in data_dirs()]:
-        if not root.is_dir():
-            continue
-        for t in sorted(root.iterdir()):
-            meta = t / "metadata.desktop"
-            if t.name in found or not meta.is_file():
-                continue
-            cp = read_index(meta)
-            sec = "SddmGreeterTheme"
-            name = cp.get(sec, "Name", fallback=t.name) if cp.has_section(sec) else t.name
-            qt = cp.get(sec, "QtVersion", fallback="5") if cp.has_section(sec) else "5"
-            main = cp.get(sec, "MainScript", fallback="Main.qml") if cp.has_section(sec) else "Main.qml"
-            if not (t / main).is_file():
-                continue
-            label = name if qt.strip() == "6" else f"{name} (Qt 5, may not load)"
-            found[t.name] = {"value": t.name, "label": label, "path": str(t), "qt": qt.strip()}
-    return sorted(found.values(), key=lambda d: d["label"].lower())
-
-
 def cmd_list_themes(args: list[str]) -> int:
     icons, cursors = icon_and_cursor_themes()
-    out = {"icons": icons, "cursors": cursors, "gtk": gtk_themes(), "qtStyles": qt_styles(), "kvantum": kvantum_themes(),
-           "sddm": sddm_themes()}
+    out = {"icons": icons, "cursors": cursors, "gtk": gtk_themes(), "qtStyles": qt_styles(), "kvantum": kvantum_themes()}
     if "--json" in args:
         # the other apps Flamenco can theme, and whether they're here
         out["apps"] = {k: bool(shutil.which(b) or (k == "vesktop" and any((XDG_CONFIG / d).is_dir() for d in ("vesktop", "Vencord", "equibop")))

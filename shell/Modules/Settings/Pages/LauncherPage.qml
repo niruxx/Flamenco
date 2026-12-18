@@ -12,16 +12,21 @@ CompactPage {
         { value: "clipboard", label: I18n.tr("Clipboard") }
     ]
     title: I18n.tr("Launcher")
-    subtitle: I18n.tr("Flamenco Launcher opens from the bottom of the screen. Browse apps in a grid, or type to search. Type  =  for the calculator,  >  to run a command,  ;  for clipboard history, or  /  for files.")
+    subtitle: I18n.tr("Find and launch apps from a centered grid or search. Type  =  for the calculator,  >  to run a command,  ;  for clipboard history, or  /  for files.")
     readonly property var l: Settings.data.launcher
 
     Group {
         pane: "launcher"
         title: I18n.tr("Flamenco Launcher")
-        SettingRow {
-            title: I18n.tr("Opens from the bottom")
-            subtitle: I18n.tr("The launcher rises from the bottom edge, like an app drawer")
-            icon: "keyboard_double_arrow_up"
+        DropdownRow {
+            title: I18n.tr("Position")
+            subtitle: I18n.tr("Choose where the app finder opens on screen")
+            icon: "open_with"
+            target: page.l
+            key: "placement"
+            options: [{ value: "center", label: I18n.tr("Screen center") }, { value: "bar", label: I18n.tr("By the bar") },
+                { value: "top-left", label: I18n.tr("Top left") }, { value: "top", label: I18n.tr("Top center") }, { value: "top-right", label: I18n.tr("Top right") },
+                { value: "bottom-left", label: I18n.tr("Bottom left") }, { value: "bottom", label: I18n.tr("Bottom center") }, { value: "bottom-right", label: I18n.tr("Bottom right") }]
         }
         SliderRow { title: I18n.tr("Width"); icon: "width"; target: page.l; key: "width"; from: 420; to: 960; stepSize: 20; suffix: "px" }
         SettingRow {

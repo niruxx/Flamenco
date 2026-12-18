@@ -29,10 +29,10 @@ Variants {
         readonly property var cfg: Settings.data.switcher
         readonly property string layout: ["cards", "grid", "list", "icons", "compact", "fullmaterial", "fullcards", "android"].includes(cfg.layout) ? cfg.layout : "cards"
         // the full-screen ones: the sheet becomes the whole screen
-        readonly property bool full: ["cards", "fullmaterial", "fullcards", "android"].includes(layout)
+        readonly property bool full: ["fullmaterial", "fullcards", "android"].includes(layout)
         readonly property string look: ["tonal", "filled", "outlined"].includes(cfg.look) ? cfg.look : "tonal"
-        readonly property int cardW: Math.max(188, Math.min(layout === "cards" ? 240 : 212, (width - 200) / Math.max(1, n) - 14))
-        readonly property int cardH: Math.round(cardW * (layout === "cards" ? 0.92 : 1.22))
+        readonly property int cardW: Math.max(168, Math.min(212, (width - 200) / Math.max(1, n) - 14))
+        readonly property int cardH: Math.round(cardW * 1.22)
         readonly property var tints: [Theme.accent, Theme.accent2, Theme.accent3]
         // window pictures (cards and grid); never in a nested niri, whose old dmabuf
         // version makes capturing drop the whole shell
@@ -41,8 +41,6 @@ Variants {
 
         // ── the style: Material 3 tonal, filled or outlined ──
         function itemBg(sel) {
-            if (layout === "cards")
-                return sel ? Theme.alpha(Theme.text, 0.1) : "transparent";
             return look === "filled" ? (sel ? Theme.accent : Theme.surfaceHigh)
                 : look === "outlined" ? (sel ? Theme.alpha(Theme.accent, 0.1) : "transparent")
                 : (sel ? Theme.alpha(Theme.accent, 0.2) : Theme.surfaceHigh);
@@ -54,13 +52,9 @@ Variants {
             return look === "filled" && sel ? Theme.alpha(Theme.onAccent, 0.8) : sel ? Theme.accent : Theme.textDim;
         }
         function itemBorderW(sel) {
-            if (layout === "cards")
-                return sel ? 2 : 1;
             return look === "outlined" ? (sel ? 2 : 1) : look === "filled" ? 0 : (sel ? 2 : 1);
         }
         function itemBorder(sel) {
-            if (layout === "cards")
-                return sel ? Theme.alpha(Theme.text, 0.95) : Theme.alpha(Theme.text, 0.28);
             return look === "outlined" ? (sel ? Theme.accent : Theme.alpha(Theme.text, 0.22)) : sel ? Theme.accent : Theme.alpha(Theme.text, 0.06);
         }
         function appName(w) {
@@ -159,9 +153,9 @@ Variants {
             height: win.full ? parent.height : (slim ? 0 : header.height + 24) + body.implicitHeight + (slim ? 20 : 48)
             radius: win.full ? 0 : slim ? height / 2 : 36
             // full screen: Material's surface (or Android's dim backdrop) over everything
-            color: win.layout === "cards" || win.layout === "android" ? "transparent" : win.full ? Theme.alpha(Theme.bg, Math.max(0.85, Theme.switcherOp)) : Theme.switcherBg
+            color: win.layout === "android" ? Theme.alpha(Theme.shadow, 0.55) : win.full ? Theme.alpha(Theme.bg, Math.max(0.85, Theme.switcherOp)) : Theme.switcherBg
             border.width: win.full ? 0 : 1
-            border.color: Theme.alpha(Theme.accent, win.full ? 0 : 0.16)
+            border.color: Theme.alpha(Theme.border, 0.6)
             opacity: win.p
             scale: win.full ? 1.03 - 0.03 * win.p : 0.92 + 0.08 * win.p
 
@@ -171,7 +165,7 @@ Variants {
             // header: what this is, how many, and the keys as chips
             RowLayout {
                 id: header
-                visible: !sheet.slim && !["android", "cards"].includes(win.layout)
+                visible: !sheet.slim && win.layout !== "android"
                 readonly property int m: win.full ? 56 : 24
                 x: m
                 y: win.full ? 44 : 20
@@ -379,8 +373,6 @@ Variants {
                 implicitHeight: win.cardH + 16
                 width: implicitWidth
                 height: implicitHeight
-                x: Math.max(0, (body.width - width) / 2)
-                y: (parent.height - height) / 2
                 interactive: contentWidth > width
                 model: Switcher.list
                 currentIndex: Switcher.index
