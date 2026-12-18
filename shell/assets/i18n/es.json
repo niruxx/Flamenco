@@ -31,6 +31,7 @@
  "Linked sliders follow Panels. Drag to set a separate value, or select the link to match Panels again.": "Los controles vinculados usan el valor de Paneles. Arrastra para elegir otro valor o pulsa el enlace para volver a vincularlo.",
  "Lower this to make all surfaces more transparent.": "Reduce este valor para hacer más transparentes todas las superficies.",
  "Match panel opacity": "Usar la opacidad de los paneles",
+ "No file chooser is available.": "No hay ningún selector de archivos disponible.",
  "On-demand download scanning": "Análisis de descargas bajo demanda",
  "Safe download confirmation": "Confirmación de descarga segura",
  "Scan and review": "Analizar y revisar",
