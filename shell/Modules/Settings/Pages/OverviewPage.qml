@@ -4,13 +4,19 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "overview", label: I18n.tr("Overview") },
+        { value: "super-key", label: I18n.tr("Super key") },
+        { value: "app-switcher", label: I18n.tr("App switcher") }
+    ]
     title: I18n.tr("Overview")
     subtitle: I18n.tr("Flamenco's own overview, like GNOME's Activities: search apps, see this screen's workspaces and windows, and switch between them.")
     readonly property var o: Settings.data.overview
 
     Group {
+        pane: "overview"
         title: I18n.tr("Overview")
         SwitchRow {
             title: I18n.tr("Flamenco overview")
@@ -34,7 +40,7 @@ Page {
         }
     }
 
-    SuperKeyGroup {}
+    SuperKeyGroup { pane: "super-key" }
 
     Connections {
         target: page.o
@@ -45,8 +51,9 @@ Page {
     }
 
     Group {
+        pane: "overview"
         title: I18n.tr("Layout")
-        visible: page.o.enabled
+        eligible: page.o.enabled
         SwitchRow { title: I18n.tr("Workspaces"); subtitle: I18n.tr("Along the top. Drop a window on one to move it there."); icon: "view_carousel"; target: page.o; key: "workspaces" }
         ChoiceRow {
             title: I18n.tr("Dash")
@@ -62,6 +69,7 @@ Page {
     }
 
     Group {
+        pane: "app-switcher"
         title: I18n.tr("App switcher")
         SettingRow {
             title: I18n.tr("Alt+Tab")
@@ -101,6 +109,7 @@ Page {
     }
 
     Group {
+        pane: "overview"
         title: I18n.tr("More ways to open it")
         SettingRow {
             title: I18n.tr("Start button")

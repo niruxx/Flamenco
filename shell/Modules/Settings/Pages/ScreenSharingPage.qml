@@ -9,8 +9,12 @@ import qs.Widgets
 // Screen sharing and the file picker, written to
 // the active compositor's portal config. Apply restarts the portals, so
 // the choice works right away: no logging out.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "screen-sharing", label: I18n.tr("Screen sharing") },
+        { value: "file-picker", label: I18n.tr("File picker") }
+    ]
     title: I18n.tr("Screen sharing & files")
     subtitle: I18n.tr("Apps share your screen and open file pickers through xdg-desktop-portal. Pick how screens are shared and which file picker apps get.")
 
@@ -125,6 +129,7 @@ Page {
 
     // ── screen sharing ──
     Group {
+        pane: "screen-sharing"
         title: I18n.tr("Screen sharing")
 
         Repeater {
@@ -161,7 +166,8 @@ Page {
     }
 
     Group {
-        visible: page.usesWlr
+        pane: "screen-sharing"
+        eligible: page.usesWlr
         title: I18n.tr("wlr screen picker")
         SettingRow {
             id: chooserRow
@@ -217,6 +223,7 @@ Page {
 
     // ── file picker ──
     Group {
+        pane: "file-picker"
         title: I18n.tr("File picker")
 
         SettingRow {

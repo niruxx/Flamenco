@@ -6,7 +6,7 @@ import qs.Widgets
 
 // Settings → Night light: warmer (and optionally dimmer) colors in the evening,
 // by hand or on a schedule that fades in and out (gammastep).
-Page {
+CompactPage {
     id: page
     title: I18n.tr("Night light")
     subtitle: I18n.tr("Warmer colors that are easier on the eyes at night. The quick settings tile turns it on or off; its arrow has these controls too.")

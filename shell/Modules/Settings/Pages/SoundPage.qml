@@ -5,8 +5,15 @@ import qs.Services
 import qs.Widgets
 import qs.Modules.Volume
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "devices", label: I18n.tr("Devices") },
+        { value: "app-volumes", label: I18n.tr("App volumes") },
+        { value: "sounds", label: I18n.tr("Sounds") },
+        { value: "media", label: I18n.tr("Media") },
+        { value: "visualizer", label: I18n.tr("Visualizer") }
+    ]
     title: I18n.tr("Sound")
     subtitle: I18n.tr("Sound theme for the shell and your apps, event sounds, audio devices and each app's volume.")
     readonly property var sd: Settings.data.sound
@@ -14,6 +21,7 @@ Page {
     Component.onCompleted: Sounds.load()
 
     Group {
+        pane: "sounds"
         title: I18n.tr("Sound theme")
         SettingRow {
             title: I18n.tr("Theme")
@@ -32,10 +40,11 @@ Page {
         }
 
         SettingRow {
+            id: soundPreview
             title: I18n.tr("Preview")
             icon: "play_circle"
             Flow {
-                width: 360
+                width: Math.min(soundPreview.controlWidth, 360 * Theme.scale)
                 spacing: 6
                 Repeater {
                     model: [
@@ -61,6 +70,7 @@ Page {
     }
 
     Group {
+        pane: "sounds"
         title: I18n.tr("Event sounds")
         SwitchRow { title: I18n.tr("Notification sound"); subtitle: I18n.tr("When a notification pops up (silent in Do Not Disturb)"); icon: "notifications_active"; target: page.sd; key: "notifications" }
         SwitchRow { title: I18n.tr("Volume feedback"); subtitle: I18n.tr("A click after you change the volume"); icon: "volume_up"; target: page.sd; key: "volumeFeedback" }
@@ -69,6 +79,7 @@ Page {
     }
 
     Group {
+        pane: "devices"
         title: I18n.tr("Devices")
         SettingRow {
             title: I18n.tr("Output")
@@ -121,9 +132,10 @@ Page {
         }
     }
 
-    VisualizerSection {}
+    VisualizerSection { pane: "visualizer" }
 
     Group {
+        pane: "app-volumes"
         title: I18n.tr("App volumes")
         SwitchRow { title: I18n.tr("Allow up to 150%"); subtitle: I18n.tr("For quiet apps; above 100% can distort"); icon: "volume_up"; target: page.sd; key: "mixerBoost" }
         SwitchRow { title: I18n.tr("Set each stream"); subtitle: I18n.tr("An app playing several things (browser tabs) opens up to set each one"); icon: "format_list_bulleted"; target: page.sd; key: "mixerStreams" }
@@ -135,6 +147,7 @@ Page {
     }
 
     Group {
+        pane: "media"
         title: I18n.tr("Media players")
         DropdownRow {
             title: I18n.tr("Preferred player")

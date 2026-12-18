@@ -6,8 +6,15 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "power", label: I18n.tr("Power") },
+        { value: "sleep", label: I18n.tr("Sleep") },
+        { value: "buttons", label: I18n.tr("Buttons") },
+        { value: "power-menu", label: I18n.tr("Power menu") },
+        { value: "password-dialog", label: I18n.tr("Password dialog") }
+    ]
     title: I18n.tr("Power")
     subtitle: I18n.tr("Power profiles, sleep, and what the lid and power button do.")
 
@@ -83,6 +90,7 @@ Page {
     }
 
     Group {
+        pane: "power"
         title: I18n.tr("Power profile")
         SettingRow {
             title: Power.profileName
@@ -104,7 +112,8 @@ Page {
     }
 
     Group {
-        visible: Power.hasBattery
+        pane: "power"
+        eligible: Power.hasBattery
         title: I18n.tr("Battery")
         SettingRow {
             title: Power.percent + "%" + (Power.charging ? ", charging" : "")
@@ -114,7 +123,8 @@ Page {
     }
 
     Group {
-        visible: Power.hasBattery
+        pane: "power"
+        eligible: Power.hasBattery
         title: I18n.tr("Battery warnings")
         SwitchRow {
             title: I18n.tr("Warn when the battery runs low")
@@ -146,6 +156,7 @@ Page {
     }
 
     Group {
+        pane: "sleep"
         title: I18n.tr("Sleep")
         SwitchRow {
             title: I18n.tr("Allow the computer to sleep")
@@ -206,6 +217,7 @@ Page {
     }
 
     Group {
+        pane: "password-dialog"
         title: I18n.tr("Password dialog")
         SwitchRow {
             title: I18n.tr("Flamenco's password dialog")
@@ -239,6 +251,7 @@ Page {
     }
 
     Group {
+        pane: "power-menu"
         title: I18n.tr("Power menu")
         SettingRow {
             title: I18n.tr("Hold to confirm")
@@ -278,6 +291,7 @@ Page {
     }
 
     Group {
+        pane: "buttons"
         title: I18n.tr("Laptop lid")
         SettingRow {
             visible: page.loaded && !page.logind.hasLid
@@ -304,6 +318,7 @@ Page {
     }
 
     Group {
+        pane: "buttons"
         title: I18n.tr("Power button")
         SettingRow {
             title: I18n.tr("When pressed")
@@ -317,9 +332,12 @@ Page {
         }
     }
 
-    RowLayout {
+    GridLayout {
+        columns: width < 540 * Theme.scale ? 1 : 3
+        visible: page.activePane === "buttons" || page.dirty
         Layout.fillWidth: true
-        spacing: Theme.sp3
+        columnSpacing: Theme.sp2
+        rowSpacing: Theme.sp2
         FButton {
             text: I18n.tr("Apply lid & power button")
             icon: "admin_panel_settings"
@@ -345,6 +363,7 @@ Page {
     }
 
     Group {
+        pane: "sleep"
         title: I18n.tr("Session")
         SettingRow {
             title: I18n.tr("Lock, idle and screen off")

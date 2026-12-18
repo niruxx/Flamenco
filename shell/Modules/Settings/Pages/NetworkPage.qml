@@ -8,8 +8,18 @@ import qs.Widgets
 
 // Wi-Fi, wired and VPN connections through NetworkManager. Connections are
 // edited right here (`flamenco net`), no nm-connection-editor needed.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "wi-fi", label: I18n.tr("Wi-Fi"), available: !page.editing },
+        { value: "wired", label: I18n.tr("Wired"), available: !page.editing },
+        { value: "vpn", label: I18n.tr("VPN"), available: !page.editing },
+        { value: "editor", label: I18n.tr("Editor"), available: !page.editing },
+        { value: "general", label: I18n.tr("General"), available: !!page.ed },
+        { value: "ipv4", label: I18n.tr("IPv4"), available: !!page.ed },
+        { value: "ipv6", label: I18n.tr("IPv6"), available: !!page.ed },
+        { value: "details", label: I18n.tr("Details"), available: !!page.ed && !!page.dev }
+    ]
     title: I18n.tr("Wi-Fi & Network")
     subtitle: page.editing ? "" : I18n.tr("Wi-Fi, wired and VPN connections, through NetworkManager.")
 
@@ -223,7 +233,8 @@ Page {
     // ───────────────────────────── lists ─────────────────────────────
 
     Group {
-        visible: !page.editing
+        pane: "editor"
+        eligible: !page.editing
         title: I18n.tr("Editing connections")
         SwitchRow {
             title: I18n.tr("Use Flamenco's editor")
@@ -255,7 +266,8 @@ Page {
     }
 
     Group {
-        visible: !page.editing
+        pane: "wi-fi"
+        eligible: !page.editing
         title: I18n.tr("Wi-Fi")
         SettingRow {
             title: I18n.tr("Wi-Fi")
@@ -316,7 +328,8 @@ Page {
     }
 
     Group {
-        visible: !page.editing
+        pane: "wired"
+        eligible: !page.editing
         title: I18n.tr("Wired")
         Repeater {
             model: page.st.devices.filter(d => d.type === "ethernet")
@@ -356,7 +369,8 @@ Page {
     }
 
     Group {
-        visible: !page.editing
+        pane: "vpn"
+        eligible: !page.editing
         title: I18n.tr("VPN")
 
         SettingRow {
@@ -448,7 +462,8 @@ Page {
     }
 
     Group {
-        visible: !!page.ed
+        pane: "general"
+        eligible: !!page.ed
         title: I18n.tr("General")
         TextRow { title: I18n.tr("Name"); icon: "label"; target: draft; key: "name"; onEdited: draft.dirty = true }
         SwitchRow { title: I18n.tr("Connect automatically"); icon: "autorenew"; target: draft; key: "autoconnect"; onEdited: draft.dirty = true }
@@ -480,7 +495,8 @@ Page {
     }
 
     Group {
-        visible: page.ed?.type === "wifi"
+        pane: "general"
+        eligible: page.ed?.type === "wifi"
         title: I18n.tr("Wi-Fi")
         TextRow { title: I18n.tr("Network name (SSID)"); icon: "wifi"; target: draft; key: "ssid"; onEdited: draft.dirty = true }
         SwitchRow { title: I18n.tr("Hidden network"); subtitle: I18n.tr("Look for it even when it doesn't show its name"); icon: "visibility_off"; target: draft; key: "hidden"; onEdited: draft.dirty = true }
@@ -529,11 +545,12 @@ Page {
         }
     }
 
-    IpGroup { pg: page; fam: 4 }
-    IpGroup { pg: page; fam: 6 }
+    IpGroup { pane: "ipv4"; pg: page; fam: 4 }
+    IpGroup { pane: "ipv6"; pg: page; fam: 6 }
 
     Group {
-        visible: !!page.ed && !!page.dev
+        pane: "details"
+        eligible: !!page.ed && !!page.dev
         title: I18n.tr("Details")
         SettingRow { title: I18n.tr("Device"); icon: "memory"; FText { text: (page.dev?.device ?? "") + (page.dev?.driver ? " · " + page.dev.driver : ""); dim: true } }
         SettingRow { title: I18n.tr("Hardware address"); icon: "fingerprint"; FText { text: page.dev?.mac ?? ""; dim: true; mono: true } }
@@ -624,7 +641,7 @@ Page {
         required property var pg
         property int fam: 4
         readonly property string p: "ip" + fam
-        visible: !!ig.pg.ed
+        eligible: !!ig.pg.ed
         title: I18n.tr("IPv") + fam
         DropdownRow {
             title: I18n.tr("Method")

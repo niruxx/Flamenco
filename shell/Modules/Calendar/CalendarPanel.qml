@@ -20,8 +20,8 @@ Variants {
         cardPadding: Math.round(Theme.sp5 * panel.spacingScale)
 
         readonly property real spacingScale: Math.max(1, Math.min(1.6, Settings.data.dashboard.panelSpacing ?? 1))
-        readonly property bool hub: (Settings.data.dashboard.style || "hub") === "hub"
-        cardWidth: hub ? Math.min(Math.round(1260 * Theme.scale), Math.round(modelData.width * 0.92)) : Math.round(Math.max(480, Math.min(960, Settings.data.dashboard.width || 620)) * Theme.scale)
+        readonly property bool hub: Settings.data.dashboard.style === "hub"
+        cardWidth: hub ? Math.min(Math.round(1260 * Theme.scale), Math.round(modelData.width * 0.92)) : Math.round(Math.max(480, Math.min(960, Settings.data.dashboard.width)) * Theme.scale)
         followOrigin: true
         exclusiveKeyboard: hub
 

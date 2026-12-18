@@ -40,7 +40,7 @@ Item {
         return colors === "mono" ? Theme.text : Theme.accent;
     }
     // on the fill (inside shapes)
-    readonly property color onFill: colors === "mono" && !isLow ? Theme.bg : Theme.onAccent
+    readonly property color fillText: Theme.onColor(fill)
     readonly property color frame: Theme.alpha(Theme.text, 0.6)
     readonly property string pctText: Math.round(p) + (compact ? "" : "%")
     readonly property bool textBeside: showPercent && ["icon", "outline", "cells", "vertical", "dot", "text", "line"].includes(theme)
@@ -50,28 +50,26 @@ Item {
 
     // ── a sweep of light through a fill while charging ──
     // (inline components can't see this file's ids: whether it runs is passed in)
-    component Sweep: Item {
+    component Sweep: Rectangle {
         id: sweep
         property bool on: false
+        property real progress: 0
         anchors.fill: parent
-        clip: true
-        visible: on
-        Rectangle {
-            width: sweep.width * 0.6
-            height: sweep.height
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.45) }
-                GradientStop { position: 1; color: "transparent" }
-            }
-            NumberAnimation on x {
-                running: sweep.visible
-                from: -sweep.width * 0.6
-                to: sweep.width
-                duration: 1600
-                loops: Animation.Infinite
-            }
+        radius: parent.radius
+        visible: on && width > 0
+        opacity: 0.38 * Math.sin(Math.PI * progress)
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: Math.max(0, sweep.progress - 0.34); color: "transparent" }
+            GradientStop { position: sweep.progress; color: "white" }
+            GradientStop { position: Math.min(1, sweep.progress + 0.34); color: "transparent" }
+        }
+        NumberAnimation on progress {
+            running: sweep.visible
+            from: 0
+            to: 1
+            duration: 1800
+            loops: Animation.Infinite
         }
     }
 
@@ -143,7 +141,7 @@ Item {
                         icon: "bolt"
                         size: Math.round(body.height * 0.8)
                         fill: 1
-                        color: root.onFill
+                        color: root.fillText
                     }
                     FText {
                         visible: root.showPercent
@@ -151,7 +149,7 @@ Item {
                         text: Math.round(root.p)
                         font.pixelSize: Math.max(8, Math.round(body.height * 0.68))
                         font.weight: Font.Bold
-                        color: root.onFill
+                        color: root.fillText
                         style: Text.Outline
                         styleColor: Theme.alpha(Theme.shadow, 0.25)
                     }
@@ -334,45 +332,63 @@ Item {
         }
     }
 
-    // capsule
+    component ChargeLabel: Row {
+        id: label
+        required property bool charging
+        required property string percent
+        required property color tint
+        required property real size
+        spacing: 1
+        FIcon {
+            visible: label.charging
+            anchors.verticalCenter: parent.verticalCenter
+            icon: "bolt"
+            size: Math.round(label.size * 0.72)
+            fill: 1
+            color: label.tint
+        }
+        FText {
+            visible: text !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            text: label.percent
+            font.pixelSize: Math.max(8, Math.round(label.size * 0.6))
+            font.weight: Font.Bold
+            color: label.tint
+        }
+    }
+
+    // Draw the label in two colors so it stays readable across the charge boundary.
     Component {
         id: pillC
         Rectangle {
             id: cap
-            width: Math.round(root.size * (root.showPercent ? 1.05 : 0.8))
+            width: Math.max(capLabel.implicitWidth + 10, Math.round(root.size * (root.showPercent ? 1.05 : 0.8)))
             height: Math.round(root.size * 0.48)
             radius: height / 2
             color: Theme.alpha(Theme.text, 0.14)
-            Item {
-                anchors.fill: parent
-                clip: true
-                Rectangle {
-                    width: Math.max(cap.height, cap.width * root.p / 100)
-                    height: cap.height
-                    radius: cap.radius
-                    color: root.fill
-                    Behavior on width { Anim {} }
-                    Sweep { on: root.charging && root.motionEnabled && root.visible }
-                }
-            }
-            Row {
+            ChargeLabel {
+                id: capLabel
                 anchors.centerIn: parent
-                spacing: 1
-                FIcon {
-                    visible: root.charging
-                    anchors.verticalCenter: parent.verticalCenter
-                    icon: "bolt"
-                    size: Math.round(cap.height * 0.72)
-                    fill: 1
-                    color: root.p > 45 ? root.onFill : Theme.text
-                }
-                FText {
-                    visible: root.showPercent
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Math.round(root.p)
-                    font.pixelSize: Math.max(8, Math.round(cap.height * 0.6))
-                    font.weight: Font.Black
-                    color: root.p > 45 ? root.onFill : Theme.text
+                charging: root.charging
+                percent: root.showPercent ? String(Math.round(root.p)) : ""
+                size: cap.height
+                tint: Theme.text
+            }
+            Rectangle {
+                width: cap.width * root.p / 100
+                height: cap.height
+                radius: cap.radius
+                color: root.fill
+                clip: true
+                Behavior on width { Anim {} }
+                Sweep { on: root.charging && root.motionEnabled && root.visible }
+                ChargeLabel {
+                    x: capLabel.x
+                    y: capLabel.y
+                    charging: capLabel.charging
+                    percent: capLabel.percent
+                    size: cap.height
+                    tint: root.fillText
                 }
             }
         }

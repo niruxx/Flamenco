@@ -3,18 +3,24 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Services
 import qs.Widgets
+import "PageContext.js" as PageContext
 
 // A titled card holding rows.
 ColumnLayout {
     id: root
+    readonly property var settingsHost: PageContext.owner(root)
+    readonly property bool dense: settingsHost?.compactSettings ?? false
+    property string pane: ""
+    property bool eligible: true
+    visible: eligible && (!pane || settingsHost?.activePane === pane)
     property string title
     default property alias rows: card.data
 
     Layout.fillWidth: true
-    spacing: Theme.sp2
+    spacing: dense ? Theme.sp1 : Theme.sp2
 
     // Settings search: scroll here and flash when this is what was searched for
-    readonly property bool found: Panels.settingsFind !== "" && Panels.settingsFind === root.title
+    readonly property bool found: Panels.settingsFind !== "" && (Panels.settingsFind === root.title || I18n.tr(Panels.settingsFind) === root.title)
     function reveal() {
         let f = root.parent;
         while (f && !(f.contentY !== undefined && f.contentItem !== undefined))
@@ -37,7 +43,8 @@ ColumnLayout {
     Timer {
         id: revealSoon
         interval: 250
-        onTriggered: root.reveal()
+        onRunningChanged: if (running) PageContext.revealPane(root, root.settingsHost)
+        onTriggered: if (!root.dense || root.visible) root.reveal()
     }
 
     FText {
@@ -48,8 +55,8 @@ ColumnLayout {
         color: Theme.accent
         font.pixelSize: Theme.fsMd
         font.weight: Font.Medium
-        Layout.leftMargin: 8
-        Layout.topMargin: Theme.sp2
+        Layout.leftMargin: root.dense ? Theme.sp3 : 8
+        Layout.topMargin: root.dense ? Theme.sp1 : Theme.sp2
 
         Rectangle {
             id: hl
@@ -73,7 +80,7 @@ ColumnLayout {
         // the rows draw themselves (rounded at the ends of the list, 2 px apart);
         // anything else in a group sits on this faint backing
         implicitHeight: card.implicitHeight
-        radius: 20
+        radius: Theme.rLg
         color: Theme.alpha(Theme.text, 0.02)
 
         ColumnLayout {

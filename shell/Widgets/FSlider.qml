@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Commons
 
-// Thick "expressive" slider. Bind `value`, react to `moved(value)`.
+// The thumb, icon and readout each have their own space. Bind `value`, react to `moved(value)`.
 Item {
     id: root
 
@@ -41,6 +41,9 @@ Item {
     property string valueText: Math.round(frac * 100) + "%"
     property color accent: Theme.accent
 
+    property color endAccent: accent
+    property bool muted: false
+
     signal moved(real value)
     signal iconClicked
 
@@ -48,7 +51,7 @@ Item {
     property real shown: frac
 
     implicitWidth: 220
-    implicitHeight: 34
+    implicitHeight: Math.round(34 * Theme.scale)
 
     Binding {
         target: root
@@ -63,81 +66,80 @@ Item {
     }
 
     function setFromX(x) {
-        let f = Math.max(0, Math.min(1, x / track.width));
+        const f = Math.max(0, Math.min(1, (x - thumb.width / 2) / Math.max(1, track.width - thumb.width)));
         let v = from + f * (to - from);
-        if (stepSize > 0)
-            v = Math.round(v / stepSize) * stepSize;
+        if (stepSize > 0 && f < 1)
+            v = from + Math.round((v - from) / stepSize) * stepSize;
+        v = Math.max(from, Math.min(to, v));
         shown = to === from ? 0 : (v - from) / (to - from);
         moved(v);
     }
 
+    FIconButton {
+        id: leading
+        visible: root.icon !== ""
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        size: Math.min(root.height, Math.round(32 * Theme.scale))
+        icon: root.icon
+        iconColor: root.muted ? Theme.textDim : Theme.text
+        onClicked: root.iconClicked()
+    }
+
+    FText {
+        id: readout
+        visible: root.showValue
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(root.width * 0.46, Math.max(Math.round(46 * Theme.scale), implicitWidth))
+        horizontalAlignment: Text.AlignRight
+        elide: Text.ElideRight
+        text: root.valueText
+        font.pixelSize: Theme.fsSm
+        font.weight: Font.DemiBold
+        mono: true
+    }
+
     Rectangle {
         id: track
-        anchors.fill: parent
+        x: leading.visible ? leading.width + Theme.sp1 : 0
+        width: Math.max(0, root.width - x - (readout.visible ? readout.width + Theme.sp2 : 0))
+        anchors.verticalCenter: parent.verticalCenter
+        height: Math.round(6 * Theme.scale)
         radius: height / 2
         color: Theme.surfaceHighest
+        opacity: root.muted ? 0.55 : 1
 
         Rectangle {
-            id: fill
             height: parent.height
-            width: Math.max(height, parent.width * root.shown)
-            radius: height / 2
-            color: root.accent
-
-            Behavior on color { CAnim {} }
-
-            // handle line: half the track's height, inside the fill (hidden at its minimum)
-            Rectangle {
-                visible: parent.width > parent.height + 6
-                width: 4
-                height: Math.max(6, Math.round(parent.height * 0.5))
-                radius: 2
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right
-                anchors.rightMargin: 8
-                color: Theme.onAccent
-                opacity: area.pressed || area.containsMouse ? 0.9 : 0.5
-                scale: area.pressed ? 1.25 : 1
-
-                Behavior on opacity { Anim {} }
-                Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }
+            width: thumb.x + thumb.width / 2
+            radius: parent.radius
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: root.accent }
+                GradientStop { position: 1; color: root.endAccent }
             }
         }
-
-        FIcon {
-            visible: root.icon !== ""
-            anchors.left: parent.left
-            anchors.leftMargin: 9
+        Rectangle {
+            id: thumb
             anchors.verticalCenter: parent.verticalCenter
-            icon: root.icon
-            size: 18
-            fill: 1
-            color: root.shown * track.width > 30 ? Theme.onAccent : Theme.text
-
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: -4
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.iconClicked()
-                z: 2
-            }
-        }
-
-        FText {
-            visible: root.showValue
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.valueText
-            font.pixelSize: Theme.fsSm
-            mono: true
-            color: root.shown > 0.85 ? Theme.onAccent : Theme.textDim
+            width: Math.min(track.width, Math.round(14 * Theme.scale))
+            height: Math.round(16 * Theme.scale)
+            x: (track.width - width) * root.shown
+            radius: Math.min(Theme.rSm, width / 2)
+            color: root.endAccent
+            border.color: Theme.surfaceHigh
+            border.width: 1
+            scale: area.pressed || area.containsMouse ? 1.12 : 1
+            Behavior on scale { Anim { motionRole: "feedback" } }
         }
     }
 
     MouseArea {
         id: area
-        anchors.fill: parent
+        x: track.x
+        width: track.width
+        height: root.height
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         preventStealing: true

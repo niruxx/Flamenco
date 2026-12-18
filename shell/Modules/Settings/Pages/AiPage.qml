@@ -6,8 +6,12 @@ import qs.Services
 import qs.Widgets
 
 // AI: which provider the Assistant uses, its key, address and model.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "assistant", label: I18n.tr("Assistant") },
+        { value: "provider", label: I18n.tr("Provider") }
+    ]
     title: I18n.tr("AI")
     subtitle: I18n.tr("Connect a language model for the Assistant: Claude, OpenAI, Gemini, OpenRouter, or one running on this computer in LM Studio or Ollama.")
     readonly property var a: Settings.data.ai
@@ -19,11 +23,12 @@ Page {
     Component.onCompleted: Ai.refresh()
 
     Group {
+        pane: "assistant"
         title: I18n.tr("Assistant")
         SwitchRow { title: I18n.tr("Assistant"); subtitle: I18n.tr("Adds an Assistant button you can put in the bar, and a shortcut (Settings → Keyboard → Flamenco functions)"); icon: "auto_awesome"; target: page.a; key: "enabled" }
         SettingRow {
             title: I18n.tr("Open the assistant")
-            subtitle: Ai.ready ? I18n.tr("Ready: ") + page.p.name + " · " + Ai.model : I18n.tr("Finish setting up a provider below first")
+            subtitle: Ai.ready ? I18n.tr("Ready: ") + page.p.name + " · " + Ai.model : I18n.tr("Choose a provider in the Provider tab.")
             icon: Ai.ready ? "check_circle" : "info"
             FButton {
                 text: I18n.tr("Open")
@@ -38,6 +43,7 @@ Page {
     }
 
     Group {
+        pane: "provider"
         title: I18n.tr("Provider")
         DropdownRow {
             title: I18n.tr("Provider")
@@ -167,6 +173,7 @@ Page {
     }
 
     Group {
+        pane: "assistant"
         title: I18n.tr("Behavior")
         TextRow {
             title: I18n.tr("Instructions")

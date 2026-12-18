@@ -10,8 +10,13 @@ import qs.Widgets
 // the other accounts on this computer: add, remove, administrator or not,
 // their passwords and names. Anything that needs your password or root opens
 // a terminal for it; passwords are only typed into `passwd` there.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "your-account", label: I18n.tr("Your account") },
+        { value: "other-users", label: I18n.tr("Other users") },
+        { value: "add-a-user", label: I18n.tr("Add a user") }
+    ]
     title: I18n.tr("Users")
     subtitle: I18n.tr("Your account, and the other people who use this computer.")
 
@@ -22,6 +27,7 @@ Page {
 
     // ── you ──
     Rectangle {
+        visible: page.activePane === "your-account"
         Layout.fillWidth: true
         implicitHeight: hero.implicitHeight + Theme.sp5 * 2
         radius: Math.max(12, Theme.rLg)
@@ -108,6 +114,7 @@ Page {
     }
 
     Group {
+        pane: "your-account"
         title: I18n.tr("Your account")
         SettingRow {
             title: I18n.tr("Full name")
@@ -172,6 +179,7 @@ Page {
     }
 
     Group {
+        pane: "other-users"
         title: I18n.tr("Other users")
         SettingRow {
             visible: !Users.isAdmin
@@ -263,6 +271,7 @@ Page {
     }
 
     Group {
+        pane: "add-a-user"
         title: I18n.tr("Add a user")
         SettingRow {
             visible: !Users.isAdmin

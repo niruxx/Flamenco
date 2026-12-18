@@ -5,8 +5,13 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "displays", label: I18n.tr("Displays") },
+        { value: "brightness", label: I18n.tr("Brightness") },
+        { value: "virtual-displays", label: I18n.tr("Virtual displays"), available: Niri.hyprland }
+    ]
     title: I18n.tr("Displays")
     subtitle: I18n.tr("Drag screens to arrange them, then pick resolution, refresh rate, scale and orientation. Changes apply live and revert after 15 seconds unless you keep them.")
 
@@ -131,13 +136,14 @@ Page {
 
     // ── arrangement ──
     Group {
+        pane: "displays"
         title: I18n.tr("Arrangement")
 
         Item {
             id: canvas
             Layout.fillWidth: true
             Layout.margins: 12
-            implicitHeight: 300
+            implicitHeight: Math.max(160, Math.min(260, page.height * 0.32))
 
             readonly property var shown: page.draft.filter(o => o.enabled && o.mode)
             readonly property var bbox: {
@@ -261,7 +267,8 @@ Page {
 
     // ── selected display ──
     Group {
-        visible: page.sel !== null
+        pane: "displays"
+        eligible: page.sel !== null
         title: page.sel ? page.sel.name + (page.selInfo && (page.selInfo.make + page.selInfo.model) ? " · " + (page.selInfo.make + " " + page.selInfo.model).trim() : "") : ""
 
         SettingRow {
@@ -400,9 +407,12 @@ Page {
     }
 
     // ── actions ──
-    RowLayout {
+    GridLayout {
+        visible: page.activePane === "displays" || page.dirty || Displays.confirming
         Layout.fillWidth: true
-        spacing: Theme.sp3
+        columns: width < 390 * Theme.scale ? 2 : 5
+        rowSpacing: Theme.sp2
+        columnSpacing: Theme.sp2
 
         FButton {
             text: I18n.tr("Apply")
@@ -436,6 +446,7 @@ Page {
     }
 
     Group {
+        pane: "displays"
         title: I18n.tr("Safety")
         SwitchRow {
             title: I18n.tr("Never leave every screen off")
@@ -449,7 +460,8 @@ Page {
 
     // ── Hyprland headless outputs ──
     Group {
-        visible: Niri.hyprland
+        pane: "virtual-displays"
+        eligible: Niri.hyprland
         title: I18n.tr("Virtual displays")
 
         SettingRow {
@@ -544,6 +556,7 @@ Page {
     }
 
     Group {
+        pane: "brightness"
         title: I18n.tr("Brightness")
         SliderRow {
             title: I18n.tr("Lowest brightness")
@@ -560,6 +573,7 @@ Page {
     }
 
     Group {
+        pane: "brightness"
         title: I18n.tr("Brightness (external monitors)")
         SettingRow {
             title: !Brightness.ddcInstalled ? "ddcutil isn't installed"

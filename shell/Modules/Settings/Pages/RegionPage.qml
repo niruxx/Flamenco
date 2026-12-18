@@ -9,8 +9,12 @@ import qs.Widgets
 // Settings → Region & Language: the system's language and the formats apps use
 // (localectl; apps follow after logging in again), adding a language, and how the
 // shell writes dates and which day starts its weeks.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "system", label: I18n.tr("System") },
+        { value: "flamenco", label: I18n.tr("Flamenco") }
+    ]
     title: I18n.tr("Region & Language")
     subtitle: I18n.tr("The language and formats your apps use, and how Flamenco writes dates. Flamenco's own text follows the language you pick below.")
     readonly property var g: Settings.data.general
@@ -60,6 +64,7 @@ Page {
     }
 
     Group {
+        pane: "system"
         title: I18n.tr("Language")
         DropdownRow {
             title: I18n.tr("Language")
@@ -103,6 +108,7 @@ Page {
     }
 
     Group {
+        pane: "flamenco"
         title: I18n.tr("In Flamenco")
         DropdownRow {
             title: I18n.tr("Flamenco's language")

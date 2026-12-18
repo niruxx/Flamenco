@@ -6,8 +6,12 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "printers", label: I18n.tr("Printers"), available: page.st.installed },
+        { value: "queue", label: I18n.tr("Queue"), available: page.st.installed && page.running }
+    ]
     title: I18n.tr("Printers")
     subtitle: I18n.tr("Printing goes through CUPS. Starting or enabling the service needs your password, so those open a terminal.")
 
@@ -63,7 +67,8 @@ Page {
     }
 
     Group {
-        visible: page.st.installed
+        pane: "printers"
+        eligible: page.st.installed
         title: I18n.tr("Service")
         SettingRow {
             title: page.running ? I18n.tr("CUPS is running") : I18n.tr("CUPS is stopped")
@@ -92,7 +97,8 @@ Page {
     }
 
     Group {
-        visible: page.st.installed && page.running
+        pane: "printers"
+        eligible: page.st.installed && page.running
         title: I18n.tr("Printers")
 
         SettingRow {
@@ -140,7 +146,8 @@ Page {
     }
 
     Group {
-        visible: page.st.installed && page.running
+        pane: "queue"
+        eligible: page.st.installed && page.running
         title: I18n.tr("Queue")
 
         SettingRow {

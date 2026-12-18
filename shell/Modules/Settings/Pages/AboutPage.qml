@@ -6,8 +6,12 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "about", label: I18n.tr("About") },
+        { value: "setup-health", label: I18n.tr("Setup & health") }
+    ]
     title: I18n.tr("About")
 
     property var sys: null
@@ -68,6 +72,7 @@ Page {
     }
 
     Group {
+        pane: "about"
         SettingRow {
             title: I18n.tr("What's new")
             subtitle: I18n.tr("The latest changes to Flamenco")
@@ -77,8 +82,9 @@ Page {
     }
 
     Group {
+        pane: "about"
         title: I18n.tr("This computer")
-        visible: page.rows.length > 0
+        eligible: page.rows.length > 0
         Repeater {
             model: page.rows
             delegate: SettingRow {
@@ -107,6 +113,7 @@ Page {
     }
 
     Group {
+        pane: "setup-health"
         title: I18n.tr("Setup")
         SettingRow {
             title: I18n.tr("Run the setup again")
@@ -124,6 +131,7 @@ Page {
     }
 
     Group {
+        pane: "setup-health"
         title: I18n.tr("Health")
         SettingRow {
             title: I18n.tr("System check")

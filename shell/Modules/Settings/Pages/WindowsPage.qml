@@ -4,8 +4,14 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "layout", label: I18n.tr("Layout") },
+        { value: "window-rules", label: I18n.tr("Window rules") },
+        { value: "style", label: I18n.tr("Style") },
+        { value: "focus", label: I18n.tr("Focus") }
+    ]
     title: I18n.tr("Windows & Layout")
     subtitle: I18n.tr("Gaps, borders, corners and how windows open and take focus. Saved into the compositor config, so it applies right away.")
     readonly property var w: Settings.data.windows
@@ -13,6 +19,7 @@ Page {
     Component.onCompleted: Compositor.load()
 
     Group {
+        pane: "layout"
         title: I18n.tr("Window mode")
         SettingRow {
             title: I18n.tr("How windows open")
@@ -34,6 +41,7 @@ Page {
     }
 
     Group {
+        pane: "layout"
         title: I18n.tr("Layout")
         SliderRow { title: I18n.tr("Gaps"); subtitle: I18n.tr("Space around and between windows"); icon: "padding"; target: page.w; key: "gaps"; from: 0; to: 48; stepSize: 1; suffix: " px"; onEdited: Compositor.queue() }
         SliderRow { title: I18n.tr("Screen edge margin"); subtitle: I18n.tr("Extra space kept free along the left and right edges"); icon: "border_outer"; visible: !Niri.hyprland; target: page.w; key: "struts"; from: 0; to: 120; stepSize: 1; suffix: " px"; onEdited: Compositor.queue() }
@@ -72,9 +80,10 @@ Page {
         }
     }
 
-    WindowRulesSection {}
+    WindowRulesSection { pane: "window-rules" }
 
     Group {
+        pane: "style"
         title: I18n.tr("Look")
         SliderRow { title: I18n.tr("Corner radius"); subtitle: I18n.tr("Rounds every window's corners"); icon: "rounded_corner"; target: page.w; key: "cornerRadius"; from: 0; to: 24; stepSize: 1; suffix: " px"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Focus ring"); subtitle: I18n.tr("An outline around the focused window"); icon: "center_focus_strong"; target: page.w; key: "focusRing"; onEdited: Compositor.queue() }
@@ -107,6 +116,7 @@ Page {
     }
 
     Group {
+        pane: "focus"
         title: I18n.tr("Focus & pointer")
         SwitchRow { title: I18n.tr("Focus follows the mouse"); subtitle: I18n.tr("Hovering a window focuses it"); icon: "ads_click"; target: page.w; key: "focusFollowsMouse"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Move the pointer with focus"); subtitle: I18n.tr("The pointer jumps to a window focused from the keyboard"); icon: "jump_to_element"; target: page.w; key: "warpMouse"; onEdited: Compositor.queue() }

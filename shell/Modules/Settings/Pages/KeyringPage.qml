@@ -7,8 +7,12 @@ import qs.Services
 import qs.Widgets
 
 // Which Secret Service (org.freedesktop.secrets) provider apps use for passwords.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "keyring", label: I18n.tr("Keyring") },
+        { value: "unlock-at-login", label: I18n.tr("Unlock at login") }
+    ]
     title: I18n.tr("Keyring")
     subtitle: I18n.tr("Where apps (browsers, mail, Git, VS Code…) keep your passwords. Pick which keyring answers them.")
 
@@ -93,6 +97,7 @@ Page {
 
     // ── choices ──
     Group {
+        pane: "keyring"
         title: I18n.tr("Keyring")
 
         Repeater {
@@ -137,6 +142,7 @@ Page {
 
     // ── unlock at login ──
     Group {
+        pane: "unlock-at-login"
         title: I18n.tr("Unlock at login")
 
         SettingRow {

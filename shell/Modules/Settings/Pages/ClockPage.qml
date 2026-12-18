@@ -4,20 +4,28 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "clock", label: I18n.tr("Clock") },
+        { value: "dashboard", label: I18n.tr("Dashboard") },
+        { value: "calendars", label: I18n.tr("Calendars") },
+        { value: "weather", label: I18n.tr("Weather") }
+    ]
     title: I18n.tr("Clock & Weather")
     subtitle: I18n.tr("Also controls the dashboard that opens from the bar clock.")
     readonly property var w: Settings.data.weather
     readonly property var d: Settings.data.dashboard
 
     Group {
+        pane: "clock"
         title: I18n.tr("Clock")
         SwitchRow { title: I18n.tr("24-hour time"); icon: "schedule"; target: Settings.data.general; key: "use24h" }
         SwitchRow { title: I18n.tr("Show seconds"); icon: "timer"; target: Settings.data.general; key: "showSeconds" }
     }
 
     Group {
+        pane: "clock"
         id: barClock
         title: I18n.tr("Bar clock")
         readonly property var b: Settings.data.bar
@@ -83,6 +91,7 @@ Page {
     }
 
     Group {
+        pane: "dashboard"
         title: I18n.tr("Panel position")
         DropdownRow {
             title: I18n.tr("Placement")
@@ -97,6 +106,7 @@ Page {
     }
 
     Group {
+        pane: "calendars"
         id: cals
         title: I18n.tr("Calendars")
         readonly property var list: Settings.data.calendar.sources || []
@@ -176,6 +186,7 @@ Page {
     }
 
     Group {
+        pane: "dashboard"
         title: I18n.tr("Dashboard")
         ChoiceRow {
             title: I18n.tr("Dashboard layout")
@@ -201,6 +212,7 @@ Page {
     }
 
     Group {
+        pane: "weather"
         title: I18n.tr("Weather")
         SwitchRow { title: I18n.tr("Enable weather"); subtitle: I18n.tr("Data from open-meteo.com, no account needed"); icon: "partly_cloudy_day"; target: page.w; key: "enabled" }
         TextRow { title: I18n.tr("Location"); subtitle: I18n.tr("City name, press Enter to look it up"); icon: "location_on"; target: page.w; key: "city"; placeholder: I18n.tr("Seville") }
@@ -215,6 +227,7 @@ Page {
     }
 
     Group {
+        pane: "weather"
         title: I18n.tr("Weather details")
         SwitchRow { title: I18n.tr("Feels like"); icon: "accessibility_new"; target: page.w; key: "showFeelsLike" }
         SwitchRow { title: I18n.tr("Wind"); icon: "air"; target: page.w; key: "showWind" }

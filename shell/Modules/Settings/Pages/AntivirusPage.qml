@@ -6,8 +6,12 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "protection", label: I18n.tr("Protection") },
+        { value: "services", label: I18n.tr("Services") }
+    ]
     title: I18n.tr("Antivirus")
     subtitle: I18n.tr("Downloads are checked with ClamAV in an isolated, network-disabled sandbox before you can confirm installation.")
 
@@ -51,6 +55,7 @@ Page {
     }
 
     Group {
+        pane: "protection"
         title: I18n.tr("Download protection")
         SettingRow {
             title: page.st.ready ? I18n.tr("ClamAV is ready") : I18n.tr("Download scanning is unavailable")
@@ -82,6 +87,7 @@ Page {
     }
 
     Group {
+        pane: "services"
         title: I18n.tr("Services")
         SettingRow {
             title: I18n.tr("On-demand download scanning")

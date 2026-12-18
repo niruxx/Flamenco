@@ -5,8 +5,15 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "style", label: I18n.tr("Style") },
+        { value: "layout", label: I18n.tr("Layout") },
+        { value: "behavior", label: I18n.tr("Behavior") },
+        { value: "widgets", label: I18n.tr("Widgets") },
+        { value: "indicators", label: I18n.tr("Indicators") }
+    ]
     title: I18n.tr("Bar")
     readonly property var b: Settings.data.bar
     // built-in widgets and user-defined shell commands
@@ -83,7 +90,7 @@ Page {
     readonly property bool vert: Theme.barVertical
     readonly property var places: [{ value: "left", label: I18n.tr("Left"), icon: "align_horizontal_left" }, { value: "center", label: I18n.tr("Center"), icon: "align_horizontal_center" }, { value: "right", label: I18n.tr("Right"), icon: "align_horizontal_right" }, { value: "off", label: I18n.tr("Off"), icon: "block" }]
 
-    BarStyleSection {}
+    BarStyleSection { pane: "style" }
 
     property bool placeAll: false
     readonly property var mainPlaces: [
@@ -93,6 +100,7 @@ Page {
         { id: "clock", title: I18n.tr("Clock"), icon: "schedule" }
     ]
     Group {
+        pane: "layout"
         title: I18n.tr("Placement")
         Repeater {
             // the main ones, or every widget (the order inside a section is in the lists further down)
@@ -126,6 +134,7 @@ Page {
     }
 
     Group {
+        pane: "layout"
         title: I18n.tr("Layout")
         SettingRow {
             title: I18n.tr("Position")
@@ -197,6 +206,7 @@ Page {
     }
 
     Group {
+        pane: "behavior"
         title: I18n.tr("Hide")
         ChoiceRow {
             title: I18n.tr("Hide the bar")
@@ -227,6 +237,7 @@ Page {
     }
 
     Group {
+        pane: "behavior"
         title: I18n.tr("Clicks on the empty bar")
         ChoiceRow {
             title: I18n.tr("Scrolling")
@@ -264,17 +275,19 @@ Page {
     }
 
     Group {
+        pane: "widgets"
         title: I18n.tr("Widget options")
         SwitchRow { title: I18n.tr("Caps Lock / Num Lock always shown"); subtitle: I18n.tr("Off: only while one is on"); icon: "keyboard_capslock"; target: page.b; key: "lockKeysAlways" }
         TextRow { title: I18n.tr("Disk"); subtitle: I18n.tr("Where the disk widget's disk is mounted"); icon: "hard_drive"; target: page.b; key: "diskMount"; placeholder: "/" }
         SliderRow { title: I18n.tr("Lyrics width"); subtitle: I18n.tr("The widest the lyric line gets"); icon: "lyrics"; target: page.b; key: "lyricsWidth"; from: 160; to: 600; stepSize: 20; suffix: " px" }
     }
 
-    CustomWidgetsSection {}
+    CustomWidgetsSection { pane: "widgets" }
 
-    BatterySection {}
+    BatterySection { pane: "indicators" }
 
     Group {
+        pane: "widgets"
         title: I18n.tr("Start button")
         SettingRow {
             visible: !page.used.includes("launcher")
@@ -311,6 +324,7 @@ Page {
     }
 
     Group {
+        pane: "indicators"
         title: I18n.tr("System tray (app indicators)")
         SwitchRow { title: I18n.tr("Hide passive icons"); subtitle: I18n.tr("Apps that mark themselves idle stay out of the bar"); icon: "visibility_off"; target: page.b; key: "trayHidePassive" }
         SliderRow { title: I18n.tr("Icons before overflow"); icon: "more_horiz"; target: page.b; key: "trayMaxVisible"; from: 2; to: 16; stepSize: 1 }
@@ -318,11 +332,12 @@ Page {
     }
 
     Group {
+        pane: "indicators"
         title: I18n.tr("Microphone")
         SettingRow {
             visible: !page.used.includes("mic")
             title: I18n.tr("Not in the bar yet")
-            subtitle: I18n.tr("Add \"Microphone (while in use)\" to a section below. Click it to mute or unmute.")
+            subtitle: I18n.tr("Add Microphone in the Widgets tab. Click it to mute or unmute.")
             icon: "info"
         }
         ChoiceRow {
@@ -346,6 +361,7 @@ Page {
     }
 
     Group {
+        pane: "indicators"
         title: I18n.tr("Package updates")
         SwitchRow { title: I18n.tr("Check for updates"); subtitle: I18n.tr("Looks for system, AUR and Flatpak updates now and then. Off: no checks at all"); icon: "system_update"; target: Settings.data.updates; key: "enabled" }
         SwitchRow { visible: Settings.data.updates.enabled; title: I18n.tr("Show in the bar"); subtitle: I18n.tr("An icon with the count, only while there are updates"); icon: "toolbar"; target: Settings.data.updates; key: "showInBar" }
@@ -353,6 +369,7 @@ Page {
     }
 
     Group {
+        pane: "widgets"
         title: I18n.tr("Taskbar")
         SettingRow {
             visible: !page.used.includes("taskbar")
@@ -372,7 +389,8 @@ Page {
     }
 
     Group {
-        visible: Quickshell.screens.length > 1
+        pane: "widgets"
+        eligible: Quickshell.screens.length > 1
         title: I18n.tr("Layout for")
         SettingRow {
             title: page.screenSel === "" ? I18n.tr("Every screen") : page.screenSel
@@ -416,10 +434,11 @@ Page {
 
         Group {
             id: grp
+            pane: "widgets"
             required property var modelData
             title: modelData.label + " section" + (page.own ? " · " + page.screenSel : "")
             // a screen using the shared layout isn't edited here: pick "Every screen", or give it its own
-            visible: page.screenSel === "" || !!page.own
+            eligible: page.screenSel === "" || !!page.own
 
             Repeater {
                 model: page.list(grp.modelData.key)

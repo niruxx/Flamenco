@@ -6,8 +6,12 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "applications", label: I18n.tr("Applications") },
+        { value: "terminal", label: I18n.tr("Terminal") }
+    ]
     title: I18n.tr("Default apps")
     subtitle: I18n.tr("Which app opens links, files and the terminal. Saved to mimeapps.list, which every desktop app reads.")
 
@@ -64,6 +68,7 @@ Page {
     }
 
     Group {
+        pane: "applications"
         title: I18n.tr("Links")
         SwitchRow {
             title: I18n.tr("Ask which browser")
@@ -76,6 +81,7 @@ Page {
     }
 
     Group {
+        pane: "applications"
         Repeater {
             model: page.categories
             delegate: SettingRow {
@@ -104,6 +110,7 @@ Page {
     }
 
     Group {
+        pane: "terminal"
         title: I18n.tr("Terminal")
         SettingRow {
             title: I18n.tr("Terminal command")

@@ -5,8 +5,13 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "screenshots", label: I18n.tr("Screenshots") },
+        { value: "shortcuts", label: I18n.tr("Shortcuts") },
+        { value: "recording", label: I18n.tr("Recording") }
+    ]
     title: I18n.tr("Screenshots")
     subtitle: Niri.hyprland ? I18n.tr("Screenshots with grim and slurp. They're copied to the clipboard and can be saved too.") : I18n.tr("Screenshots with niri's own picker. They're copied to the clipboard and can be saved too.")
     readonly property var s: Settings.data.screenshot
@@ -19,6 +24,7 @@ Page {
     }
 
     Group {
+        pane: "screenshots"
         title: I18n.tr("Take a screenshot")
         SettingRow {
             title: I18n.tr("Take one now")
@@ -34,6 +40,7 @@ Page {
     }
 
     Group {
+        pane: "screenshots"
         title: I18n.tr("Options")
         SwitchRow { title: I18n.tr("Include the pointer"); icon: "arrow_selector_tool"; target: page.s; key: "showPointer" }
         SwitchRow { title: I18n.tr("Save to a file"); subtitle: I18n.tr("Otherwise screenshots only go to the clipboard"); icon: "save"; target: page.s; key: "saveToDisk" }
@@ -51,6 +58,7 @@ Page {
     }
 
     Group {
+        pane: "shortcuts"
         title: I18n.tr("Shortcuts")
         SettingRow {
             title: I18n.tr("Print, Ctrl+Print, Alt+Print")
@@ -70,6 +78,7 @@ Page {
     }
 
     Group {
+        pane: "recording"
         title: I18n.tr("Screen recording")
         SettingRow {
             title: Recorder.recording ? I18n.tr("Recording · ") + Recorder.clock : I18n.tr("Start recording now")

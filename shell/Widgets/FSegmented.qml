@@ -18,7 +18,7 @@ Rectangle {
 
     implicitHeight: Theme.controlHeight
     implicitWidth: options.length * Math.round(110 * Theme.scale)
-    radius: height / 2
+    radius: Theme.rMd
     color: Theme.surfaceHighest
     activeFocusOnTab: options.length > 0
     Accessible.role: Accessible.Grouping
@@ -54,7 +54,7 @@ Rectangle {
         x: root.inset + Math.max(0, root.index) * (root.segWidth + root.actualGap)
         width: root.segWidth
         height: Math.max(0, parent.height - root.inset * 2)
-        radius: height / 2
+        radius: Theme.rSm
         color: Theme.accentContainer
 
         Behavior on x { Anim { easing.bezierCurve: Theme.curves.emphasizedDecel; duration: Theme.durMed } }
@@ -73,7 +73,7 @@ Rectangle {
                 required property int index
                 width: root.segWidth
                 height: Math.max(0, root.height - root.inset * 2)
-                property real radius: height / 2
+                property real radius: Theme.rSm
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.label
                 Accessible.checkable: true

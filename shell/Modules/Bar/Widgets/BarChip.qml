@@ -21,7 +21,7 @@ Rectangle {
 
     implicitWidth: vertical ? cross : holder.width + padding * 2
     implicitHeight: vertical ? holder.height + 12 : cross
-    radius: vertical ? Theme.rMd : height / 2
+    radius: Math.min(Theme.rMd, height / 2)
     color: highlighted ? Theme.alpha(Theme.accent, 0.18) : "transparent"
 
     Behavior on color { CAnim {} }

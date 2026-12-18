@@ -14,7 +14,7 @@ SettingRow {
         root.edited();
     }
     FTextField {
-        implicitWidth: 280
+        implicitWidth: root.dense ? Math.min(root.controlWidth, 260) : 280
         text: root.target[root.key]
         placeholder: root.placeholder
         onAccepted: root.commit(text)

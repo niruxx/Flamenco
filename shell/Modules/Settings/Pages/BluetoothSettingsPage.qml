@@ -8,8 +8,13 @@ import qs.Widgets
 // Settings → Bluetooth: on or off, whether others can find this computer, your
 // devices (connect, disconnect, forget) and the ones nearby (pair, with the code
 // or PIN they ask for). It looks for devices while it's open.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "my-devices", label: I18n.tr("My devices"), available: BluetoothState.enabled },
+        { value: "nearby", label: I18n.tr("Nearby"), available: BluetoothState.enabled },
+        { value: "options", label: I18n.tr("Options"), available: BluetoothState.enabled }
+    ]
     title: I18n.tr("Bluetooth")
     subtitle: I18n.tr("Pair headphones, keyboards, mice, phones and other devices. Put a device in pairing mode and it shows up under Nearby.")
     readonly property var ad: BluetoothState.adapter
@@ -58,7 +63,8 @@ Page {
     BluetoothPairCard { Layout.fillWidth: true }
 
     Group {
-        visible: BluetoothState.enabled
+        pane: "my-devices"
+        eligible: BluetoothState.enabled
         title: I18n.tr("My devices")
         SettingRow {
             visible: BluetoothState.mine.length === 0
@@ -102,7 +108,8 @@ Page {
     }
 
     Group {
-        visible: BluetoothState.enabled
+        pane: "options"
+        eligible: BluetoothState.enabled
         title: I18n.tr("Options")
         SwitchRow { title: I18n.tr("Reconnect my devices"); subtitle: I18n.tr("When Bluetooth comes on (and at login), devices you've paired and trust connect again"); icon: "bluetooth_connected"; target: Settings.data.bluetooth; key: "autoConnect" }
         SwitchRow { title: I18n.tr("Signal strength"); subtitle: I18n.tr("How close nearby devices are, while searching"); icon: "signal_cellular_alt"; target: Settings.data.bluetooth; key: "signal" }
@@ -110,7 +117,8 @@ Page {
     }
 
     Group {
-        visible: BluetoothState.enabled
+        pane: "nearby"
+        eligible: BluetoothState.enabled
         title: I18n.tr("Nearby")
         SettingRow {
             title: BluetoothState.scanning ? I18n.tr("Searching…") : I18n.tr("Not searching")

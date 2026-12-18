@@ -12,7 +12,7 @@ import qs.Widgets
 // downloads over https only, unpacks in a private folder first and installs into
 // your home folder (never the system), and remembers what it put there so
 // Remove takes away only that.
-Page {
+CompactPage {
     id: page
     title: I18n.tr("Get themes")
     subtitle: I18n.tr("Find icon and cursor themes, GTK themes, color schemes and wallpapers on the KDE Store, and fonts on Fontsource. They install into your home folder only.")
@@ -148,7 +148,7 @@ Page {
     }
 
     // ── what to look for ──
-    FSegmented {
+    PanePicker {
         Layout.fillWidth: true
         options: page.kinds
         current: page.kind

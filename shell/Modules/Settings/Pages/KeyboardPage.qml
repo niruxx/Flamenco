@@ -4,8 +4,14 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "shortcuts", label: I18n.tr("Shortcuts") },
+        { value: "super-key", label: I18n.tr("Super key") },
+        { value: "layout", label: I18n.tr("Layout") },
+        { value: "keys", label: I18n.tr("Keys") }
+    ]
     title: I18n.tr("Keyboard")
     subtitle: Niri.hyprland
         ? I18n.tr("Layouts and shortcuts. Changes are written to Hyprland's Flamenco config and apply immediately.")
@@ -68,6 +74,7 @@ Page {
 
     // ── backlight (only on keyboards that have one) ──
     Group {
+        pane: "shortcuts"
         title: I18n.tr("Cheat sheet")
         SettingRow {
             title: I18n.tr("See every shortcut")
@@ -85,7 +92,8 @@ Page {
     }
 
     Group {
-        visible: Brightness.kbdAvailable
+        pane: "keys"
+        eligible: Brightness.kbdAvailable
         title: I18n.tr("Backlight")
 
         SettingRow {
@@ -105,6 +113,7 @@ Page {
 
     // ── layout ──
     Group {
+        pane: "layout"
         title: I18n.tr("Layout")
 
         Repeater {
@@ -186,6 +195,7 @@ Page {
     }
 
     Group {
+        pane: "keys"
         title: I18n.tr("Keys")
         SettingRow {
             title: I18n.tr("Caps Lock")
@@ -293,18 +303,20 @@ Page {
         }
     }
 
-    SuperKeyGroup {}
+    SuperKeyGroup { pane: "super-key" }
 
     // ── shortcuts ──
     Group {
+        pane: "shortcuts"
         title: I18n.tr("Shortcuts")
 
         SettingRow {
+            id: launchShortcut
             title: I18n.tr("Open the launcher with")
             subtitle: Keyboard.norm(page.launcherKey) === "ctrl+space" && !Niri.hyprland ? "niri can't tell left and right Ctrl apart, so either works. Apps no longer receive Ctrl+Space (e.g. VS Code suggestions, input-method switching)." : I18n.tr("Or set any key in the launcher's row below")
             icon: "apps"
-            FSegmented {
-                implicitWidth: 420
+            PanePicker {
+                implicitWidth: Math.min(launchShortcut.controlWidth, 420 * Theme.scale)
                 options: [
                     { value: I18n.tr("Mod+Space"), label: I18n.tr("Super+Space") },
                     { value: I18n.tr("Ctrl+Space"), label: I18n.tr("Ctrl+Space") },
@@ -317,11 +329,12 @@ Page {
         }
 
         SettingRow {
+            id: closeShortcut
             title: I18n.tr("Close windows with")
             subtitle: Keyboard.norm(page.closeKey) === "ctrl+q" ? I18n.tr("Replaces Super+Q. Many apps use Ctrl+Q to quit (Firefox, file managers, editors); with this they no longer get it.") : Keyboard.norm(page.closeKey) === "mod+q" ? (Niri.hyprland ? I18n.tr("Hyprland's default") : I18n.tr("niri's default")) : I18n.tr("Replaces Super+Q")
             icon: "close"
-            FSegmented {
-                implicitWidth: 420
+            PanePicker {
+                implicitWidth: Math.min(closeShortcut.controlWidth, 420 * Theme.scale)
                 options: [
                     { value: I18n.tr("Mod+Q"), label: I18n.tr("Super+Q") },
                     { value: I18n.tr("Ctrl+Q"), label: I18n.tr("Ctrl+Q") },
@@ -333,10 +346,12 @@ Page {
             }
         }
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            Layout.margins: 12
-            spacing: 8
+            Layout.margins: Theme.sp3
+            columns: width < 370 * Theme.scale ? 1 : width < 510 * Theme.scale ? 2 : 3
+            columnSpacing: Theme.sp2
+            rowSpacing: Theme.sp2
             FButton {
                 text: I18n.tr("Add shortcut")
                 icon: "add"
@@ -365,6 +380,8 @@ Page {
             }
             FText {
                 Layout.fillWidth: true
+                visible: text !== ""
+                Layout.columnSpan: parent.columns === 2 ? 2 : 1
                 text: Keyboard.busy ? I18n.tr("Saving…") : Keyboard.status
                 dim: true
                 elide: Text.ElideRight

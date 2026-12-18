@@ -3,8 +3,12 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "mouse", label: I18n.tr("Mouse") },
+        { value: "touchpad", label: I18n.tr("Touchpad") }
+    ]
     title: I18n.tr("Mouse & Touchpad")
     subtitle: I18n.tr("Pointer speed, acceleration, scrolling and tapping. Saved into the compositor config, so it applies everywhere right away.")
     readonly property var pc: Settings.data.pointer
@@ -13,6 +17,7 @@ Page {
     Component.onCompleted: Pointer.load()
 
     Group {
+        pane: "mouse"
         title: I18n.tr("Mouse")
         SliderRow { title: I18n.tr("Pointer speed"); subtitle: I18n.tr("0% is the default; negative is slower"); icon: "speed"; target: page.pc; key: "mouseSpeed"; from: -1; to: 1; stepSize: 0.05; factor: 100; suffix: "%"; onEdited: Pointer.queue() }
         ChoiceRow { title: I18n.tr("Acceleration"); subtitle: I18n.tr("Flat moves the pointer the same distance however fast you move (good for games)"); icon: "trending_up"; target: page.pc; key: "mouseAccel"; options: page.accel; onEdited: Pointer.queue() }
@@ -22,6 +27,7 @@ Page {
     }
 
     Group {
+        pane: "touchpad"
         title: I18n.tr("Touchpad")
         SliderRow { title: I18n.tr("Pointer speed"); subtitle: Niri.hyprland ? I18n.tr("Hyprland uses the mouse speed for touchpads too") : "0% is the default; negative is slower"; icon: "speed"; target: page.pc; key: "touchSpeed"; from: -1; to: 1; stepSize: 0.05; factor: 100; suffix: "%"; onEdited: Pointer.queue() }
         ChoiceRow { title: I18n.tr("Acceleration"); icon: "trending_up"; target: page.pc; key: "touchAccel"; options: page.accel; onEdited: Pointer.queue() }

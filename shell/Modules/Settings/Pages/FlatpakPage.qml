@@ -5,7 +5,7 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
     title: I18n.tr("Flatpak permissions")
     subtitle: I18n.tr("Override what a Flatpak app can reach. Changes are saved as your own overrides and apply the next time the app starts.")
@@ -17,6 +17,7 @@ Page {
     property var info: null
     property string status: ""
 
+    panes: page.info ? groups.map(g => ({ value: g.key, label: g.title })) : []
     readonly property var groups: [
         { key: "filesystems", title: I18n.tr("Files and folders") },
         { key: "shared", title: I18n.tr("Network & sharing") },
@@ -178,6 +179,7 @@ Page {
         model: page.info ? page.groups : []
         delegate: Group {
             id: grp
+            pane: modelData.key
             required property var modelData
             title: modelData.title
             Repeater {

@@ -5,7 +5,7 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
     title: I18n.tr("Screen edges")
     subtitle: I18n.tr("Push the pointer into a corner of the screen to run an action.")

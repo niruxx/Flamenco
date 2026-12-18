@@ -4,7 +4,7 @@ import qs.Widgets
 
 // An opacity slider for one part of the UI (Appearance → Transparency). With
 // `follows` set, -1 means "the same as the panels": the slider shows the panels'
-// value, and a reset button appears once it has its own.
+// value. The link button toggles between matching and independent values.
 SettingRow {
     id: root
     property var target
@@ -17,29 +17,36 @@ SettingRow {
     signal edited
 
     Row {
-        spacing: 6
+        spacing: Theme.sp2
         FSlider {
             anchors.verticalCenter: parent.verticalCenter
-            width: 240
+            width: Math.max(0, Math.min(root.controlWidth, Math.round(288 * Theme.scale)) - link.size - parent.spacing)
+            accessibleName: root.title
             from: root.from
             to: 1
             stepSize: 0.01
             value: root.shown
             showValue: true
-            valueText: root.own ? Math.round(value * 100) + "%" : "= panels"
+            valueText: Math.round(value * 100) + "%"
             onMoved: v => {
                 root.target[root.key] = v;
                 root.edited();
             }
         }
         FIconButton {
-            visible: root.follows && root.own
+            id: link
+            opacity: root.follows ? 1 : 0
+            disabled: !root.follows
+            activeFocusOnTab: root.follows
+            Accessible.ignored: !root.follows
+            active: !root.own
+            accessibleName: root.own ? I18n.tr("Match panel opacity") : I18n.tr("Unlink from panel opacity")
             anchors.verticalCenter: parent.verticalCenter
-            icon: "link"
-            size: 30
+            icon: root.own ? "link_off" : "link"
+            size: Math.round(30 * Theme.scale)
             iconSize: 16
             onClicked: {
-                root.target[root.key] = -1;
+                root.target[root.key] = root.own ? -1 : root.shown;
                 root.edited();
             }
         }

@@ -5,13 +5,19 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "widgets", label: I18n.tr("Widgets") },
+        { value: "style", label: I18n.tr("Style") },
+        { value: "dynamic-island", label: I18n.tr("Dynamic island") }
+    ]
     title: I18n.tr("Desktop widgets")
     subtitle: I18n.tr("Clocks, weather, system stats, media, a calendar and notes on the desktop, above the wallpaper and under your windows.")
     readonly property var d: Settings.data.desktop
 
     Group {
+        pane: "widgets"
         SwitchRow { title: I18n.tr("Show desktop widgets"); icon: "widgets"; target: page.d; key: "enabled" }
         SwitchRow { title: I18n.tr("Right-click menu on the desktop"); subtitle: I18n.tr("Wallpaper, widgets, a terminal, settings"); icon: "ads_click"; target: page.d; key: "menu" }
         SettingRow {
@@ -32,6 +38,7 @@ Page {
     }
 
     Group {
+        pane: "style"
         title: I18n.tr("Look")
         ChoiceRow {
             title: I18n.tr("Style")
@@ -45,6 +52,7 @@ Page {
     }
 
     Group {
+        pane: "widgets"
         title: I18n.tr("On the desktop")
         SettingRow {
             visible: page.d.widgets.length === 0
@@ -71,6 +79,7 @@ Page {
     }
 
     Group {
+        pane: "dynamic-island"
         title: I18n.tr("Dynamic island")
         SwitchRow { title: I18n.tr("Dynamic island"); subtitle: I18n.tr("A pill at the top that shows what's playing and grows for notifications and volume or brightness changes"); icon: "pill"; target: Settings.data.island; key: "enabled" }
         ChoiceRow {

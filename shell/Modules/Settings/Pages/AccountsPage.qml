@@ -11,8 +11,12 @@ import qs.Widgets
 // a user name and an app password and list their calendars to pick from;
 // Google and Outlook share a private ICS address instead (Flamenco has no
 // Google / Microsoft sign-in of its own), as does any other calendar link.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "accounts", label: I18n.tr("Accounts") },
+        { value: "add-account", label: I18n.tr("Add account") }
+    ]
     title: I18n.tr("Online Accounts")
     subtitle: I18n.tr("Calendars from iCloud, Nextcloud, Google, Outlook and others, shown in the calendar and the desktop calendar widget.")
     readonly property var cal: Settings.data.calendar
@@ -102,6 +106,7 @@ Page {
         cal.accounts = accounts.concat([{ id, kind: p.kind, name, server: server.text.trim(), user: user.text.trim() }]);
         cal.sources = (cal.sources || []).concat(found.filter(c => c.on).map(c => ({ name: c.name, url: c.url, color: c.color, enabled: true, type: "caldav", account: id })));
         adding = null;
+        requestedPane = "accounts";
         pass.text = "";
     }
     Component {
@@ -122,6 +127,7 @@ Page {
             return;
         cal.sources = (cal.sources || []).concat([{ name: icsName.text.trim() || adding.label, url, color: nextColor((cal.sources || []).length), enabled: true }]);
         adding = null;
+        requestedPane = "accounts";
     }
     function removeAccount(a) {
         cal.sources = (cal.sources || []).filter(s => s.account !== a.id);
@@ -131,11 +137,12 @@ Page {
 
     // ── accounts you've added ──
     Group {
+        pane: "accounts"
         title: I18n.tr("Accounts")
         SettingRow {
             visible: page.accounts.length === 0
             title: I18n.tr("No accounts yet")
-            subtitle: I18n.tr("Add one below; its calendars join the ones in Clock & Weather → Calendars")
+            subtitle: I18n.tr("Choose Add account to connect a calendar.")
             icon: "person_add"
         }
         Repeater {
@@ -188,8 +195,9 @@ Page {
 
     // ── add one: the services as tiles ──
     Group {
+        pane: "add-account"
         title: I18n.tr("Add an account")
-        visible: page.adding === null
+        eligible: page.adding === null
         Item {
             Layout.fillWidth: true
             Layout.margins: Theme.sp3
@@ -242,7 +250,8 @@ Page {
 
     // ── setting one up ──
     Group {
-        visible: page.adding !== null
+        pane: "add-account"
+        eligible: page.adding !== null
         title: page.adding ? I18n.tr("Add ") + page.adding.label : ""
 
         SettingRow {

@@ -4,8 +4,13 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "workspaces", label: I18n.tr("Workspaces") },
+        { value: "switching", label: I18n.tr("Switching") },
+        { value: "bar-switcher", label: I18n.tr("Bar switcher") }
+    ]
     title: I18n.tr("Workspaces")
     subtitle: I18n.tr("Named workspaces that always exist, and how the bar's workspace switcher behaves.")
     readonly property var ws: Settings.data.workspaces
@@ -29,6 +34,7 @@ Page {
     }
 
     Group {
+        pane: "workspaces"
         title: I18n.tr("Named workspaces")
         Repeater {
             model: page.ws.named || []
@@ -82,6 +88,7 @@ Page {
     }
 
     Group {
+        pane: "switching"
         title: I18n.tr("Switching")
         SwitchRow { title: I18n.tr("Switch back and forth"); subtitle: I18n.tr("Choosing the current workspace again goes back to the last one"); icon: "swap_horiz"; target: Settings.data.windows; key: "workspaceBackForth"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Scroll on the bar to switch"); icon: "swap_vert"; target: page.ws; key: "scrollSwitch" }
@@ -89,6 +96,7 @@ Page {
     }
 
     Group {
+        pane: "bar-switcher"
         title: I18n.tr("Bar switcher")
         ChoiceRow {
             title: I18n.tr("Style")

@@ -235,7 +235,7 @@ ColumnLayout {
         SwitchRow { title: I18n.tr("Power buttons"); subtitle: I18n.tr("Suspend, restart and shut down on the login screen"); icon: "power_settings_new"; target: root.g; key: "powerButtons" }
         SwitchRow {
             title: I18n.tr("Fingerprint login")
-            subtitle: !Fingerprint.enrolled ? I18n.tr("Enroll a finger in the Fingerprint section above first")
+            subtitle: !Fingerprint.enrolled ? I18n.tr("Enroll a finger in the Fingerprint tab first.")
                 : root.st.fingerprintPam ? "greetd's PAM setup asks fprintd, so the greeter can show a fingerprint prompt. Your keyring still needs your password the first time."
                 : "greetd doesn't ask for fingerprints yet. Add this as the first auth line of /etc/pam.d/greetd: auth sufficient pam_fprintd.so"
             icon: "fingerprint"

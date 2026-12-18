@@ -7,8 +7,13 @@ import qs.Widgets
 // Settings → Date & Time: the time zone (by hand or following where you are),
 // keeping the clock synced over the network and with which time servers, setting
 // it by hand, and how the shell shows the time.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "time-zone", label: I18n.tr("Time zone") },
+        { value: "clock", label: I18n.tr("Clock") },
+        { value: "formats", label: I18n.tr("Formats") }
+    ]
     title: I18n.tr("Date & Time")
     subtitle: I18n.tr("The system's clock and time zone. Changes ask for your password in a terminal (it's a system setting).")
     readonly property var st: DateTime.st
@@ -73,6 +78,7 @@ Page {
     }
 
     Group {
+        pane: "time-zone"
         title: I18n.tr("Time zone")
         SettingRow {
             title: I18n.tr("Automatic time zone")
@@ -126,6 +132,7 @@ Page {
     }
 
     Group {
+        pane: "clock"
         title: I18n.tr("Clock")
         SettingRow {
             title: I18n.tr("Set the time automatically")
@@ -189,6 +196,7 @@ Page {
     }
 
     Group {
+        pane: "formats"
         title: I18n.tr("Shown as")
         SwitchRow { title: I18n.tr("24-hour time"); icon: "schedule"; target: Settings.data.general; key: "use24h" }
         SettingRow {

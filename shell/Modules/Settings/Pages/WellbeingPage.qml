@@ -6,8 +6,13 @@ import qs.Widgets
 
 // Settings → Digital wellbeing: screen time (counted per app while you're active,
 // kept only on this computer), daily app limits, break reminders.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "screen-time", label: I18n.tr("Screen time") },
+        { value: "breaks", label: I18n.tr("Breaks") },
+        { value: "app-limits", label: I18n.tr("App limits") }
+    ]
     title: I18n.tr("Digital wellbeing")
     subtitle: I18n.tr("Screen time and app limits. Everything stays on this computer (~/.local/state/flamenco/wellbeing.json).")
     readonly property var w: Settings.data.wellbeing
@@ -52,6 +57,7 @@ Page {
     }
 
     Group {
+        pane: "screen-time"
         title: I18n.tr("Screen time")
         SwitchRow { title: I18n.tr("Count screen time"); subtitle: I18n.tr("How long each app is in front of you, while you're active"); icon: "hourglass_bottom"; target: page.w; key: "enabled" }
         SliderRow { visible: page.w.enabled; title: I18n.tr("Stop counting after"); subtitle: I18n.tr("This long without touching the keyboard or mouse (and while locked)"); icon: "timer"; target: page.w; key: "idleAfter"; from: 30; to: 600; stepSize: 30; factor: 1 / 60; decimals: 1; suffix: " min" }
@@ -86,6 +92,7 @@ Page {
     }
 
     Group {
+        pane: "breaks"
         title: I18n.tr("Breaks")
         SettingRow {
             title: I18n.tr("Remind me to take a break")
@@ -101,6 +108,7 @@ Page {
     }
 
     Group {
+        pane: "app-limits"
         title: I18n.tr("App limits")
         SettingRow {
             visible: page.limited.length === 0

@@ -585,7 +585,7 @@ def qfont(family: str, size: int, qt6: bool) -> str:
 
 def apply_qt(s: Spec, m: dict) -> list[str]:
     done = []
-    style = s.o.get("qtStyle", "Fusion")
+    style = s.o.get("qtStyle", "Breeze")
     for ct, qt6 in (("qt5ct", False), ("qt6ct", True)):
         base = XDG_CONFIG / ct
         colors = base / "colors/flamenco.conf"
@@ -669,7 +669,7 @@ def apply_kde(s: Spec, m: dict):
     updates = dict(groups)
     updates["General"] = general
     updates["WM"] = wm
-    updates["KDE"] = {"widgetStyle": s.o.get("qtStyle", "Fusion")}
+    updates["KDE"] = {"widgetStyle": s.o.get("qtStyle", "Breeze")}
     if s.o.get("iconTheme"):
         updates["Icons"] = {"Theme": s.o["iconTheme"]}
     ini_update(XDG_CONFIG / "kdeglobals", updates, m)
@@ -814,8 +814,9 @@ def apply_gtk(s: Spec, m: dict) -> list[str]:
         ini["gtk-font-name"] = f"{s.font} {s.font_size}"
     if s.o.get("iconTheme"):
         ini["gtk-icon-theme-name"] = s.o["iconTheme"]
-    if s.o.get("gtkTheme"):
-        ini["gtk-theme-name"] = s.o["gtkTheme"]
+    gtk_theme = s.o.get("gtkTheme", "Adwaita")
+    if gtk_theme:
+        ini["gtk-theme-name"] = gtk_theme
     if s.o.get("cursorTheme"):
         ini["gtk-cursor-theme-name"] = s.o["cursorTheme"]
         ini["gtk-cursor-theme-size"] = str(s.o.get("cursorSize", 24))
@@ -825,7 +826,6 @@ def apply_gtk(s: Spec, m: dict) -> list[str]:
     # gsettings drives libadwaita + the xdg portal (color-scheme is what Firefox/Chromium follow)
     iface = "org.gnome.desktop.interface"
     gsettings(iface, "color-scheme", "prefer-dark" if s.dark else "default")
-    gtk_theme = s.o.get("gtkTheme") or ""
     if not gtk_theme:
         adw3 = "adw-gtk3-dark" if s.dark else "adw-gtk3"
         if adw3 in gtk_themes():
@@ -3605,7 +3605,7 @@ def settings_index() -> list[dict]:
             text = f.read_text()
             masked = qml_mask(text)
             # sections defined in their own file (LoginSection, FingerprintSection…)
-            files += [m for m in re.findall(r"(?<![\w.])(\w+Section)\s*\{", masked) if m != name]
+            files += [m for m in re.findall(r"(?<![\w.])(\w+Section|SuperKeyGroup)\s*\{", masked) if m != name]
             for m in re.finditer(r"(?<![\w.])title\s*:", masked):
                 objs = qml_objects(masked, m.start())
                 if not objs:
@@ -10550,6 +10550,7 @@ def qt_styles() -> list[str]:
         if r.returncode == 0 and r.stdout.strip():
             plugin_dirs.append(Path(r.stdout.strip()) / "styles")
     plugin_dirs += [Path("/usr/lib/qt6/plugins/styles"), Path("/usr/lib64/qt6/plugins/styles")]
+    plugin_dirs.extend(Path("/usr/lib").glob("*-linux-gnu/qt6/plugins/styles"))
     known = {"breeze": "Breeze", "kvantum": "kvantum", "oxygen": "Oxygen", "darkly": "Darkly",
              "lightly": "Lightly", "klassy": "Klassy", "qt6ct-style": "qt6ct-style", "adwaita": "Adwaita"}
     for d in plugin_dirs:

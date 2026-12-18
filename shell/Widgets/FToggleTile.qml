@@ -34,7 +34,7 @@ Rectangle {
     signal moreClicked
 
     readonly property color fg: active ? Theme.onColor(tint) : Theme.text
-    implicitHeight: Math.round(104 * Theme.scale)
+    implicitHeight: Math.round(88 * Theme.scale)
     implicitWidth: 120
     radius: area.pressed ? Theme.rMd : Theme.rLg
     color: active ? tint : Theme.controlSurface
@@ -48,15 +48,15 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.sp4
-        anchors.rightMargin: Theme.sp4
-        anchors.topMargin: Theme.sp3
-        anchors.bottomMargin: Theme.sp3
+        anchors.leftMargin: Theme.sp3
+        anchors.rightMargin: Theme.sp3
+        anchors.topMargin: Theme.sp2
+        anchors.bottomMargin: Theme.sp2
         spacing: 3
 
         FIcon {
             icon: root.icon
-            size: Theme.iconSize
+            size: Math.round(18 * Theme.scale)
             fill: root.active ? 1 : 0
             color: root.active ? root.fg : root.tint
         }

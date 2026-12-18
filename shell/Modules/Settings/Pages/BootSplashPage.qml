@@ -11,7 +11,7 @@ import qs.Widgets
 // the KDE Store's "Plymouth Themes". Themes live in /usr/share/plymouth/themes,
 // so `flamenco plymouth …` runs in a terminal with one sudo prompt (switching also
 // rebuilds the initramfs), like the login screen's Apply.
-Page {
+CompactPage {
     id: page
     title: I18n.tr("Boot splash")
     subtitle: I18n.tr("The animation you see while the computer starts and shuts down (Plymouth). Pick a theme, try it, or get more from the KDE Store.")
@@ -190,7 +190,7 @@ Page {
         }
     }
 
-    FSegmented {
+    PanePicker {
         Layout.fillWidth: true
         options: [{ value: "installed", label: I18n.tr("Installed"), icon: "check_circle" }, { value: "store", label: I18n.tr("Get more"), icon: "download" }]
         current: page.tab

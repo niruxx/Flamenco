@@ -4,8 +4,15 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "motion", label: I18n.tr("Motion") },
+        { value: "timing", label: I18n.tr("Timing") },
+        { value: "panels", label: I18n.tr("Panels") },
+        { value: "surfaces", label: I18n.tr("Surfaces") },
+        { value: "visualizer", label: I18n.tr("Visualizer") }
+    ]
     title: I18n.tr("Effects")
     subtitle: I18n.tr("Shape the motion, atmosphere, and rhythm of your desktop. Changes apply live.")
     // Existing appearance keys remain compatible with saved configurations.
@@ -13,16 +20,19 @@ Page {
 
     FCard {
         Layout.fillWidth: true
-        implicitHeight: Math.round(150 * Theme.scale)
+        visible: page.activePane === "motion"
+        implicitHeight: motionPreview.implicitHeight + Theme.sp3 * 2
         radius: Theme.rXl
         color: Theme.accentContainer
         property real phase: 1
         id: preview
         RowLayout {
+            id: motionPreview
             anchors.fill: parent
-            anchors.margins: Theme.sp5
+            anchors.margins: Theme.sp3
             spacing: Theme.sp4
             Rectangle {
+                visible: motionPreview.width >= 440 * Theme.scale
                 Layout.preferredWidth: Math.round(64 * Theme.scale)
                 Layout.preferredHeight: Math.round(64 * Theme.scale)
                 radius: height / 2 - Theme.travel(8) * (1 - preview.phase)
@@ -47,6 +57,7 @@ Page {
     }
 
     Group {
+        pane: "motion"
         title: I18n.tr("Motion & behavior")
         SliderRow { title: I18n.tr("Animation speed"); subtitle: I18n.tr("0% turns animations off"); icon: "animation"; target: page.a; key: "animSpeed"; from: 0; to: 2; stepSize: 0.05; factor: 100; suffix: "%" }
         ChoiceRow {
@@ -93,7 +104,9 @@ Page {
                 subtitle: v <= 0 ? I18n.tr("Off") : v === 1 ? I18n.tr("Normal") : Math.round(v * 100) + "%"
                 icon: modelData.icon
                 FSlider {
-                    width: 220
+                    width: Math.min(ar.controlWidth, Math.round(220 * Theme.scale))
+                    accessibleName: ar.title
+                    valueText: ar.subtitle
                     from: 0
                     to: 2
                     stepSize: 0.1
@@ -120,6 +133,7 @@ Page {
 
 
     Group {
+        pane: "motion"
         title: I18n.tr("Personality")
         ChoiceRow { title: I18n.tr("Page changes"); icon: "view_carousel"; target: page.a; key: "pageEffect"; options: [{ value: "slide", label: I18n.tr("Slide & fade") }, { value: "fade", label: I18n.tr("Crossfade") }, { value: "none", label: I18n.tr("Instant") }] }
         SliderRow { title: I18n.tr("Motion distance"); subtitle: I18n.tr("Travel distance for surface and page transitions"); icon: "open_in_full"; target: page.a; key: "effectDistance"; from: 0; to: 2; stepSize: 0.05; factor: 100; suffix: "%" }
@@ -128,6 +142,7 @@ Page {
     }
 
     Group {
+        pane: "timing"
         title: I18n.tr("Animation timing")
         SettingRow { title: I18n.tr("Base durations"); subtitle: I18n.tr("Milliseconds before global and area speed multipliers. Zero makes the effect instant."); icon: "timer" }
         Repeater {
@@ -139,7 +154,8 @@ Page {
                 subtitle: Math.round(Theme.motionTiming[modelData.key]) + " ms"
                 icon: "schedule"
                 FSlider {
-                    width: Math.round(220 * Theme.scale)
+                    width: Math.min(timing.controlWidth, Math.round(220 * Theme.scale))
+                    valueText: timing.subtitle
                     from: 0; to: 1500; stepSize: 10
                     accessibleName: timing.modelData.label
                     value: Theme.motionTiming[timing.modelData.key]
@@ -159,6 +175,7 @@ Page {
     }
 
     Group {
+        pane: "panels"
         title: I18n.tr("Effect for each panel")
         Repeater {
             model: [{ key: "control", label: I18n.tr("Quick settings") }, { key: "calendar", label: I18n.tr("Calendar") }, { key: "launcher", label: I18n.tr("Launcher") }, { key: "clipboard", label: I18n.tr("Clipboard") }, { key: "volume", label: I18n.tr("Volume") }]
@@ -183,10 +200,11 @@ Page {
     }
 
     Group {
+        pane: "surfaces"
         title: I18n.tr("Glass & surface effects")
         SliderRow { title: I18n.tr("Glass highlights"); icon: "light_mode"; target: page.a; key: "materialStrength"; from: 0; to: 1.5; stepSize: 0.05; factor: 100; suffix: "%" }
         SliderRow { title: I18n.tr("Frosted wallpaper"); subtitle: I18n.tr("Blurred wallpaper backing for glass panels and dock"); icon: "blur_on"; target: page.a; key: "glassFrost"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
     }
 
-    VisualizerSection {}
+    VisualizerSection { pane: "visualizer" }
 }

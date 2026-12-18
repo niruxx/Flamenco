@@ -8,8 +8,14 @@ import qs.Widgets
 
 // ufw / firewalld. Reads without root where possible; changes are queued and
 // applied together in a terminal with one sudo prompt.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "status", label: I18n.tr("Status") },
+        { value: "defaults", label: I18n.tr("Defaults"), available: page.backend === "ufw" },
+        { value: "rules", label: I18n.tr("Rules"), available: page.backend === "ufw" },
+        { value: "zones", label: I18n.tr("Zones"), available: page.backend === "firewalld" && page.running }
+    ]
     title: I18n.tr("Firewall")
     subtitle: I18n.tr("Detects ufw or firewalld. Changes are collected below and applied together; that step asks for your password in a terminal.")
 
@@ -125,6 +131,7 @@ Page {
 
     // ── status ──
     Group {
+        pane: "status"
         title: I18n.tr("Status")
 
         SettingRow {
@@ -166,7 +173,8 @@ Page {
 
     // ── ufw ──
     Group {
-        visible: page.backend === "ufw"
+        pane: "defaults"
+        eligible: page.backend === "ufw"
         title: I18n.tr("Defaults")
         SettingRow {
             title: I18n.tr("Incoming connections")
@@ -202,7 +210,8 @@ Page {
     }
 
     Group {
-        visible: page.backend === "ufw"
+        pane: "rules"
+        eligible: page.backend === "ufw"
         title: I18n.tr("Rules")
 
         SettingRow {
@@ -281,7 +290,8 @@ Page {
 
     // ── firewalld ──
     Group {
-        visible: page.backend === "firewalld" && page.running
+        pane: "zones"
+        eligible: page.backend === "firewalld" && page.running
         title: I18n.tr("Zones")
 
         SettingRow {
@@ -338,7 +348,8 @@ Page {
     }
 
     Group {
-        visible: page.backend === "firewalld" && page.running && (page.fwd.readable ?? false)
+        pane: "zones"
+        eligible: page.backend === "firewalld" && page.running && (page.fwd.readable ?? false)
         title: I18n.tr("Open in “") + page.zone + "”"
 
         Repeater {

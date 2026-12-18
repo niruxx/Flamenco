@@ -5,8 +5,13 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "at-login", label: I18n.tr("At login") },
+        { value: "add", label: I18n.tr("Add") },
+        { value: "hooks", label: I18n.tr("Hooks") }
+    ]
     title: I18n.tr("Auto-start")
     subtitle: I18n.tr("Apps and commands that start when you log in, from the standard XDG autostart folders.")
 
@@ -50,6 +55,7 @@ Page {
     }
 
     Group {
+        pane: "at-login"
         SwitchRow {
             title: I18n.tr("Start auto-start apps")
             subtitle: I18n.tr("Flamenco launches these at login. Turn off if systemd or another tool already does")
@@ -60,6 +66,7 @@ Page {
     }
 
     Group {
+        pane: "at-login"
         title: I18n.tr("At login")
         Repeater {
             model: page.entries
@@ -95,6 +102,7 @@ Page {
     }
 
     Group {
+        pane: "add"
         title: I18n.tr("Add")
         SettingRow {
             title: I18n.tr("An app")
@@ -149,6 +157,7 @@ Page {
     }
 
     Group {
+        pane: "hooks"
         title: I18n.tr("Hooks")
         FText {
             Layout.fillWidth: true

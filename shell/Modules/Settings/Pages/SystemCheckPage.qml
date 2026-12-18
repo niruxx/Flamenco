@@ -7,8 +7,13 @@ import qs.Services
 import qs.Widgets
 
 // Runs `flamenco doctor` and shows what's missing, with the command to install it.
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "checks", label: I18n.tr("Checks") },
+        { value: "logs", label: I18n.tr("Logs") },
+        { value: "monitoring", label: I18n.tr("Monitoring") }
+    ]
     title: I18n.tr("System check")
     subtitle: I18n.tr("Checks everything Flamenco uses. Required items must be fixed; the rest enable optional features.")
 
@@ -83,7 +88,8 @@ Page {
 
     // install command
     Group {
-        visible: page.install !== ""
+        pane: "checks"
+        eligible: page.install !== ""
         title: I18n.tr("Install what's missing")
         Rectangle {
             Layout.fillWidth: true
@@ -124,6 +130,7 @@ Page {
         model: page.categories
         Group {
             id: grp
+            pane: "checks"
             required property string modelData
             title: modelData
             Repeater {
@@ -146,6 +153,7 @@ Page {
     }
 
     Group {
+        pane: "logs"
         title: I18n.tr("Logs")
         SettingRow {
             title: I18n.tr("Shell log")
@@ -169,5 +177,5 @@ Page {
         }
     }
 
-    MonitorLevelsSection {}
+    MonitorLevelsSection { pane: "monitoring" }
 }

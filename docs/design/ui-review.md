@@ -72,11 +72,11 @@ Minimal motion uses fades for shared popouts and notification entrances, suppres
 Validation: 574 QML files pass the static checker; `git diff --check` passes. Evaluated the actual motion helper functions in 1,344 role/style/speed/area combinations, including disabled and invalid area settings. All durations were finite nonnegative integers, disabled settings returned zero, exits did not exceed entrances, and minimal mode suppressed spatial motion. This validates configuration math, not rendered frame pacing. Live checks still need to cover rapid open/close reversal, repeated tab switching, slow per-area overrides, drag tracking, and minimal/off settings under Quickshell. Some module-specific decorative/status effects retain their own timings.
 
 
-## Flamenco pill redesign and Effects settings
+## Flamenco layout and Effects settings
 
-Apply **Settings → Appearance → Layout presets → Flamenco** to use the redesigned layout. Applying the preset sets its bar, palette, panel, and visualizer choices; existing saved layouts are not silently replaced.
+New installations use **Flamenco** on first login. The preset in **Settings → Appearance → Layout** shares its defaults with the settings adapter. Saved configurations keep their visual settings when a layout is retired.
 
-The new Flamenco look combines floating bar islands, lavender on charcoal, tonal pill toggles with circular icon wells, large pill sliders, and centered quick-settings and calendar surfaces. Quick settings uses a focused two-column layout, a clearer heading, audio/brightness controls, and media. The compact calendar uses a centered clock/date hero, a roomier month grid, and shared pill navigation. Panel placement can be changed in Quick settings and Clock & Weather. Cards, Classic, editable Grid, and the wide calendar Hub remain available.
+The base layout combines floating bar sections, lavender on charcoal, compact two-column toggles and a tabbed calendar. Cards, Classic, the editable Grid and the wide calendar Hub remain available independently.
 
 Bloom entrances combine subtle scaling, fading, and a short vertical reveal for centered surfaces. The Effects page consolidates the old Appearance motion section, keeping its persisted settings compatible. It exposes:
 
@@ -96,24 +96,20 @@ These source and math checks do not render the new design. A live Quickshell ses
 
 ## Aero and Liquid Glass material redesign
 
-Reapply **Appearance → Layout presets → Frutiger Aero** or **Liquid Glass** to load the revised palettes, panel layouts, transparency, and motion choices. Switching presets resets glass parameters unless the chosen preset specifies them.
-
-Aero now uses luminous sky-and-water colors, green accents, broad lens reflections, translucent cards, a contoured bottom taskbar, an aquatic wave visualizer, and smooth Bloom entrances. Liquid Glass uses a cool pearl palette, finer layered rims, softened controls, a restrained menu bar, a floating magnifying dock, compact top-edge panels, and quieter crossfades. Both retain dark palette variants.
+Frutiger Aero and Liquid Glass are palettes in **Appearance → Colors**. Pair either with a finish in **Appearance → Surfaces**. The layout controls remain independent.
 
 Shared material rendering now includes clipped specular gradients, opposing edge reflections, inner contours, and subtle material finishes on cards and controls. Settings panels also carry the material treatment. Appearance and Effects expose **Glass highlights** and **Frosted wallpaper** controls.
 
-`GlassBackdrop.qml` provides a cropped and blurred wallpaper texture behind glass panels and the dock. It follows screen-specific wallpapers and fill mode; solid-color wallpapers skip image sampling. The source image decodes at reduced resolution, the crop texture matches the surface size, and loaders release the backing when the surface closes. This is a wallpaper-based frost effect, not a capture or blur of application windows. Compositor-provided blur is still requested by these presets where supported. See [Qt's ShaderEffectSource documentation](https://doc.qt.io/qt-6/qml-qtquick-shadereffectsource.html) for the cropped-texture approach.
+`GlassBackdrop.qml` provides a cropped and blurred wallpaper texture behind glass panels and the dock. It follows screen-specific wallpapers and fill mode; solid-color wallpapers skip image sampling. The source image decodes at reduced resolution, the crop texture matches the surface size, and loaders release the backing when the surface closes. This is a wallpaper-based frost effect, not a capture or blur of application windows. Compositor blur is a separate setting on supported systems. See [Qt's ShaderEffectSource documentation](https://doc.qt.io/qt-6/qml-qtquick-shadereffectsource.html) for the cropped-texture approach.
 
 Validation: **576 QML files** pass static checks and whitespace checks pass. The four revised palette variants have base text/surface contrast from **9.63:1 to 13.36:1**. Primary-button text at the modeled maximum vertical specular highlight remains **4.65:1 or higher** at default material strength. These measurements do not establish contrast over every wallpaper or user transparency setting. GPU rendering, multi-monitor crop alignment, and final visual quality still require a live Qt/Quickshell review.
 
 
-## Panel spacing, legacy layout, and placement
+## Panel spacing and placement
 
-The current **Flamenco** preset uses wider quick settings (560 logical pixels) and compact calendar (720), 125% panel spacing, taller quick-setting tiles, larger detail targets, and separated calendar navigation segments. Month cells and gaps grow with calendar spacing. Panels remain bounded by the screen and scroll when needed.
+Flamenco uses a 480-pixel Quick Settings panel with 100% spacing and a 720-pixel compact calendar with 125% spacing. These are logical sizes before UI scaling. Panels remain bounded by the screen and scroll when needed.
 
-**Flamenco 1.0** is a separate Appearance layout preset restoring the original neutral palette, framed top bar and screen frame, editable quick-settings grid, and wide calendar Hub. It retains current shared fixes and accessibility improvements; it is a layout restoration, not a source-code rollback. Saved grid customization is retained.
-
-Quick settings and Clock & Weather each offer independent placement: beside the bar button, screen center, top/bottom center, or any corner. Both default to the bar location again, and applying either Flamenco preset selects that location. Existing explicitly saved center placement stays unchanged until the user chooses another location or reapplies a preset. The calendar follows its originating bar button in both compact and Hub modes.
+Quick Settings and Clock & Weather each offer independent placement. Both open beside the bar button by default. The calendar follows its originating button in both compact and Hub modes.
 
 Each page also exposes **Button spacing** (100–160%). Clock & Weather adds **Compact panel width** (480–960 logical pixels); the existing Quick settings width control remains available. Placement is separate from bar alignment, which only applies to bar-relative quick settings.
 

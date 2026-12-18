@@ -4,8 +4,13 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "layout", label: I18n.tr("Layout") },
+        { value: "sections", label: I18n.tr("Sections"), available: page.q.style !== "grid" },
+        { value: "tiles", label: I18n.tr("Tiles"), available: page.q.style !== "grid" && page.q.sections?.tiles !== false }
+    ]
     title: I18n.tr("Quick settings")
     subtitle: I18n.tr("Where the quick settings panel opens, how wide it is, and what's in it.")
     readonly property var q: Settings.data.control
@@ -27,10 +32,11 @@ Page {
     }
 
     Group {
+        pane: "layout"
         title: I18n.tr("Look")
         ChoiceRow {
             title: I18n.tr("Style")
-            subtitle: page.q.style === "pills" ? I18n.tr("Soft tonal pills, large sliders, and a focused two-column layout") : page.q.style === "classic" ? I18n.tr("Icon beside the text, slim sliders") : page.q.style === "cards" ? I18n.tr("Icon on top, tinted when on, big sliders (like the dashboard)") : I18n.tr("Pill tiles in two columns, half or full width, that you arrange yourself")
+            subtitle: page.q.style === "pills" ? I18n.tr("Compact tiles with icons beside their labels") : page.q.style === "classic" ? I18n.tr("Icon beside the text, slim sliders") : page.q.style === "cards" ? I18n.tr("Icons above labels with a tinted background when active") : I18n.tr("Arrange half-width and full-width tiles in a grid")
             icon: "view_module"
             target: page.q
             key: "style"
@@ -38,9 +44,9 @@ Page {
             options: [{ value: "pills", label: I18n.tr("Pills"), icon: "view_agenda" }, { value: "grid", label: I18n.tr("Grid"), icon: "dashboard_customize" }, { value: "cards", label: I18n.tr("Cards"), icon: "grid_view" }, { value: "classic", label: I18n.tr("Classic"), icon: "view_list" }]
         }
         SettingRow {
-            visible: (page.q.style || "grid") === "grid"
+            visible: page.q.style === "grid"
             title: I18n.tr("Arranging the grid")
-            subtitle: I18n.tr("Press and hold any tile in quick settings: remove (−), make it half or full width, drag it, add widgets, then ✓. The tile choices below are for the Cards and Classic styles")
+            subtitle: I18n.tr("Press and hold a tile in Quick Settings to move, resize, add or remove tiles. Select ✓ to save.")
             icon: "touch_app"
             FButton {
                 text: I18n.tr("Reset the grid")
@@ -52,6 +58,7 @@ Page {
     }
 
     Group {
+        pane: "layout"
         title: I18n.tr("Panel position")
         DropdownRow {
             title: I18n.tr("Placement")
@@ -60,12 +67,13 @@ Page {
             key: "placement"
             options: [{ value: "bar", label: I18n.tr("By the bar button") }, { value: "center", label: I18n.tr("Screen center") }, { value: "top", label: I18n.tr("Top center") }, { value: "bottom", label: I18n.tr("Bottom center") }, { value: "top-left", label: I18n.tr("Top left") }, { value: "top-right", label: I18n.tr("Top right") }, { value: "bottom-left", label: I18n.tr("Bottom left") }, { value: "bottom-right", label: I18n.tr("Bottom right") }]
         }
-        SliderRow { title: I18n.tr("Button spacing"); subtitle: I18n.tr("More space between controls and larger button targets"); icon: "space_bar"; target: page.q; key: "panelSpacing"; from: 1; to: 1.6; stepSize: 0.05; factor: 100; suffix: "%" }
+        SliderRow { title: I18n.tr("Button spacing"); subtitle: I18n.tr("Space between tiles and around the panel"); icon: "space_bar"; target: page.q; key: "panelSpacing"; from: 1; to: 1.6; stepSize: 0.05; factor: 100; suffix: "%" }
 
     }
 
     Group {
-        title: I18n.tr("Placement")
+        pane: "layout"
+        title: I18n.tr("Size & alignment")
         ChoiceRow {
             title: I18n.tr("Bar alignment")
             subtitle: page.q.placement !== "bar" ? I18n.tr("Used when panel placement is By the bar") : page.q.align === "auto" ? I18n.tr("On the side of the bar where its button is") : ""
@@ -77,6 +85,7 @@ Page {
         }
         SliderRow { title: I18n.tr("Width"); icon: "width"; target: page.q; key: "width"; from: 340; to: 640; stepSize: 10; suffix: " px" }
         ChoiceRow {
+            visible: page.q.style !== "grid"
             title: I18n.tr("Tile columns")
             icon: "grid_view"
             target: page.q
@@ -86,6 +95,7 @@ Page {
     }
 
     Group {
+        pane: "sections"
         title: I18n.tr("Sections")
         Repeater {
             model: [{ k: "header", label: I18n.tr("Your name, uptime, and settings / lock / power buttons"), icon: "account_circle" },
@@ -105,8 +115,9 @@ Page {
     }
 
     Group {
+        pane: "tiles"
         title: I18n.tr("Tiles")
-        visible: (page.q.sections || {}).tiles !== false
+        eligible: (page.q.sections || {}).tiles !== false
         Repeater {
             model: page.rows
             SettingRow {

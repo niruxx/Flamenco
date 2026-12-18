@@ -3,10 +3,13 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Services
 import qs.Widgets
+import "PageContext.js" as PageContext
 
 // Label + description on the left, control on the right.
 Item {
     id: root
+    readonly property var settingsHost: PageContext.owner(root)
+    readonly property bool dense: settingsHost?.compactSettings ?? false
     property string title
     property string subtitle
     property string icon
@@ -37,7 +40,8 @@ Item {
     }
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(Math.round(64 * Theme.scale), lay.implicitHeight + Theme.sp3 * 2)
+    readonly property int inset: dense ? Theme.sp3 : Theme.sp4
+    implicitHeight: Math.max(Math.round((dense ? 50 : 64) * Theme.scale), lay.implicitHeight + (dense ? Theme.sp2 : Theme.sp3) * 2)
 
     // Settings search: scroll here and flash when this is what was searched for
     readonly property bool found: Panels.settingsFind !== "" && (Panels.settingsFind === root.title || I18n.tr(Panels.settingsFind) === root.title)
@@ -63,7 +67,8 @@ Item {
     Timer {
         id: revealSoon
         interval: 250
-        onTriggered: root.reveal()
+        onRunningChanged: if (running) PageContext.revealPane(root, root.settingsHost)
+        onTriggered: if (!root.dense || root.visible) root.reveal()
     }
 
     Rectangle {
@@ -93,22 +98,25 @@ Item {
     }
 
     // controls too wide to leave the text room (big buttons, high scaling) go under it
-    readonly property real iconW: root.icon !== "" ? Theme.iconSize + Theme.sp4 : 0
-    readonly property real controlWidth: Math.max(0, width - Theme.sp4 * 2 - iconW)
-    readonly property bool stacked: slot.childrenRect.width > 0 && root.width - Theme.sp4 * 2 - iconW - slot.childrenRect.width - Theme.sp4 < 240 * Theme.scale
+    readonly property real iconW: root.icon !== "" ? Theme.iconSize + inset : 0
+    readonly property real controlWidth: Math.max(0, width - inset * 2 - iconW)
+    // Keep small switches beside their labels even in narrow, scaled windows.
+    readonly property real labelSpace: controlWidth - slot.childrenRect.width - inset
+    readonly property real minimumLabelWidth: !dense ? 240 : slot.childrenRect.width <= 72 * Theme.scale ? 138 : 192
+    readonly property bool stacked: slot.childrenRect.width > 0 && labelSpace < minimumLabelWidth * Theme.scale
 
     ColumnLayout {
         id: lay
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: Theme.sp4
-        anchors.rightMargin: Theme.sp4
-        spacing: Theme.sp3
+        anchors.leftMargin: root.inset
+        anchors.rightMargin: root.inset
+        spacing: root.dense ? Theme.sp2 : Theme.sp3
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.sp4
+            spacing: root.inset
 
             FIcon {
                 visible: root.icon !== ""

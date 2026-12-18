@@ -5,8 +5,15 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "colors", label: I18n.tr("Colors") },
+        { value: "general", label: I18n.tr("General") },
+        { value: "styles", label: I18n.tr("Styles") },
+        { value: "qt", label: I18n.tr("Qt") },
+        { value: "gtk", label: I18n.tr("GTK") }
+    ]
     title: I18n.tr("App Theming")
     subtitle: I18n.tr("Style Qt and GTK applications, terminals and more with the shell palette. Flamenco writes qt5ct/qt6ct color schemes and stylesheets, a KDE color scheme, GTK 3/4 CSS, and color files for the other apps you pick. Your own files are backed up before the first change.")
     readonly property var o: Settings.data.apps
@@ -39,6 +46,7 @@ Page {
 
     // ── which look apps get: the shell's, or a desktop's own defaults ──
     Group {
+        pane: "colors"
         title: I18n.tr("Color scheme")
         Item {
             Layout.fillWidth: true
@@ -109,6 +117,7 @@ Page {
 
     // live preview of the generated widget style
     Group {
+        pane: "colors"
         title: I18n.tr("Preview")
         Rectangle {
             Layout.fillWidth: true
@@ -170,6 +179,7 @@ Page {
     }
 
     Group {
+        pane: "general"
         title: I18n.tr("General")
         SwitchRow { title: I18n.tr("Apply automatically"); subtitle: I18n.tr("Re-theme apps whenever the palette or these options change"); icon: "autorenew"; target: page.o; key: "autoApply" }
         SwitchRow { title: I18n.tr("Sync fonts"); subtitle: I18n.tr("Use the shell's interface and monospace fonts in apps"); icon: "font_download"; target: page.o; key: "syncFonts" }
@@ -205,6 +215,7 @@ Page {
     }
 
     Group {
+        pane: "general"
         title: I18n.tr("Other apps")
         SettingRow {
             title: I18n.tr("Terminals, launchers, browsers and more")
@@ -244,6 +255,7 @@ Page {
     }
 
     Group {
+        pane: "styles"
         title: I18n.tr("Stylesheet options (Qt + GTK)")
         SwitchRow { title: I18n.tr("Match shell roundness"); icon: "rounded_corner"; target: page.o; key: "matchRoundness" }
         SliderRow { visible: !page.o.matchRoundness; title: I18n.tr("Widget corner radius"); icon: "crop_square"; target: page.o; key: "radius"; from: 0; to: 20; stepSize: 1; suffix: "px" }
@@ -266,15 +278,17 @@ Page {
     }
 
     Group {
+        pane: "qt"
         title: I18n.tr("Qt applications")
         SwitchRow { title: I18n.tr("Theme Qt apps"); subtitle: I18n.tr("Writes qt5ct + qt6ct configs. Requires QT_QPA_PLATFORMTHEME=qt6ct (see `flamenco doctor`)."); icon: "widgets"; target: page.o; key: "qt" }
         DropdownRow {
             visible: page.o.qt
             title: I18n.tr("Widget style")
-            subtitle: I18n.tr("Installed Qt 6 styles. Fusion takes the generated stylesheet best.")
+            subtitle: page.o.qtStyle === "Breeze" && !page.inst.qtStyles.includes("Breeze") ? I18n.tr("Install the Breeze Qt style to use it in Qt apps.") : ""
             icon: "style"
             target: page.o
             key: "qtStyle"
+            placeholder: page.o.qtStyle
             options: page.inst.qtStyles
         }
         DropdownRow {
@@ -291,7 +305,8 @@ Page {
     }
 
     Group {
-        visible: page.o.qt
+        pane: "qt"
+        eligible: page.o.qt
         title: I18n.tr("Custom QSS")
         CodeEditor {
             target: page.o
@@ -301,6 +316,7 @@ Page {
     }
 
     Group {
+        pane: "gtk"
         title: I18n.tr("GTK applications")
         SwitchRow { title: I18n.tr("Theme GTK apps"); subtitle: I18n.tr("Writes ~/.config/gtk-3.0 and gtk-4.0 gtk.css and sets the dark/light preference"); icon: "widgets"; target: page.o; key: "gtk" }
         DropdownRow {
@@ -318,7 +334,8 @@ Page {
     }
 
     Group {
-        visible: page.o.gtk
+        pane: "gtk"
+        eligible: page.o.gtk
         title: I18n.tr("Custom GTK CSS")
         CodeEditor {
             target: page.o

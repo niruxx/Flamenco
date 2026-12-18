@@ -8,8 +8,9 @@ SettingRow {
     property var options: []
     property int segWidth: 96
     signal edited
-    FSegmented {
-        implicitWidth: root.options.length * root.segWidth
+    PanePicker {
+        allowMenu: root.dense
+        implicitWidth: Math.min(root.controlWidth, root.options.length * root.segWidth)
         options: root.options
         current: root.target[root.key]
         onSelected: v => {

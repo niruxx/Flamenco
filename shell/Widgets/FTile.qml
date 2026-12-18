@@ -30,16 +30,15 @@ Rectangle {
     property bool active: false
     property bool hasDetails: false
     property color tint: Theme.accent
-    readonly property real spacingScale: Math.max(1, Math.min(1.6, Settings.data.control.panelSpacing ?? 1))
     readonly property bool pills: Settings.data.control.style === "pills"
-    readonly property bool cards: (Settings.data.control.style || "cards") === "cards"
+    readonly property bool cards: Settings.data.control.style === "cards"
 
     signal clicked
     signal detailsClicked
 
-    implicitHeight: Math.round((cards ? 104 : pills ? 76 : 64) * Theme.scale * spacingScale)
+    implicitHeight: Math.round((cards ? 88 : 56) * Theme.scale)
     implicitWidth: 180
-    radius: pills ? height / 2 : main.pressed ? Theme.rMd : cards ? Theme.rLg : active ? Theme.rLg : Theme.rMd
+    radius: main.pressed ? Theme.rSm : Theme.rLg
     color: active ? (pills ? Theme.accentContainer : cards ? tint : Theme.accent) : Theme.controlSurface
     scale: main.pressed && Theme.spatialMotion() ? 0.98 : 1
 
@@ -55,19 +54,19 @@ Rectangle {
     RowLayout {
         visible: !root.cards
         anchors.fill: parent
-        anchors.leftMargin: Theme.sp3
+        anchors.leftMargin: Theme.sp2
         anchors.rightMargin: 6
-        spacing: Theme.sp3
+        spacing: Theme.sp2
 
         Rectangle {
-            Layout.preferredWidth: root.pills ? Math.round(40 * Theme.scale) : Math.round(22 * Theme.scale)
-            Layout.preferredHeight: width
-            radius: width / 2
+            Layout.preferredWidth: root.pills ? Math.round(32 * Theme.scale) : Theme.iconSize
+            Layout.preferredHeight: Layout.preferredWidth
+            radius: Theme.rMd
             color: root.pills ? Theme.alpha(root.fg, root.active ? 0.12 : 0.06) : "transparent"
             FIcon {
                 anchors.centerIn: parent
                 icon: root.icon
-                size: Math.round(22 * Theme.scale)
+                size: Math.round(18 * Theme.scale)
                 fill: root.active ? 1 : 0
                 color: root.fg
             }
@@ -75,10 +74,12 @@ Rectangle {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 0
+            Layout.minimumWidth: 0
+            spacing: 1
 
             FText {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 text: root.title
                 color: root.fg
                 font.weight: Font.DemiBold
@@ -90,7 +91,7 @@ Rectangle {
                 text: root.subtitle
                 color: root.fg
                 opacity: 0.75
-                font.pixelSize: Theme.fsMd
+                font.pixelSize: Theme.fsSm
                 elide: Text.ElideRight
             }
         }
@@ -99,7 +100,7 @@ Rectangle {
             visible: root.hasDetails
             icon: "chevron_right"
             accessibleName: root.title + " · " + I18n.tr("Details")
-            size: Math.round(34 * Theme.scale)
+            size: Math.round(30 * Theme.scale)
             iconColor: root.fg
             onClicked: root.detailsClicked()
             z: 3
@@ -110,15 +111,15 @@ Rectangle {
     ColumnLayout {
         visible: root.cards
         anchors.fill: parent
-        anchors.leftMargin: Theme.sp4
-        anchors.rightMargin: Theme.sp4
-        anchors.topMargin: Theme.sp3
-        anchors.bottomMargin: Theme.sp3
+        anchors.leftMargin: Theme.sp3
+        anchors.rightMargin: Theme.sp3
+        anchors.topMargin: Theme.sp2
+        anchors.bottomMargin: Theme.sp2
         spacing: 3
 
         FIcon {
             icon: root.icon
-            size: Math.round(22 * Theme.scale)
+            size: Math.round(18 * Theme.scale)
             fill: root.active ? 1 : 0
             color: root.active ? root.fg : root.tint
         }
@@ -147,7 +148,7 @@ Rectangle {
         anchors.margins: 4
         icon: "chevron_right"
             accessibleName: root.title + " · " + I18n.tr("Details")
-        size: Math.round(34 * Theme.scale)
+        size: Math.round(30 * Theme.scale)
         iconColor: root.fg
         onClicked: root.detailsClicked()
         z: 3

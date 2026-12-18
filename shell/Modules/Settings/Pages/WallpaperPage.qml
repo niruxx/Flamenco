@@ -7,12 +7,19 @@ import qs.Services
 import qs.Widgets
 import qs.Modules.WallpaperPicker
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "library", label: I18n.tr("Library") },
+        { value: "switcher", label: I18n.tr("Switcher") },
+        { value: "colors", label: I18n.tr("Colors") },
+        { value: "live-wallpapers", label: I18n.tr("Live wallpapers") }
+    ]
     title: I18n.tr("Wallpaper")
     readonly property var w: Settings.data.wallpaper
 
     Group {
+        pane: "switcher"
         title: I18n.tr("Switcher")
         ChoiceRow {
             title: I18n.tr("Style")
@@ -38,6 +45,7 @@ Page {
     }
 
     Group {
+        pane: "switcher"
         SettingRow {
             title: I18n.tr("Folder")
             subtitle: Wallpapers.status === "missing" ? I18n.tr("Folder not found") : Wallpapers.scanning ? I18n.tr("Scanning…") : Wallpapers.files.length + " wallpapers (including subfolders)" + (Wallpapers.liveCount ? ", " + Wallpapers.liveCount + " live" : "")
@@ -101,6 +109,7 @@ Page {
     }
 
     Group {
+        pane: "colors"
         title: I18n.tr("Color and mode")
         SwitchRow {
             title: I18n.tr("A plain color instead of a picture")
@@ -163,9 +172,10 @@ Page {
     // which screen the library below sets, in per-screen mode
     property string target: ""
 
-    LiveSection {}
+    LiveSection { pane: "live-wallpapers" }
 
     Group {
+        pane: "library"
         title: I18n.tr("Screens")
         SwitchRow {
             title: I18n.tr("A different wallpaper on each screen")
@@ -246,6 +256,7 @@ Page {
     }
 
     Group {
+        pane: "library"
         title: page.w.perScreen ? I18n.tr("Library · ") + (page.target ? "for " + page.target : "for every screen") : I18n.tr("Library")
         SettingRow {
             visible: page.w.perScreen

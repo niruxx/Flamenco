@@ -5,17 +5,25 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "general", label: I18n.tr("General") },
+        { value: "app-rules", label: I18n.tr("App rules") },
+        { value: "pop-ups", label: I18n.tr("Pop-ups") },
+        { value: "devices", label: I18n.tr("Devices") },
+        { value: "history", label: I18n.tr("History") }
+    ]
     title: I18n.tr("Notifications")
     readonly property var n: Settings.data.notifications
 
     Group {
+        pane: "general"
         title: I18n.tr("Shown by")
         ChoiceRow {
             title: I18n.tr("Notification daemon")
             subtitle: page.n.backend === "mako"
-                ? (Mako.found ? "mako, in your theme's colors, fonts and corners, at the position and timeout below. Do Not Disturb follows Flamenco's switch. There's no history panel with mako: the bell brings the last notification back (middle-click clears them)"
+                ? (Mako.found ? "mako, in your theme's colors, fonts and corners, with the position and timeout from Pop-ups. Do Not Disturb follows Flamenco's switch. There's no history panel with mako: the bell brings the last notification back (middle-click clears them)"
                     : "mako isn't installed, so Flamenco keeps showing notifications (Settings → System check)")
                 : "Flamenco's own: popups, a history panel or shade, actions and images"
             icon: "notifications"
@@ -38,6 +46,7 @@ Page {
     }
 
     Group {
+        pane: "general"
         SwitchRow { title: I18n.tr("Show popups"); icon: "notifications_active"; target: page.n; key: "popups" }
         SwitchRow { title: I18n.tr("Do not disturb"); subtitle: I18n.tr("Only critical notifications pop up"); icon: "do_not_disturb_on"; target: page.n; key: "dnd" }
         ChoiceRow {
@@ -51,9 +60,10 @@ Page {
         SliderRow { title: I18n.tr("Popup timeout"); icon: "timer"; target: page.n; key: "timeout"; from: 2; to: 20; stepSize: 1; suffix: "s" }
     }
 
-    NotificationRulesSection {}
+    NotificationRulesSection { pane: "app-rules" }
 
     Group {
+        pane: "pop-ups"
         title: I18n.tr("Toasts")
         SwitchRow {
             title: I18n.tr("Show what changed")
@@ -85,6 +95,7 @@ Page {
     }
 
     Group {
+        pane: "devices"
         title: I18n.tr("Devices")
         SwitchRow {
             title: I18n.tr("Plugging in and taking out")
@@ -122,6 +133,7 @@ Page {
     }
 
     Group {
+        pane: "history"
         id: center
         title: I18n.tr("Notification center")
         readonly property var b: Settings.data.bar
@@ -186,12 +198,14 @@ Page {
     }
 
     Group {
+        pane: "pop-ups"
         title: I18n.tr("On-screen display")
         SwitchRow { title: I18n.tr("Volume & brightness OSD"); icon: "tune"; target: Settings.data.osd; key: "enabled" }
         ChoiceRow { title: I18n.tr("Position"); icon: "vertical_align_bottom"; target: Settings.data.osd; key: "position"; options: [{ value: "top", label: I18n.tr("Top") }, { value: "bottom", label: I18n.tr("Bottom") }] }
     }
 
     Group {
+        pane: "history"
         title: I18n.tr("History")
         SettingRow {
             title: Notifs.history.count + " notifications stored"

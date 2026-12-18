@@ -41,6 +41,7 @@ optdepends=(
     'wl-clipboard: copy from launcher / clipboard'
     'gammastep: night light'
     'qt5ct: theme Qt 5 apps'
+    'breeze: default Qt widget style'
     'qt6ct: theme Qt 6 apps'
     'xdg-desktop-portal-wlr: lightweight screen sharing'
     'xdg-desktop-portal-hyprland: native Hyprland screen sharing'

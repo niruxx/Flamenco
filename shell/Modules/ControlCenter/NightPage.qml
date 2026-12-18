@@ -46,6 +46,7 @@ DetailPage {
         Layout.fillWidth: true
         icon: "thermostat"
         // left warm, right neutral: the slider runs 2000 → 6000 K
+        valueText: page.n.temperature + " K"
         value: (page.n.temperature - 2000) / 4000
         from: "#ff8a3d"
         to: "#ffe0b8"
@@ -55,6 +56,7 @@ DetailPage {
     FPillSlider {
         Layout.fillWidth: true
         icon: "brightness_low"
+        valueText: Math.round((page.n.brightness ?? 1) * 100) + "%"
         value: ((page.n.brightness ?? 1) - 0.5) / 0.5
         from: Theme.accent2
         to: Theme.accent

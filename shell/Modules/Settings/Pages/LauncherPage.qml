@@ -4,13 +4,19 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "launcher", label: I18n.tr("Launcher") },
+        { value: "search", label: I18n.tr("Search") },
+        { value: "clipboard", label: I18n.tr("Clipboard") }
+    ]
     title: I18n.tr("Launcher")
     subtitle: I18n.tr("Type  =  for the calculator,  >  to run a command,  ;  to search clipboard history,  /  for files. Searching also finds open windows, settings and session actions.")
     readonly property var l: Settings.data.launcher
 
     Group {
+        pane: "launcher"
         title: I18n.tr("Launcher app")
         ChoiceRow {
             title: I18n.tr("Open apps with")
@@ -38,6 +44,7 @@ Page {
     }
 
     Group {
+        pane: "launcher"
         title: I18n.tr("Placement")
         DropdownRow {
             title: I18n.tr("Position")
@@ -70,6 +77,7 @@ Page {
     }
 
     Group {
+        pane: "search"
         title: I18n.tr("Search")
         ChoiceRow {
             title: I18n.tr("View")
@@ -103,6 +111,7 @@ Page {
     }
 
     Group {
+        pane: "search"
         title: I18n.tr("Behaviour")
         SliderRow { title: I18n.tr("Visible results"); icon: "format_list_numbered"; target: page.l; key: "maxResults"; from: 4; to: 14; stepSize: 1 }
         SwitchRow { title: I18n.tr("Calculator"); icon: "calculate"; target: page.l; key: "calculator" }
@@ -113,6 +122,7 @@ Page {
     }
 
     Group {
+        pane: "clipboard"
         title: I18n.tr("Clipboard history")
         SettingRow {
             title: !Clipboard.available ? I18n.tr("Needs cliphist and wl-clipboard") : Clipboard.othersWatching ? I18n.tr("Recorded by something else") : Clipboard.watching ? I18n.tr("Recording") : I18n.tr("Off")

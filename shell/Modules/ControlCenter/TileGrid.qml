@@ -88,8 +88,8 @@ Item {
     readonly property var missing: Object.keys(catalog).filter(id => !draft.some(t => t.id === id))
 
     // ── layout: two columns, a full-width tile starts a row of its own ──
-    readonly property int gap: Theme.gap
-    readonly property int tileH: Math.round(62 * Theme.scale)
+    readonly property int gap: Math.round(Theme.gap * (qs.panelSpacing ?? 1))
+    readonly property int tileH: Math.round(56 * Theme.scale)
     readonly property int columns: width < 360 * Theme.scale ? 1 : 2
     readonly property real colW: Math.max(0, (width - gap * (columns - 1)) / columns)
     readonly property var slots: {
@@ -168,7 +168,7 @@ Item {
             Rectangle {
                 visible: root.editing
                 anchors.fill: parent
-                radius: height / 2
+                radius: Theme.rLg
                 color: Theme.alpha(Theme.bg, 0.25)
                 border.width: 2
                 border.color: Theme.alpha(Theme.accent, cell.dragging ? 1 : 0.6)
@@ -273,7 +273,7 @@ Item {
         property bool hasDetail: false
         signal clicked
         signal detail
-        radius: height / 2
+        radius: Theme.rLg
         color: on ? Theme.accentContainer : Theme.surfaceHigh
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
@@ -304,12 +304,12 @@ Item {
             anchors.rightMargin: pill.hasDetail ? Theme.sp1 : Theme.sp3
             spacing: Theme.sp2
             Rectangle {
-                Layout.preferredWidth: pill.height - 16
-                Layout.preferredHeight: pill.height - 16
-                radius: width / 2
+                Layout.preferredWidth: Math.round(32 * Theme.scale)
+                Layout.preferredHeight: Math.round(32 * Theme.scale)
+                radius: Theme.rMd
                 color: pill.on ? Theme.accent : Theme.alpha(Theme.text, 0.08)
                 Behavior on color { CAnim {} }
-                FIcon { anchors.centerIn: parent; icon: pill.icon; size: 20; fill: pill.on ? 1 : 0; color: pill.on ? Theme.onAccent : Theme.text }
+                FIcon { anchors.centerIn: parent; icon: pill.icon; size: Math.round(18 * Theme.scale); fill: pill.on ? 1 : 0; color: pill.on ? Theme.onAccent : Theme.text }
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -334,7 +334,7 @@ Item {
     Component {
         id: profileC
         Rectangle {
-            radius: height / 2
+            radius: Theme.rLg
             color: Theme.alpha(Theme.text, 0.06)
             RowLayout {
                 anchors.fill: parent
@@ -342,7 +342,7 @@ Item {
                 anchors.rightMargin: 12
                 spacing: 10
                 Avatar {
-                    size: root.tileH - 12
+                    size: Math.round(36 * Theme.scale)
                     path: Settings.data.general.avatar ? Paths.expand(Settings.data.general.avatar) : (Users.self?.avatar ?? "")
                     name: Users.fullName
                 }
@@ -359,22 +359,22 @@ Item {
     Component {
         id: actionsC
         Rectangle {
-            radius: height / 2
+            radius: Theme.rLg
             color: Theme.alpha(Theme.text, 0.06)
             RowLayout {
                 anchors.centerIn: parent
                 spacing: 6
-                FIconButton { icon: "settings"; size: root.tileH - 18; flat: false; onClicked: Panels.openSettings("") }
+                FIconButton { icon: "settings"; size: Math.round(34 * Theme.scale); flat: false; onClicked: Panels.openSettings("") }
                 FIconButton {
                     icon: "lock"
-                    size: root.tileH - 18
+                    size: Math.round(34 * Theme.scale)
                     flat: false
                     onClicked: {
                         Panels.close();
                         Quickshell.execDetached([Paths.bin, "lock"]);
                     }
                 }
-                FIconButton { icon: "power_settings_new"; size: root.tileH - 18; flat: false; iconColor: Theme.error; onClicked: Panels.open("power", Panels.screen) }
+                FIconButton { icon: "power_settings_new"; size: Math.round(34 * Theme.scale); flat: false; iconColor: Theme.error; onClicked: Panels.open("power", Panels.screen) }
             }
         }
     }
@@ -656,7 +656,7 @@ Item {
     Component {
         id: mediaC
         Rectangle {
-            radius: height / 2
+            radius: Theme.rLg
             color: Theme.alpha(Theme.text, 0.06)
             RowLayout {
                 anchors.fill: parent

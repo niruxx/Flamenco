@@ -13,7 +13,7 @@ Variants {
         id: panel
         name: "control"
         placement: Settings.data.control.placement || "bar"
-        cardPadding: Math.round(Theme.sp5 * panel.spacingScale)
+        cardPadding: Math.round(Theme.sp4 * panel.spacingScale)
         hAlign: Settings.data.control.align === "auto" ? "right" : Settings.data.control.align
         followOrigin: Settings.data.control.align === "auto"
         cardWidth: Math.round(Math.max(340, Settings.data.control.width) * Theme.scale)
@@ -22,7 +22,7 @@ Variants {
         readonly property real spacingScale: Math.max(1, Math.min(1.6, Settings.data.control.panelSpacing ?? 1))
         readonly property var qs: Settings.data.control
         // the grid: pill tiles, editable by pressing and holding (TileGrid)
-        readonly property bool grid: (qs.style || "grid") === "grid"
+        readonly property bool grid: qs.style === "grid"
         readonly property var allTiles: ["wifi", "bluetooth", "dnd", "night", "caffeine", "power", "vpn", "dark", "record", "widgets", "wallpaper"]
         readonly property var tileIds: {
             const ids = (qs.tiles && qs.tiles.length ? qs.tiles : allTiles).filter(t => allTiles.includes(t));
@@ -72,9 +72,10 @@ Variants {
                     GridLayout {
                         visible: !panel.grid && panel.qs.sections.tiles !== false
                         Layout.fillWidth: true
-                        columns: Math.max(1, Math.min(panel.qs.columns || 2, Math.floor((width + Theme.gap) / (150 * Theme.scale + Theme.gap))))
-                        rowSpacing: Math.round(Theme.sp3 * panel.spacingScale)
-                        columnSpacing: Math.round(Theme.sp3 * panel.spacingScale)
+                        uniformCellWidths: true
+                        columns: Math.max(1, Math.min(panel.qs.columns || 2, Math.floor((width + columnSpacing) / (166 * Theme.scale + columnSpacing))))
+                        rowSpacing: Math.round(Theme.sp2 * panel.spacingScale)
+                        columnSpacing: Math.round(Theme.sp2 * panel.spacingScale)
 
                         // tiles in the order chosen in Settings → Quick settings
                         Repeater {
@@ -82,6 +83,8 @@ Variants {
                             Loader {
                                 required property string modelData
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
                                 sourceComponent: panel.tileComps[modelData] ?? null
                             }
                         }

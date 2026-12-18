@@ -87,7 +87,10 @@ Singleton {
     readonly property color text: role("text")
     readonly property color textDim: role("textDim")
     readonly property color accent: role("accent")
-    readonly property color onAccent: role("onAccent")
+    // Qt can interpret a binding named onX as a signal handler. Keep the
+    // public names as aliases so foreground colors follow palette changes.
+    readonly property color accentText: role("onAccent")
+    readonly property alias onAccent: root.accentText
     readonly property color accent2: role("accent2")
     readonly property color accent3: role("accent3")
     readonly property color error: role("error")
@@ -99,7 +102,8 @@ Singleton {
 
     // Tonal containers keep selected controls quieter than primary actions.
     readonly property color accentContainer: mix(surfaceHigh, accent, dark ? 0.24 : 0.16)
-    readonly property color onAccentContainer: contrast(text, accentContainer) >= 4.5 ? text : onColor(accentContainer)
+    readonly property color containerText: contrast(text, accentContainer) >= 4.5 ? text : onColor(accentContainer)
+    readonly property alias onAccentContainer: root.containerText
 
     // Choose the foreground against the actual fill, including custom tile tints.
     function onColor(fill) {
@@ -153,11 +157,11 @@ Singleton {
     // radii and spacing grow with the UI scale, like the text, so a bigger UI
     // keeps its proportions instead of crowding (they used to stay fixed)
     readonly property real round: Math.max(0, a.roundness)
-    readonly property int rXs: Math.round(6 * round * scale)
-    readonly property int rSm: Math.round(10 * round * scale)
-    readonly property int rMd: Math.round(16 * round * scale)
-    readonly property int rLg: Math.round(22 * round * scale)
-    readonly property int rXl: Math.round(30 * round * scale)
+    readonly property int rXs: Math.round(2 * round * scale)
+    readonly property int rSm: Math.round(5 * round * scale)
+    readonly property int rMd: Math.round(8 * round * scale)
+    readonly property int rLg: Math.round(12 * round * scale)
+    readonly property int rXl: Math.round(16 * round * scale)
 
     readonly property int controlHeight: Math.round(40 * scale)
     readonly property int fieldHeight: Math.round(44 * scale)

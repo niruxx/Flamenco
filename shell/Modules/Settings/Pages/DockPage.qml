@@ -5,8 +5,13 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "position", label: I18n.tr("Position") },
+        { value: "size-style", label: I18n.tr("Size & style") },
+        { value: "pinned-apps", label: I18n.tr("Pinned apps") }
+    ]
     title: I18n.tr("Dock")
     subtitle: I18n.tr("Left-click focuses an app (again to cycle its windows), middle-click opens a new window, right-click opens a menu (move to a workspace, pin, close, force quit…). Changes show right away.")
     readonly property var d: Settings.data.dock
@@ -14,6 +19,7 @@ Page {
     readonly property var pinnable: Apps.all.filter(e => !d.pinned.includes(e.id)).map(e => ({ value: e.id, label: e.name }))
 
     Group {
+        pane: "position"
         SwitchRow { title: I18n.tr("Show dock"); icon: "dock_to_bottom"; target: page.d; key: "enabled" }
         ChoiceRow {
             title: I18n.tr("Style")
@@ -76,6 +82,7 @@ Page {
     }
 
     Group {
+        pane: "position"
         title: I18n.tr("Hiding")
         SwitchRow { title: I18n.tr("Auto-hide"); subtitle: I18n.tr("Hidden until the pointer touches the screen edge"); icon: "visibility_off"; target: page.d; key: "autoHide" }
         SliderRow { visible: page.d.autoHide; title: I18n.tr("Reveal edge"); subtitle: I18n.tr("How close to the edge the pointer has to be"); icon: "vertical_align_bottom"; target: page.d; key: "revealSize"; from: 2; to: 24; stepSize: 1; suffix: " px" }
@@ -83,6 +90,7 @@ Page {
     }
 
     Group {
+        pane: "size-style"
         title: I18n.tr("Size")
         SliderRow { title: I18n.tr("Icon size"); icon: "photo_size_select_large"; target: page.d; key: "iconSize"; from: 24; to: 96; stepSize: 2; suffix: " px" }
         SliderRow { title: I18n.tr("Icon spacing"); icon: "space_bar"; target: page.d; key: "spacing"; from: 0; to: 24; stepSize: 1; suffix: " px" }
@@ -91,6 +99,7 @@ Page {
     }
 
     Group {
+        pane: "size-style"
         title: I18n.tr("Look")
         SliderRow { visible: page.d.style !== "unity"; title: I18n.tr("Distance from the edge"); subtitle: I18n.tr("0 sits flush against the screen edge"); icon: "border_bottom"; target: page.d; key: "margin"; from: 0; to: 48; stepSize: 1; suffix: " px" }
         SliderRow { title: I18n.tr("Tint icons"); subtitle: page.d.tint > 0 ? I18n.tr("Toward the accent color, so they match the theme") : I18n.tr("As the icon theme draws them"); icon: "colors"; target: page.d; key: "tint"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
@@ -100,6 +109,7 @@ Page {
     }
 
     Group {
+        pane: "pinned-apps"
         title: I18n.tr("Pinned apps")
 
         Repeater {

@@ -31,7 +31,7 @@ Rectangle {
 
     implicitHeight: Theme.controlHeight
     implicitWidth: row.implicitWidth + Theme.sp5 * 2
-    radius: sl.pressed ? Theme.rSm : height / 2
+    radius: sl.pressed ? Theme.rSm : Theme.rMd
     color: variant === "filled" ? Theme.accent : variant === "tonal" ? Theme.accentContainer : "transparent"
     border.width: variant === "outlined" ? 1 : 0
     border.color: Theme.border

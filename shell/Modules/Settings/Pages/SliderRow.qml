@@ -14,7 +14,8 @@ SettingRow {
     property real factor: 1
     signal edited
     FSlider {
-        width: 260
+        width: Math.min(root.controlWidth, Math.round(260 * Theme.scale))
+        accessibleName: root.title
         from: root.from
         to: root.to
         stepSize: root.stepSize

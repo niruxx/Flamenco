@@ -8,7 +8,7 @@ import qs.Widgets
 Page {
     id: page
     title: I18n.tr("Appearance")
-    subtitle: I18n.tr("Colors, shape and motion for the shell. The palette is also pushed to Qt and GTK apps (see App Theming).")
+    subtitle: I18n.tr("Choose a palette, adjust surfaces and spacing, or change fonts and motion.")
     readonly property var a: Settings.data.appearance
     readonly property var customLayouts: a.customLayouts || []
     property string customName: ""
@@ -16,7 +16,7 @@ Page {
     property string importPath: ""
     property var exportingLayout: null
 
-    Component.onCompleted: Sounds.load()
+    Component.onCompleted: { Sounds.load(); Qt.callLater(page.showMatch); }
 
     readonly property var accents: ["#ff5d73", "#ff8a4c", "#f5c542", "#7bd88f", "#3ec7c2", "#5b9cff", "#9b7bff", "#f272c8"]
 
@@ -32,13 +32,12 @@ Page {
     }
 
     function copyJson(v) { return JSON.parse(JSON.stringify(v)); }
-    function captureLayout(name, id) {
+    function captureLayout() {
         const d = Settings.data;
-        const appearanceKeys = ["palette", "screenFrame", "frameWidth", "frameRadius", "mode", "roundness", "panelOpacity", "uiOpacity", "barOpacity", "popupOpacity", "switcherOpacity", "settingsOpacity", "blur", "materialStrength", "glassFrost", "finish", "blendPanels", "shadows", "motionStyle", "panelEffect", "pageEffect", "accentOverride"];
-        const layout = { id, name };
-        for (const section of ["appearance", "bar", "dock", "launcher", "notifications", "control", "dashboard", "visualizer"]) {
+        const layout = {};
+        for (const section of LayoutPresets.sections) {
             layout[section] = {};
-            const keys = section === "appearance" ? appearanceKeys : Object.keys(d[section]);
+            const keys = section === "appearance" ? LayoutPresets.appearanceKeys : Object.keys(d[section]);
             for (const key of keys)
                 if (d[section][key] !== undefined)
                     layout[section][key] = copyJson(d[section][key]);
@@ -50,14 +49,12 @@ Page {
         if (!cleanName) { customStatus = I18n.tr("Enter a name for this layout."); return false; }
         const id = "custom-" + Date.now().toString(36);
         const layout = { id, name: cleanName };
-        const sections = ["appearance", "bar", "dock", "launcher", "notifications", "control", "dashboard", "visualizer"];
-        const appearanceKeys = ["palette", "screenFrame", "frameWidth", "frameRadius", "mode", "roundness", "panelOpacity", "uiOpacity", "barOpacity", "popupOpacity", "switcherOpacity", "settingsOpacity", "blur", "materialStrength", "glassFrost", "finish", "blendPanels", "shadows", "motionStyle", "panelEffect", "pageEffect", "accentOverride"];
-        for (const section of sections) {
+        for (const section of LayoutPresets.sections) {
             const input = data?.[section];
             if (!input || typeof input !== "object" || Array.isArray(input)) continue;
             layout[section] = {};
             for (const key of Object.keys(input)) {
-                if (key === "__proto__" || (section === "appearance" && !appearanceKeys.includes(key))) continue;
+                if (key === "__proto__" || (section === "appearance" && !LayoutPresets.appearanceKeys.includes(key))) continue;
                 if (section !== "appearance" && Settings.data[section][key] === undefined) continue;
                 layout[section][key] = copyJson(input[key]);
             }
@@ -68,7 +65,7 @@ Page {
         return true;
     }
     function saveCustomLayout() {
-        if (addCustomLayout(customName, captureLayout(customName, ""))) customName = "";
+        if (addCustomLayout(customName, captureLayout())) customName = "";
     }
     function renameCustomLayout(id, name) {
         const cleanName = String(name || "").trim().slice(0, 48);
@@ -78,9 +75,10 @@ Page {
     }
     function deleteCustomLayout(id) {
         a.customLayouts = customLayouts.filter(layout => layout.id !== id);
+        if (a.layoutPreset === id)
+            a.layoutPreset = "";
         customStatus = I18n.tr("Layout deleted.");
     }
-    function applyCustomLayout(layout) { applyPreset(layout); }
     function importLayout(path) {
         importPath = path;
         Qt.callLater(() => importFile.reload());
@@ -133,54 +131,7 @@ Page {
         }
     }
 
-    // bar / dock / launcher / notification layouts in one click
-    readonly property var presets: [
-        { id: "flamenco", label: I18n.tr("Flamenco"), icon: "local_fire_department", hint: I18n.tr("Roomy floating pills, lavender accents, panels beside their bar buttons"),
-          appearance: { palette: "noir", mode: "dark", accentOverride: "#c7b8ff", screenFrame: false, blendPanels: false, finish: "flat", roundness: 1.25, panelOpacity: 0.98, motionStyle: "expressive", panelEffect: "bloom", pageEffect: "slide" },
-          bar: { position: "top", style: "islands", height: 48, margin: 12, radius: 24, border: false, workspaceStyle: "pills", batteryStyle: "pill", statsStyle: "text", statsTemp: false, clockLayout: "inline", clockAlign: "center",
-                 left: ["launcher", "workspaces"], center: ["clock", "media"],
-                 right: ["recording", "privacy", "tray", "network", "bluetooth", "audio", "battery", "notifications", "quicksettings"] },
-          control: { style: "pills", placement: "bar", align: "auto", width: 560, columns: 2, panelSpacing: 1.25 },
-          dashboard: { style: "tabs", placement: "bar", width: 720, panelSpacing: 1.25, defaultTab: "overview" },
-          visualizer: { style: "ribbon", colors: "accent", motion: "smooth" },
-          dock: { enabled: false }, launcher: { position: "center" }, notifications: { position: "top-right" } },
-        { id: "flamenco1", label: I18n.tr("Flamenco 1.0"), icon: "history", hint: I18n.tr("The original framed bar, editable quick-settings grid, and large calendar hub"),
-          appearance: { palette: "noir", mode: "dark", accentOverride: "", finish: "flat", roundness: 1, panelOpacity: 0.94, uiOpacity: 1, barOpacity: -1, popupOpacity: -1, switcherOpacity: -1, settingsOpacity: 1, screenFrame: true, frameWidth: 6, frameRadius: 18, blendPanels: false, panelEffect: "rise", pageEffect: "slide" },
-          bar: { position: "top", style: "framed", height: 44, margin: -1, radius: -1, border: false, workspaceStyle: "pills", batteryStyle: "icon", statsStyle: "text", statsTemp: false, clockLayout: "inline", clockAlign: "center",
-                 left: ["launcher", "workspaces"], center: ["clock"],
-                 right: ["recording", "privacy", "updates", "tray", "network", "bluetooth", "audio", "battery", "notifications", "quicksettings", "power"] },
-          control: { style: "grid", placement: "bar", align: "auto", width: 440, columns: 2, panelSpacing: 1 },
-          dashboard: { style: "hub", placement: "bar", width: 560, panelSpacing: 1, defaultTab: "overview" },
-          visualizer: { style: "bars", colors: "accent", motion: "smooth" },
-          dock: { enabled: false }, launcher: { position: "center" }, notifications: { position: "top-right" } },
-        { id: "unity", label: I18n.tr("Unity"), icon: "dock_to_left", hint: I18n.tr("Ubuntu Unity: a thin dark top panel, the launcher down the left with the Dash button, Ubuntu orange"),
-          appearance: { palette: "unity", mode: "dark", accentOverride: "", roundness: 0.6, panelOpacity: 0.92, blur: true, screenFrame: false, blendPanels: false, shadows: true },
-          // the Ubuntu font when it's installed (ttf-ubuntu-font-family, or Get themes → Fonts)
-          fonts: ["Ubuntu", "Ubuntu Sans"], monoFonts: ["Ubuntu Mono", "Ubuntu Sans Mono"],
-          // the top panel: the app in front on the left; indicators, the clock and the session menu on the right
-          bar: { position: "top", style: "attached", length: "full", arrange: "spread", height: 28, iconScale: 0.9, border: false, hide: "never", workspaceStyle: "dots",
-                 batteryStyle: "icon", statsStyle: "text", statsTemp: false, clockLayout: "inline", clockAlign: "right",
-                 left: ["window"], center: [],
-                 right: ["recording", "privacy", "updates", "tray", "keyboard", "network", "bluetooth", "audio", "mic", "battery", "notifications", "clock", "power"] },
-          // the launcher: down the whole left edge, always there
-          dock: { enabled: true, style: "unity", position: "left", autoHide: false, magnify: false, iconSize: 44, spacing: 6, opacity: 1, labels: true, showRunning: true,
-                  parts: { launcher: true, overview: true, clock: true, weather: true } },
-          // the Dash opens next to the launcher, notifications (NotifyOSD) at the top right
-          launcher: { position: "top-left", width: 760 }, notifications: { position: "top-right" } },
-        { id: "classic", label: I18n.tr("Classic"), icon: "desktop_windows", hint: I18n.tr("Taskbar at the bottom, Windows-style"),
-          appearance: { screenFrame: false, blendPanels: false, roundness: 0.5 },
-          bar: { position: "bottom", style: "attached", height: 44, margin: 0, radius: 0, border: true, hide: "never", hideOnOverview: false,
-                 workspaceStyle: "numbers", taskbarTitles: true, taskbarScope: "screen", batteryStyle: "icon", statsStyle: "text", statsTemp: false, clockLayout: "inline", clockAlign: "center",
-                 startIcon: "flamenco", startLabel: I18n.tr("Start"), startAction: "startmenu",
-                 left: ["launcher", "separator", "taskbar"], center: [],
-                 right: ["recording", "privacy", "tray", "keyboard", "network", "audio", "battery", "notifications", "quicksettings", "clock"] },
-          dock: { enabled: false }, launcher: { position: "bottom-left" }, notifications: { position: "bottom-right" } },
-        { id: "mac", label: I18n.tr("Dock & menu bar"), icon: "dock_to_bottom", hint: I18n.tr("Thin top bar and a dock, macOS-style"),
-          bar: { position: "top", style: "attached", height: 32, workspaceStyle: "pills", batteryStyle: "outline", statsStyle: "text", statsTemp: false, clockLayout: "inline",
-                 left: ["launcher", "window"], center: [],
-                 right: ["recording", "privacy", "updates", "tray", "network", "bluetooth", "audio", "mic", "battery", "quicksettings", "clock", "notifications"] },
-          dock: { enabled: true, autoHide: false, magnify: true }, launcher: { position: "center" }, notifications: { position: "top-right" } }
-    ]
+    readonly property var presets: LayoutPresets.choices()
 
     function applyPreset(p) {
         const d = Settings.data;
@@ -196,7 +147,7 @@ Page {
                 a.monoFamily = "Google Sans Code";
         }
         // the bar's shape options go back to their defaults unless the layout sets them
-        const barDefaults = { length: "full", align: "center", arrange: "spread", iconScale: 1, startAction: "auto", startLabel: "", startIcon: "apps" };
+        const barDefaults = LayoutPresets.barDefaults;
         for (const k in barDefaults)
             if ((p.bar ?? {})[k] === undefined)
                 d.bar[k] = barDefaults[k];
@@ -207,26 +158,74 @@ Page {
         const mono = (p.monoFonts || []).find(f => Sounds.fonts.includes(f));
         if (mono)
             a.monoFamily = mono;
-        for (const section of ["appearance", "bar", "dock", "launcher", "notifications", "control", "dashboard", "visualizer"])
-            for (const k in (p[section] ?? {}))
-                d[section][k] = Array.isArray(p[section][k]) ? p[section][k].slice() : p[section][k];
-        // the screen frame belongs to the Flamenco look; other layouts leave it off
-        if (p.appearance?.screenFrame === undefined)
+        LayoutPresets.applySections(d, p);
+        // Reset visual overrides when the next layout leaves them unspecified.
+        const look = p.appearance ?? {};
+        if (look.screenFrame === undefined)
             a.screenFrame = false;
-        // Material presets reset their finish parameters when switching to other looks.
-        if (p.appearance?.materialStrength === undefined)
+        if (look.materialStrength === undefined)
             a.materialStrength = 1;
-        if (p.appearance?.glassFrost === undefined)
+        if (look.glassFrost === undefined)
             a.glassFrost = 0.7;
-        // reset material and roundness settings when switching from older saved layouts
-        if (p.appearance?.finish === undefined)
+        if (look.finish === undefined)
             a.finish = "flat";
-        if (p.appearance?.roundness === undefined && ["y2k", "aero", "liquidglass", "unity"].includes(a.layoutPreset))
-            a.roundness = 1;
+        if (look.roundness === undefined)
+            a.roundness = LayoutPresets.flamenco.appearance.roundness;
         a.layoutPreset = p.id;
     }
 
+    property string section: "colors"
+    readonly property var sections: [
+        { value: "colors", label: I18n.tr("Colors") },
+        { value: "surfaces", label: I18n.tr("Surfaces") },
+        { value: "layout", label: I18n.tr("Layout") },
+        { value: "text", label: I18n.tr("Text & icons") },
+        { value: "motion", label: I18n.tr("Motion") }
+    ]
+
+    // Reveal the matching section before the existing search timer scrolls to a row.
+    function hasMatch(item) {
+        if (item.found)
+            return true;
+        for (const child of item.children)
+            if (hasMatch(child))
+                return true;
+        return false;
+    }
+    function showMatch() {
+        if (!Panels.settingsFind)
+            return;
+        for (const group of tabs.parent.children) {
+            if (group.category && hasMatch(group)) {
+                section = group.category;
+                return;
+            }
+        }
+    }
+    Connections {
+        target: Panels
+        function onFindSeqChanged() { Qt.callLater(page.showMatch); }
+    }
+    FSegmented {
+        id: tabs
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        visible: parent.width >= 510 * Theme.scale
+        options: page.sections
+        current: page.section
+        onSelected: v => page.section = v
+    }
+    FDropdown {
+        Layout.fillWidth: true
+        visible: !tabs.visible
+        options: page.sections
+        current: page.section
+        onSelected: v => page.section = v
+    }
+
     Group {
+        readonly property string category: "colors"
+        visible: page.section === category
         title: I18n.tr("Mode")
         ChoiceRow {
             title: I18n.tr("Color mode")
@@ -251,12 +250,15 @@ Page {
     }
 
     Group {
+        readonly property string category: "colors"
+        visible: page.section === category
         title: I18n.tr("Palette")
 
         GridLayout {
             Layout.fillWidth: true
             Layout.margins: 12
-            columns: 3
+            columns: Math.max(1, Math.min(3, Math.floor(width / (176 * Theme.scale))))
+            uniformCellWidths: true
             rowSpacing: 12
             columnSpacing: 12
 
@@ -270,7 +272,7 @@ Page {
                     readonly property var pal: modelData === "wallpaper" ? (ColorGen.available ? (Theme.dark ? ColorGen.dark : ColorGen.light) : null) : Palettes.get(modelData, Theme.dark)
 
                     Layout.fillWidth: true
-                    implicitHeight: 96
+                    implicitHeight: Math.round(94 * Theme.scale)
                     radius: sel ? Theme.rXl : Theme.rLg
                     color: pal ? pal.bg : Theme.surfaceHigh
                     border.width: sel ? 3 : 1
@@ -306,6 +308,8 @@ Page {
                         x: 14
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 12
+                        width: Math.max(0, parent.width - 28)
+                        elide: Text.ElideRight
                         text: Palettes.labels[sw.modelData] ?? sw.modelData
                         color: sw.pal ? sw.pal.text : Theme.text
                         font.weight: Font.DemiBold
@@ -344,6 +348,8 @@ Page {
     }
 
     Group {
+        readonly property string category: "colors"
+        visible: page.section === category
         title: I18n.tr("Accent")
         SettingRow {
             title: I18n.tr("Accent color")
@@ -390,11 +396,160 @@ Page {
                 }
             }
         }
+    }
+
+    Group {
+        readonly property string category: "surfaces"
+        visible: page.section === category
+        title: I18n.tr("Shape & surfaces")
+        ChoiceRow {
+            title: I18n.tr("Surface finish")
+            subtitle: page.a.finish === "gloss" ? I18n.tr("Glassy highlights, like Frutiger Aero") : page.a.finish === "chrome" ? I18n.tr("Metallic bands and an iridescent sheen, like Y2K")
+                : page.a.finish === "liquid" ? "Layered glass: a soft sheen, a light rim and depth (best with see-through panels, Transparency)" : "Plain surfaces"
+            icon: "texture"
+            target: page.a
+            key: "finish"
+            segWidth: 100
+            options: [{ value: "flat", label: I18n.tr("Flat") }, { value: "gloss", label: I18n.tr("Gloss") }, { value: "chrome", label: I18n.tr("Chrome") }, { value: "liquid", label: I18n.tr("Liquid glass") }]
+        }
+        SliderRow { visible: Theme.materialGlass; title: I18n.tr("Glass highlights"); subtitle: I18n.tr("Reflections and luminous contours"); icon: "light_mode"; target: page.a; key: "materialStrength"; from: 0; to: 1.5; stepSize: 0.05; factor: 100; suffix: "%" }
+        SliderRow { visible: Theme.materialGlass; title: I18n.tr("Frosted wallpaper"); subtitle: I18n.tr("Blurred wallpaper backing in panels and the dock; zero disables it"); icon: "blur_on"; target: page.a; key: "glassFrost"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
+        SliderRow { title: I18n.tr("Corner roundness"); icon: "rounded_corner"; target: page.a; key: "roundness"; from: 0; to: 1.6; factor: 100; suffix: "%" }
+        SwitchRow { title: I18n.tr("Drop shadows"); icon: "shadow"; target: page.a; key: "shadows" }
+        SwitchRow { title: I18n.tr("Dim screen behind panels"); icon: "gradient"; target: page.a; key: "dimBehindPanels" }
+        SwitchRow {
+            title: I18n.tr("Connect panels to the bar")
+            subtitle: Settings.data.bar.style === "islands" ? I18n.tr("Not with the Islands bar style, which has no bar to connect to") : I18n.tr("Quick settings, the calendar and other panels grow out of the bar as one surface, with no gap showing the wallpaper")
+            icon: "join"
+            target: page.a
+            key: "blendPanels"
+        }
+    }
+
+    Group {
+        readonly property string category: "surfaces"
+        visible: page.section === category
+        title: I18n.tr("Transparency")
+        OpacityRow {
+            title: I18n.tr("Whole UI")
+            subtitle: I18n.tr("Lower this to make all surfaces more transparent.")
+            icon: "opacity"
+            target: page.a
+            key: "uiOpacity"
+            from: 0.4
+        }
+        OpacityRow { title: I18n.tr("Panels"); subtitle: I18n.tr("Quick settings, the dashboard, launcher, volume, clipboard and the other panels"); icon: "dock_to_left"; target: page.a; key: "panelOpacity" }
+        FText {
+            Layout.fillWidth: true
+            Layout.margins: Theme.sp3
+            text: I18n.tr("Linked sliders follow Panels. Drag to set a separate value, or select the link to match Panels again.")
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fsSm
+            dim: true
+        }
+        OpacityRow { title: I18n.tr("Bar"); subtitle: I18n.tr("And the screen frame"); icon: "toolbar"; target: page.a; key: "barOpacity"; follows: true; from: 0 }
+        OpacityRow { title: I18n.tr("Notifications & pop-ups"); subtitle: I18n.tr("Notification pop-ups, the volume / brightness OSD, tray and window menus"); icon: "notifications"; target: page.a; key: "popupOpacity"; follows: true }
+        OpacityRow { title: I18n.tr("Switchers & overview"); subtitle: I18n.tr("The app switcher, the overview and the wallpaper switcher"); icon: "select_window"; target: page.a; key: "switcherOpacity"; follows: true }
+        OpacityRow { title: I18n.tr("Dock"); subtitle: I18n.tr("On top of the panels' opacity"); icon: "dock_to_bottom"; target: Settings.data.dock; key: "opacity"; from: 0 }
+        OpacityRow { title: I18n.tr("Desktop widgets"); subtitle: I18n.tr("Their cards (glass and card styles)"); icon: "widgets"; target: Settings.data.desktop; key: "opacity"; from: 0 }
+        OpacityRow { title: I18n.tr("Settings window"); icon: "settings"; target: page.a; key: "settingsOpacity"; from: 0.5 }
+        SwitchRow {
+            title: I18n.tr("Blur behind")
+            subtitle: Niri.hyprland ? I18n.tr("Blurs what's behind the see-through parts (Hyprland layer blur; costs some GPU)") : I18n.tr("Hyprland only: niri doesn't blur behind other programs' surfaces yet")
+            icon: "blur_on"
+            enabled: Niri.hyprland
+            opacity: enabled ? 1 : 0.5
+            target: page.a
+            key: "blur"
+        }
         SettingRow {
+            title: I18n.tr("Reset transparency")
+            subtitle: I18n.tr("Every slider above back to its default")
+            icon: "format_color_reset"
+            FButton {
+                text: I18n.tr("Reset")
+                variant: "text"
+                onClicked: {
+                    page.a.uiOpacity = 1;
+                    page.a.panelOpacity = LayoutPresets.flamenco.appearance.panelOpacity;
+                    page.a.barOpacity = -1;
+                    page.a.popupOpacity = -1;
+                    page.a.switcherOpacity = -1;
+                    page.a.settingsOpacity = 1;
+                    Settings.data.dock.opacity = 1;
+                    Settings.data.desktop.opacity = 0.8;
+                }
+            }
+        }
+    }
+
+    Group {
+        readonly property string category: "layout"
+        visible: page.section === category
+        title: I18n.tr("Layout presets")
+        FText {
+            Layout.fillWidth: true
+            Layout.margins: 12
+            text: I18n.tr("Sets up the bar, dock, launcher and notifications in one go. You can still change each part afterwards.")
+            dim: true
+            wrapMode: Text.Wrap
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.margins: 12
+            Layout.topMargin: 0
+            columns: Math.max(1, Math.min(2, Math.floor(width / (230 * Theme.scale))))
+            uniformCellWidths: true
+            rowSpacing: 10
+            columnSpacing: 10
+            Repeater {
+                model: page.presets
+                Rectangle {
+                    id: pr
+                    required property var modelData
+                    readonly property bool sel: page.a.layoutPreset === modelData.id
+                    Layout.fillWidth: true
+                    implicitHeight: presetText.implicitHeight + Theme.sp4 * 2
+                    radius: Theme.rLg
+                    color: sel ? Theme.alpha(Theme.accent, 0.14) : Theme.surfaceHigh
+                    border.width: sel ? 2 : 1
+                    border.color: sel ? Theme.accent : Theme.border
+                    Column {
+                        id: presetText
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 24
+                        spacing: 2
+                        Row {
+                            spacing: 8
+                            FIcon { icon: pr.modelData.icon; color: pr.sel ? Theme.accent : Theme.textDim }
+                            FText { text: pr.modelData.label; font.weight: Font.DemiBold }
+                        }
+                        FText {
+                            width: parent.width
+                            text: pr.modelData.hint
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 3
+                            dim: true
+                            font.pixelSize: Theme.fsSm
+                            elide: Text.ElideRight
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: page.applyPreset(pr.modelData)
+                    }
+                }
+            }
+        }
+        SettingRow {
+            id: savedLayouts
             title: I18n.tr("Your layouts")
             subtitle: I18n.tr("Save the current layout, or import and export layouts to share them.")
             icon: "bookmark"
             ColumnLayout {
+                width: savedLayouts.controlWidth
                 spacing: 10
                 RowLayout {
                     spacing: 8
@@ -444,7 +599,7 @@ Page {
                                 FButton { text: I18n.tr("Rename"); icon: "edit"; variant: "tonal"; onClicked: page.renameCustomLayout(modelData.id, renameField.text) }
                             }
                             RowLayout {
-                                FButton { text: I18n.tr("Apply"); icon: "check"; variant: "tonal"; onClicked: page.applyCustomLayout(modelData) }
+                                FButton { text: I18n.tr("Apply"); icon: "check"; variant: "tonal"; onClicked: page.applyPreset(modelData) }
                                 FButton { text: I18n.tr("Export"); icon: "file_upload"; variant: "tonal"; onClicked: page.exportLayout(modelData) }
                                 FButton { text: I18n.tr("Delete"); icon: "delete"; variant: "tonal"; onClicked: page.deleteCustomLayout(modelData.id) }
                             }
@@ -457,6 +612,103 @@ Page {
     }
 
     Group {
+        readonly property string category: "layout"
+        visible: page.section === category
+        title: I18n.tr("Screen frame")
+        SwitchRow { title: I18n.tr("Frame the screen"); subtitle: I18n.tr("A band in the bar's color around the screen's edges, rounding the desktop's corners"); icon: "crop_free"; target: page.a; key: "screenFrame" }
+        SliderRow { visible: page.a.screenFrame; title: I18n.tr("Frame width"); icon: "border_outer"; target: page.a; key: "frameWidth"; from: 0; to: 24; stepSize: 1; suffix: " px" }
+        SliderRow { visible: page.a.screenFrame; title: I18n.tr("Corner radius"); icon: "rounded_corner"; target: page.a; key: "frameRadius"; from: 0; to: 48; stepSize: 1; suffix: " px" }
+    }
+
+    Group {
+        readonly property string category: "text"
+        visible: page.section === category
+        title: I18n.tr("Typography")
+        SliderRow { title: I18n.tr("Scale"); icon: "format_size"; target: page.a; key: "uiScale"; from: 0.8; to: 1.4; stepSize: 0.05; factor: 100; suffix: "%" }
+
+        SettingRow {
+            title: I18n.tr("Interface font")
+            subtitle: Sounds.fonts.length ? Sounds.fonts.length + " fonts installed (system and ~/.local/share/fonts)" : I18n.tr("Loading installed fonts…")
+            icon: "font_download"
+            FDropdown {
+                implicitWidth: 300
+                fontPreview: true
+                options: Sounds.fonts
+                current: page.a.fontFamily
+                placeholder: I18n.tr("Choose a font…")
+                onSelected: v => page.a.fontFamily = v
+            }
+        }
+        SettingRow {
+            title: I18n.tr("Monospace font")
+            subtitle: I18n.tr("Used for numbers, code and terminal-style text")
+            icon: "code"
+            FDropdown {
+                implicitWidth: 300
+                fontPreview: true
+                options: Sounds.monoFonts.length ? Sounds.monoFonts : Sounds.fonts
+                current: page.a.monoFamily
+                placeholder: I18n.tr("Choose a font…")
+                onSelected: v => page.a.monoFamily = v
+            }
+        }
+        DropdownRow {
+            title: I18n.tr("UI icons")
+            subtitle: (page.a.uiIcons || "flamenco") === "flamenco" ? I18n.tr("Flamenco's own (Material Symbols) in the bar, quick settings, Settings and everywhere else")
+                : UiIcons.loading ? "Looking up " + UiIcons.theme + "'s icons…"
+                : UiIcons.theme === "" ? "Flamenco's own until an icon theme is picked for apps (App Theming → Icon theme, or Settings → Get themes)"
+                : !UiIcons.loading && UiIcons.count === 0 ? UiIcons.theme + " has none of the icons the shell uses, so they stay Flamenco's"
+                : UiIcons.count + " of the shell's icons come from " + UiIcons.theme + "; the rest stay Flamenco's. Back to Flamenco to undo"
+            icon: "category"
+            target: page.a
+            key: "uiIcons"
+            options: [{ value: "flamenco", label: I18n.tr("Flamenco (built in)") }, { value: "apps", label: I18n.tr("Same as apps") + (Settings.data.apps.iconTheme ? " (" + Settings.data.apps.iconTheme + ")" : "") }]
+                .concat((AppTheming.installed.icons || []).filter(t => t.value))
+            Component.onCompleted: AppTheming.refreshInstalled()
+        }
+        ChoiceRow {
+            title: I18n.tr("Icons")
+            subtitle: (page.a.uiIcons || "flamenco") === "flamenco" ? I18n.tr("Material Symbols. Filled is the newer Material 3 look; outlined fills only what's active.") : I18n.tr("For Flamenco's own icons (the ones the icon theme doesn't have)")
+            icon: "interests"
+            target: page.a
+            key: "iconStyle"
+            options: [{ value: "filled", label: I18n.tr("Filled") }, { value: "outlined", label: I18n.tr("Outlined") }]
+        }
+        SliderRow { title: I18n.tr("Icon weight"); subtitle: I18n.tr("How thick icon strokes are"); icon: "line_weight"; target: page.a; key: "iconWeight"; from: 300; to: 700; stepSize: 100 }
+
+        // live preview
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.margins: 12
+            implicitHeight: preview.implicitHeight + 28
+            radius: Theme.rMd
+            color: Theme.bg
+            ColumnLayout {
+                id: preview
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: 14
+                spacing: 4
+                FText { Layout.fillWidth: true; wrapMode: Text.Wrap; text: I18n.tr("The quick brown fox jumps over the lazy dog"); font.pixelSize: Theme.fsXl; font.weight: Font.Bold }
+                FText { text: I18n.tr("Flamenco Shell · interface text at ") + Theme.fsMd + " px"; dim: true }
+                FText { text: I18n.tr("0123456789  {} => monospace"); mono: true }
+            }
+        }
+        FText {
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.bottomMargin: 8
+            text: I18n.tr("Qt and GTK apps get the same fonts when \"Sync fonts\" is on in App Theming.")
+            dim: true
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fsSm
+        }
+    }
+
+    Group {
+        readonly property string category: "text"
+        visible: page.section === category
         title: I18n.tr("Text")
         ColorChoiceRow {
             title: I18n.tr("Text color")
@@ -491,142 +743,8 @@ Page {
     }
 
     Group {
-        title: I18n.tr("Layout presets")
-        FText {
-            Layout.fillWidth: true
-            Layout.margins: 12
-            text: I18n.tr("Sets up the bar, dock, launcher and notifications in one go. You can still change each part afterwards.")
-            dim: true
-            wrapMode: Text.Wrap
-        }
-        GridLayout {
-            Layout.fillWidth: true
-            Layout.margins: 12
-            Layout.topMargin: 0
-            columns: 3
-            rowSpacing: 10
-            columnSpacing: 10
-            Repeater {
-                model: page.presets
-                Rectangle {
-                    id: pr
-                    required property var modelData
-                    readonly property bool sel: page.a.layoutPreset === modelData.id
-                    Layout.fillWidth: true
-                    implicitHeight: 76
-                    radius: Theme.rLg
-                    color: sel ? Theme.alpha(Theme.accent, 0.14) : Theme.surfaceHigh
-                    border.width: sel ? 2 : 1
-                    border.color: sel ? Theme.accent : Theme.border
-                    Column {
-                        x: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 24
-                        spacing: 2
-                        Row {
-                            spacing: 8
-                            FIcon { icon: pr.modelData.icon; color: pr.sel ? Theme.accent : Theme.textDim }
-                            FText { text: pr.modelData.label; font.weight: Font.DemiBold }
-                        }
-                        FText {
-                            width: parent.width
-                            text: pr.modelData.hint
-                            dim: true
-                            font.pixelSize: Theme.fsSm
-                            elide: Text.ElideRight
-                        }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.applyPreset(pr.modelData)
-                    }
-                }
-            }
-        }
-    }
-
-    Group {
-        title: I18n.tr("Screen frame")
-        SwitchRow { title: I18n.tr("Frame the screen"); subtitle: I18n.tr("A band in the bar's color around the screen's edges, rounding the desktop's corners (part of the Flamenco layout)"); icon: "crop_free"; target: page.a; key: "screenFrame" }
-        SliderRow { visible: page.a.screenFrame; title: I18n.tr("Frame width"); icon: "border_outer"; target: page.a; key: "frameWidth"; from: 0; to: 24; stepSize: 1; suffix: " px" }
-        SliderRow { visible: page.a.screenFrame; title: I18n.tr("Corner radius"); icon: "rounded_corner"; target: page.a; key: "frameRadius"; from: 0; to: 48; stepSize: 1; suffix: " px" }
-    }
-
-    Group {
-        title: I18n.tr("Transparency")
-        OpacityRow {
-            title: I18n.tr("Whole UI")
-            subtitle: I18n.tr("Scales every part below at once: lower to see more of the wallpaper through the shell")
-            icon: "opacity"
-            target: page.a
-            key: "uiOpacity"
-            from: 0.4
-        }
-        OpacityRow { title: I18n.tr("Panels"); subtitle: I18n.tr("Quick settings, the dashboard, launcher, volume, clipboard and the other panels"); icon: "dock_to_left"; target: page.a; key: "panelOpacity" }
-        OpacityRow { title: I18n.tr("Bar"); subtitle: I18n.tr("And the screen frame"); icon: "toolbar"; target: page.a; key: "barOpacity"; follows: true; from: 0 }
-        OpacityRow { title: I18n.tr("Notifications & pop-ups"); subtitle: I18n.tr("Notification pop-ups, the volume / brightness OSD, tray and window menus"); icon: "notifications"; target: page.a; key: "popupOpacity"; follows: true }
-        OpacityRow { title: I18n.tr("Switchers & overview"); subtitle: I18n.tr("The app switcher, the overview and the wallpaper switcher"); icon: "select_window"; target: page.a; key: "switcherOpacity"; follows: true }
-        OpacityRow { title: I18n.tr("Dock"); subtitle: I18n.tr("On top of the panels' opacity"); icon: "dock_to_bottom"; target: Settings.data.dock; key: "opacity"; from: 0 }
-        OpacityRow { title: I18n.tr("Desktop widgets"); subtitle: I18n.tr("Their cards (glass and card styles)"); icon: "widgets"; target: Settings.data.desktop; key: "opacity"; from: 0 }
-        OpacityRow { title: I18n.tr("Settings window"); icon: "settings"; target: page.a; key: "settingsOpacity"; from: 0.5 }
-        SwitchRow {
-            title: I18n.tr("Blur behind")
-            subtitle: Niri.hyprland ? I18n.tr("Blurs what's behind the see-through parts (Hyprland layer blur; costs some GPU)") : I18n.tr("Hyprland only: niri doesn't blur behind other programs' surfaces yet")
-            icon: "blur_on"
-            enabled: Niri.hyprland
-            opacity: enabled ? 1 : 0.5
-            target: page.a
-            key: "blur"
-        }
-        SettingRow {
-            title: I18n.tr("Reset transparency")
-            subtitle: I18n.tr("Every slider above back to its default")
-            icon: "format_color_reset"
-            FButton {
-                text: I18n.tr("Reset")
-                variant: "text"
-                onClicked: {
-                    page.a.uiOpacity = 1;
-                    page.a.panelOpacity = 0.94;
-                    page.a.barOpacity = -1;
-                    page.a.popupOpacity = -1;
-                    page.a.switcherOpacity = -1;
-                    page.a.settingsOpacity = 1;
-                    Settings.data.dock.opacity = 1;
-                    Settings.data.desktop.opacity = 0.8;
-                }
-            }
-        }
-    }
-
-    Group {
-        title: I18n.tr("Shape & surfaces")
-        ChoiceRow {
-            title: I18n.tr("Surface finish")
-            subtitle: page.a.finish === "gloss" ? I18n.tr("Glassy highlights, like Frutiger Aero") : page.a.finish === "chrome" ? I18n.tr("Metallic bands and an iridescent sheen, like Y2K")
-                : page.a.finish === "liquid" ? "Layered glass: a soft sheen, a light rim and depth (best with see-through panels, Transparency)" : "Plain surfaces"
-            icon: "texture"
-            target: page.a
-            key: "finish"
-            segWidth: 100
-            options: [{ value: "flat", label: I18n.tr("Flat") }, { value: "gloss", label: I18n.tr("Gloss") }, { value: "chrome", label: I18n.tr("Chrome") }, { value: "liquid", label: I18n.tr("Liquid glass") }]
-        }
-        SliderRow { visible: Theme.materialGlass; title: I18n.tr("Glass highlights"); subtitle: I18n.tr("Reflections and luminous contours"); icon: "light_mode"; target: page.a; key: "materialStrength"; from: 0; to: 1.5; stepSize: 0.05; factor: 100; suffix: "%" }
-        SliderRow { visible: Theme.materialGlass; title: I18n.tr("Frosted wallpaper"); subtitle: I18n.tr("Blurred wallpaper backing in panels and the dock; zero disables it"); icon: "blur_on"; target: page.a; key: "glassFrost"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
-        SliderRow { title: I18n.tr("Corner roundness"); icon: "rounded_corner"; target: page.a; key: "roundness"; from: 0; to: 1.6; factor: 100; suffix: "%" }
-        SwitchRow { title: I18n.tr("Drop shadows"); icon: "shadow"; target: page.a; key: "shadows" }
-        SwitchRow { title: I18n.tr("Dim screen behind panels"); icon: "gradient"; target: page.a; key: "dimBehindPanels" }
-        SwitchRow {
-            title: I18n.tr("Connect panels to the bar")
-            subtitle: Settings.data.bar.style === "islands" ? I18n.tr("Not with the Islands bar style, which has no bar to connect to") : I18n.tr("Quick settings, the calendar and other panels grow out of the bar as one surface, with no gap showing the wallpaper")
-            icon: "join"
-            target: page.a
-            key: "blendPanels"
-        }
-    }
-
-    Group {
+        readonly property string category: "motion"
+        visible: page.section === category
         title: I18n.tr("Effects & motion")
         SettingRow {
             title: I18n.tr("Effects")
@@ -637,6 +755,8 @@ Page {
     }
 
     Group {
+        readonly property string category: "motion"
+        visible: page.section === category
         title: I18n.tr("Login & logout")
         SettingRow {
             title: I18n.tr("Turning them on or off")
@@ -690,90 +810,6 @@ Page {
                 FButton { text: I18n.tr("Log in"); icon: "login"; variant: "tonal"; onClicked: SessionFx.playIntro(true) }
                 FButton { text: I18n.tr("Log out"); icon: "logout"; variant: "tonal"; onClicked: SessionFx.playOutro("Logging out…", null, true) }
             }
-        }
-    }
-
-    Group {
-        title: I18n.tr("Typography")
-
-        SettingRow {
-            title: I18n.tr("Interface font")
-            subtitle: Sounds.fonts.length ? Sounds.fonts.length + " fonts installed (system and ~/.local/share/fonts)" : I18n.tr("Loading installed fonts…")
-            icon: "font_download"
-            FDropdown {
-                implicitWidth: 300
-                fontPreview: true
-                options: Sounds.fonts
-                current: page.a.fontFamily
-                placeholder: I18n.tr("Choose a font…")
-                onSelected: v => page.a.fontFamily = v
-            }
-        }
-        SettingRow {
-            title: I18n.tr("Monospace font")
-            subtitle: I18n.tr("Used for numbers, code and terminal-style text")
-            icon: "code"
-            FDropdown {
-                implicitWidth: 300
-                fontPreview: true
-                options: Sounds.monoFonts.length ? Sounds.monoFonts : Sounds.fonts
-                current: page.a.monoFamily
-                placeholder: I18n.tr("Choose a font…")
-                onSelected: v => page.a.monoFamily = v
-            }
-        }
-        SliderRow { title: I18n.tr("Scale"); icon: "format_size"; target: page.a; key: "uiScale"; from: 0.8; to: 1.4; stepSize: 0.05; factor: 100; suffix: "%" }
-        DropdownRow {
-            title: I18n.tr("UI icons")
-            subtitle: (page.a.uiIcons || "flamenco") === "flamenco" ? I18n.tr("Flamenco's own (Material Symbols) in the bar, quick settings, Settings and everywhere else")
-                : UiIcons.loading ? "Looking up " + UiIcons.theme + "'s icons…"
-                : UiIcons.theme === "" ? "Flamenco's own until an icon theme is picked for apps (App Theming → Icon theme, or Settings → Get themes)"
-                : !UiIcons.loading && UiIcons.count === 0 ? UiIcons.theme + " has none of the icons the shell uses, so they stay Flamenco's"
-                : UiIcons.count + " of the shell's icons come from " + UiIcons.theme + "; the rest stay Flamenco's. Back to Flamenco to undo"
-            icon: "category"
-            target: page.a
-            key: "uiIcons"
-            options: [{ value: "flamenco", label: I18n.tr("Flamenco (built in)") }, { value: "apps", label: I18n.tr("Same as apps") + (Settings.data.apps.iconTheme ? " (" + Settings.data.apps.iconTheme + ")" : "") }]
-                .concat((AppTheming.installed.icons || []).filter(t => t.value))
-            Component.onCompleted: AppTheming.refreshInstalled()
-        }
-        ChoiceRow {
-            title: I18n.tr("Icons")
-            subtitle: (page.a.uiIcons || "flamenco") === "flamenco" ? I18n.tr("Material Symbols. Filled is the newer Material 3 look; outlined fills only what's active.") : I18n.tr("For Flamenco's own icons (the ones the icon theme doesn't have)")
-            icon: "interests"
-            target: page.a
-            key: "iconStyle"
-            options: [{ value: "filled", label: I18n.tr("Filled") }, { value: "outlined", label: I18n.tr("Outlined") }]
-        }
-        SliderRow { title: I18n.tr("Icon weight"); subtitle: I18n.tr("How thick icon strokes are"); icon: "line_weight"; target: page.a; key: "iconWeight"; from: 300; to: 700; stepSize: 100 }
-
-        // live preview
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.margins: 12
-            implicitHeight: preview.implicitHeight + 28
-            radius: Theme.rMd
-            color: Theme.bg
-            ColumnLayout {
-                id: preview
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: 14
-                spacing: 4
-                FText { text: I18n.tr("The quick brown fox jumps over the lazy dog"); font.pixelSize: Theme.fsXl; font.weight: Font.Bold }
-                FText { text: I18n.tr("Flamenco Shell · interface text at ") + Theme.fsMd + " px"; dim: true }
-                FText { text: I18n.tr("0123456789  {} => monospace"); mono: true }
-            }
-        }
-        FText {
-            Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.bottomMargin: 8
-            text: I18n.tr("Qt and GTK apps get the same fonts when \"Sync fonts\" is on in App Theming.")
-            dim: true
-            wrapMode: Text.Wrap
-            font.pixelSize: Theme.fsSm
         }
     }
 }

@@ -7,7 +7,7 @@ import qs.Widgets
 FCard {
     id: root
     signal openDetail(string name)
-    readonly property bool cards: ["cards", "pills"].includes(Settings.data.control.style || "cards")
+    readonly property bool cards: ["cards", "pills"].includes(Settings.data.control.style)
 
     implicitHeight: col.implicitHeight + Theme.sp4 * 2
 

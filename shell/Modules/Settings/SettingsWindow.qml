@@ -10,29 +10,24 @@ import "Pages"
 // The Flamenco Settings app: a regular toplevel window (app-id org.quickshell,
 // title "Flamenco Settings") so niri can tile/float it like any other app.
 //
-// Laid out like GNOME Settings / macOS System Settings: a sidebar with your
-// profile card on top and the pages sorted into a few sections, each with a
-// pastel badge and a line on what it's for, grouped in cards under a search pill
-// (with you at its end); the page on a rounded panel beside it. Narrow windows
-// show one or the other.
+// Wide windows show navigation and the current page side by side.
+// Narrow windows switch between them with the menu button.
 LazyLoader {
     active: Panels.settingsOpen
 
-    // a page's badge: its icon on a pastel circle in its group's color, the icon in a
-    // deep shade of the same color (so it reads on the pastel and matches it)
     component Badge: Rectangle {
         id: badge
         property color tint: Theme.accent
         property string glyph
-        property int size: 32
+        property int size: Math.round(26 * Theme.scale)
         implicitWidth: size
         implicitHeight: size
-        radius: size / 2
+        radius: Math.min(Theme.rMd, size / 2)
         color: Theme.mix(tint, Qt.color("#ffffff"), Theme.dark ? 0.3 : 0.5)
         FIcon {
             anchors.centerIn: parent
             icon: badge.glyph
-            size: Math.round(badge.size * 0.56)
+            size: Math.round(badge.size * 0.65)
             fill: 1
             color: Qt.darker(badge.tint, 2.6)
         }
@@ -99,16 +94,16 @@ LazyLoader {
         // the sidebar: sections of pages, and each page's badge color. The most used come
         // first (connections and hardware, then the look, the desktop…), About last
         readonly property var sections: [
-            { tint: "#6fb6ff", ids: ["network", "bluetooth", "displays", "sound", "power"] },
-            { tint: "#a993ff", ids: ["appearance", "effects", "wallpaper", "notifications", "apps", "get"] },
-            { tint: "#8fa6ff", ids: ["bar", "dock", "quicksettings", "launcher", "desktop", "overview", "edges", "clock"] },
-            { tint: "#ff9d6e", ids: ["keyboard", "pointer", "night", "printers", "screenshots"] },
-            { tint: "#5fc9c2", ids: ["windows", "workspaces"] },
-            { tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock", "boot"] },
-            { tint: "#e98fd0", ids: ["defaults", "autostart", "flatpak", "ai"] },
-            { tint: "#b8bcc8", ids: ["antivirus", "firewall", "keyring", "system", "about"] }
+            { label: I18n.tr("Connections & hardware"), tint: "#6fb6ff", ids: ["network", "bluetooth", "displays", "sound", "power"] },
+            { label: I18n.tr("Personalization"), tint: "#a993ff", ids: ["appearance", "effects", "wallpaper", "notifications", "apps", "get"] },
+            { label: I18n.tr("Desktop"), tint: "#8fa6ff", ids: ["bar", "dock", "quicksettings", "launcher", "desktop", "overview", "edges", "clock"] },
+            { label: I18n.tr("Input & tools"), tint: "#ff9d6e", ids: ["keyboard", "pointer", "night", "printers", "screenshots"] },
+            { label: I18n.tr("Windows"), tint: "#5fc9c2", ids: ["windows", "workspaces"] },
+            { label: I18n.tr("Accounts & session"), tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock", "boot"] },
+            { label: I18n.tr("Applications"), tint: "#e98fd0", ids: ["defaults", "autostart", "flatpak", "ai"] },
+            { label: I18n.tr("Security & system"), tint: "#b8bcc8", ids: ["antivirus", "firewall", "keyring", "system", "about"] }
         ]
-        // one line under each page's name
+        // Search results keep a short description for each page.
         readonly property var descs: ({
                 appearance: "Theme, palette, dark mode", effects: "Animations, timing, visualizer effects", wallpaper: "Pictures, live wallpapers, transitions", apps: "Qt and GTK apps, color scheme", bluetooth: "Devices, pairing", region: "Language and formats", get: "Icons, cursors, GTK themes, fonts online", lock: "Lock screen, login, session", boot: "Plymouth themes at startup",
                 bar: "Style, layout, widgets", dock: "Position, pinned apps, style", launcher: "Fuzzy search, fuzzel", quicksettings: "Tiles, sliders, layout",
@@ -166,7 +161,7 @@ LazyLoader {
         Component.onCompleted: remember(page.id)
 
         // narrow: the sidebar and the page take turns
-        readonly property bool compact: width < 820
+        readonly property bool compact: width < Math.round(758 * Theme.scale)
         property bool listOpen: false
         readonly property bool showList: !compact || listOpen
         readonly property bool showPage: !compact || !listOpen
@@ -279,7 +274,7 @@ LazyLoader {
             Item {
                 id: titleBar
                 Layout.fillWidth: true
-                Layout.preferredHeight: 54
+                Layout.preferredHeight: Math.max(44, Theme.controlHeight + Theme.sp1)
                 DragHandler {
                     target: null
                     onActiveChanged: {
@@ -352,14 +347,14 @@ LazyLoader {
                     visible: win.showList
                     Layout.fillHeight: true
                     Layout.fillWidth: win.compact
-                    Layout.preferredWidth: win.compact ? -1 : 312
+                    Layout.preferredWidth: win.compact ? -1 : Math.round(252 * Theme.scale)
                     spacing: 12
 
                     // search, with you at its end (your account)
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: 56
-                        radius: height / 2
+                        implicitHeight: Theme.controlHeight + Theme.sp2
+                        radius: Theme.rLg
                         color: Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
                         border.width: search.input.activeFocus ? 2 : 1
                         border.color: search.input.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.12)
@@ -372,8 +367,8 @@ LazyLoader {
                             FTextField {
                                 id: search
                                 Layout.fillWidth: true
-                                implicitHeight: 44
-                                radius: height / 2
+                                implicitHeight: Theme.controlHeight
+                                radius: Theme.rMd
                                 icon: "search"
                                 placeholder: I18n.tr("Search settings")
                                 onEdited: t => win.query = t
@@ -382,7 +377,7 @@ LazyLoader {
                                 Keys.onEscapePressed: text = ""
                             }
                             Avatar {
-                                size: 40
+                                size: Math.round(32 * Theme.scale)
                                 path: Settings.data.general.avatar ? Paths.expand(Settings.data.general.avatar) : (Users.self?.avatar ?? "")
                                 name: Users.fullName
                                 TapHandler { onTapped: win.go({ kind: "page", page: "users" }) }
@@ -422,7 +417,7 @@ LazyLoader {
                                     required property int index
                                     width: resultCol.width
                                     height: hitRow.implicitHeight + 16
-                                    radius: 14
+                                    radius: Theme.rMd
                                     color: hit.index === 0 ? Theme.alpha(Theme.accent, 0.18) : Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
                                     RowLayout {
                                         id: hitRow
@@ -448,95 +443,90 @@ LazyLoader {
                                             }
                                         }
                                     }
-                                    StateLayer { radius: 14; onClicked: win.go(hit.modelData) }
+                                    StateLayer { radius: Theme.rMd; onClicked: win.go(hit.modelData) }
                                 }
                             }
                         }
                     }
 
-                    // ── the pages: grouped cards ──
                     FScroll {
                         id: navScroll
                         visible: win.query.trim() === ""
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        contentHeight: nav.implicitHeight + 4
+                        contentHeight: nav.implicitHeight + Theme.sp1
 
                         Column {
                             id: nav
                             width: navScroll.width - navScroll.gutter
-                            spacing: 10
-
+                            spacing: Theme.sp3
                             Repeater {
                                 model: win.sections
-                                Rectangle {
-                                    id: card
+                                Column {
+                                    id: category
                                     required property var modelData
                                     width: nav.width
-                                    height: cardCol.implicitHeight
-                                    radius: 18
-                                    color: "transparent"
-                                    readonly property var items: modelData.ids.map(id => win.pageOf(id)).filter(p => p)
-                                    Column {
-                                        id: cardCol
+                                    spacing: 2
+                                    FText {
                                         width: parent.width
-                                        spacing: 2
-                                        Repeater {
-                                            model: card.items
-                                            Rectangle {
-                                                id: item
-                                                required property var modelData
-                                                required property int index
-                                                readonly property bool sel: win.page.id === modelData.id
-                                                readonly property bool first: index === 0
-                                                readonly property bool last: index === card.items.length - 1
-                                                width: cardCol.width
-                                                height: 58
-                                                topLeftRadius: first ? 18 : 6
-                                                topRightRadius: first ? 18 : 6
-                                                bottomLeftRadius: last ? 18 : 6
-                                                bottomRightRadius: last ? 18 : 6
-                                                color: sel ? Theme.accentContainer : Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
-                                                Behavior on color { CAnim {} }
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 14
-                                                    anchors.rightMargin: 12
-                                                    spacing: 14
-                                                    Badge {
-                                                        tint: card.modelData.tint
-                                                        glyph: item.modelData.icon
-                                                        scale: item.sel ? 1.06 : 1
-                                                        Behavior on scale { Anim { duration: Theme.durShort; easing.bezierCurve: Theme.curves.springFast } }
-                                                    }
-                                                    ColumnLayout {
-                                                        Layout.fillWidth: true
-                                                        spacing: 0
-                                                        FText {
-                                                            Layout.fillWidth: true
-                                                            text: item.modelData.label
-                                                            elide: Text.ElideRight
-                                                            font.weight: Font.Medium
-                                                            color: Theme.text
-                                                        }
-                                                        FText {
-                                                            Layout.fillWidth: true
-                                                            text: I18n.tr(win.descs[item.modelData.id] ?? "")
-                                                            font.pixelSize: Theme.fsXs
-                                                            elide: Text.ElideRight
-                                                            color: item.sel ? Theme.alpha(Theme.text, 0.8) : Theme.textDim
-                                                        }
-                                                    }
-                                                    FIcon { visible: win.compact; icon: "chevron_right"; size: 18; color: Theme.textDim }
-                                                }
-                                                StateLayer {
-                                                    radius: 6
-                                                    onClicked: {
-                                                        Panels.settingsPage = item.modelData.id;
-                                                        win.listOpen = false;
-                                                    }
-                                                }
+                                        leftPadding: Theme.sp2
+                                        bottomPadding: Theme.sp1
+                                        text: category.modelData.label
+                                        dim: true
+                                        font.pixelSize: Theme.fsSm
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+                                    Repeater {
+                                        model: category.modelData.ids.map(id => win.pageOf(id)).filter(p => p)
+                                        Rectangle {
+                                            id: item
+                                            required property var modelData
+                                            readonly property bool sel: win.page.id === modelData.id
+                                            width: category.width
+                                            height: Math.max(36, Theme.controlHeight)
+                                            radius: Theme.rMd
+                                            color: sel ? Theme.accentContainer : "transparent"
+                                            Behavior on color { CAnim {} }
+                                            activeFocusOnTab: true
+                                            Accessible.role: Accessible.Button
+                                            Accessible.name: modelData.label
+                                            Accessible.onPressAction: openPage()
+                                            Keys.onReturnPressed: openPage()
+                                            Keys.onSpacePressed: openPage()
+                                            function openPage() {
+                                                Panels.settingsPage = modelData.id;
+                                                win.listOpen = false;
                                             }
+                                            function ensureVisible() {
+                                                if (!sel || !navScroll.visible || navScroll.height <= 0)
+                                                    return;
+                                                const y = mapToItem(nav, 0, 0).y;
+                                                if (y < navScroll.contentY)
+                                                    navScroll.contentY = Math.max(0, y - Theme.sp2);
+                                                else if (y + height > navScroll.contentY + navScroll.height)
+                                                    navScroll.contentY = Math.min(navScroll.maxY, y + height - navScroll.height + Theme.sp2);
+                                            }
+                                            onSelChanged: if (sel) Qt.callLater(ensureVisible)
+                                            onVisibleChanged: if (visible && sel) Qt.callLater(ensureVisible)
+                                            Component.onCompleted: if (sel) Qt.callLater(ensureVisible)
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: Theme.sp2
+                                                anchors.rightMargin: Theme.sp2
+                                                spacing: Theme.sp2
+                                                Badge { tint: category.modelData.tint; glyph: item.modelData.icon }
+                                                FText {
+                                                    Layout.fillWidth: true
+                                                    text: item.modelData.label
+                                                    elide: Text.ElideRight
+                                                    font.weight: item.sel ? Font.DemiBold : Font.Medium
+                                                    color: item.sel ? Theme.onAccentContainer : Theme.text
+                                                }
+                                                FIcon { visible: win.compact; icon: "chevron_right"; size: Theme.fsLg; color: Theme.textDim }
+                                            }
+                                            StateLayer { onClicked: item.openPage() }
+                                            FocusRing {}
                                         }
                                     }
                                 }
@@ -550,7 +540,7 @@ LazyLoader {
                     visible: win.showPage
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: 26
+                    radius: Theme.rXl
                     color: Theme.alpha(Theme.surface, Theme.settingsOp)
                     border.width: 1
                     border.color: Theme.materialGlass ? Theme.surfaceStroke : Theme.alpha(Theme.text, 0.04)

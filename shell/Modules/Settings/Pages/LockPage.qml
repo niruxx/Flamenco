@@ -5,8 +5,15 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
+    panes: [
+        { value: "lock-screen", label: I18n.tr("Lock screen") },
+        { value: "idle", label: I18n.tr("Idle") },
+        { value: "session", label: I18n.tr("Session") },
+        { value: "fingerprint", label: I18n.tr("Fingerprint") },
+        { value: "login", label: I18n.tr("Login") }
+    ]
     title: I18n.tr("Lock & Login")
     subtitle: I18n.tr("The lock screen, locking when idle, fingerprints, and the login screen you see at boot (greetd).")
     readonly property var l: Settings.data.lock
@@ -15,6 +22,7 @@ Page {
     Component.onCompleted: AppTheming.refreshInstalled()
 
     Group {
+        pane: "lock-screen"
         title: I18n.tr("Lock screen")
         ChoiceRow {
             title: I18n.tr("Lock screen")
@@ -75,6 +83,7 @@ Page {
     }
 
     Group {
+        pane: "session"
         id: sess
         readonly property var c: Settings.data.session
         title: I18n.tr("Session")
@@ -134,6 +143,7 @@ Page {
     }
 
     Group {
+        pane: "idle"
         title: I18n.tr("Idle")
         SwitchRow { title: I18n.tr("Lock when idle"); icon: "lock_clock"; target: page.l; key: "autoLock" }
         SliderRow { visible: page.l.autoLock; title: Power.hasBattery ? I18n.tr("Lock after, plugged in") : I18n.tr("Lock after"); subtitle: Power.hasBattery && !Power.onBattery ? I18n.tr("Now") : ""; icon: "timer"; target: page.l; key: "idleMinutes"; from: 1; to: 60; stepSize: 1; suffix: " min" }
@@ -150,8 +160,8 @@ Page {
         TextRow { title: I18n.tr("Avatar image"); subtitle: I18n.tr("Or choose a picture in Users"); icon: "account_circle"; target: Settings.data.general; key: "avatar"; placeholder: I18n.tr("~/.face") }
     }
 
-    FingerprintSection {}
+    FingerprintSection { pane: "fingerprint" }
 
-    LoginSection {}
+    LoginSection { property string pane: "login"; visible: page.activePane === pane }
 
 }
