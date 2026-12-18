@@ -8922,9 +8922,11 @@ def ufw_state() -> dict:
     for key, name in (("DEFAULT_INPUT_POLICY", "incoming"), ("DEFAULT_OUTPUT_POLICY", "outgoing")):
         m = re.search(rf'^{key}="?(\w+)"?', pol, re.M)
         st[name] = words.get(m.group(1), m.group(1).lower()) if m else ""
-    # rules need root: try directly (works when run as root), else the last saved copy
-    r = subprocess.run(["ufw", "status", "numbered"], capture_output=True, text=True)
-    if r.returncode == 0:
+    # Page visits must never launch a firewall client as an ordinary user.
+    if os.geteuid() == 0:
+        r = subprocess.run(["ufw", "status", "numbered"], capture_output=True, text=True)
+        if r.returncode:
+            return st
         st["rules"] = parse_ufw_numbered(r.stdout)
         st["rulesTime"] = int(__import__("time").time())
     elif FW_CACHE.is_file():
@@ -9073,14 +9075,16 @@ def privileged_batch(cmds: list[list[str]]) -> int:
     die("need root: run this from a terminal (sudo) or install a polkit agent")
 
 
-def save_ufw_cache():
+def save_ufw_cache() -> int:
     """As the user, with sudo's cached credentials: keep a readable copy of ufw's status."""
     numbered = subprocess.run(["sudo", "-n", "ufw", "status", "numbered"], capture_output=True, text=True)
+    if numbered.returncode:
+        return numbered.returncode
     verbose = subprocess.run(["sudo", "-n", "ufw", "status", "verbose"], capture_output=True, text=True)
-    if numbered.returncode == 0:
-        FW_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        FW_CACHE.write_text(json.dumps({"time": int(__import__("time").time()), "rules": parse_ufw_numbered(numbered.stdout),
-                                        "verbose": parse_ufw_verbose(verbose.stdout)}))
+    FW_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    FW_CACHE.write_text(json.dumps({"time": int(__import__("time").time()), "rules": parse_ufw_numbered(numbered.stdout),
+                                    "verbose": parse_ufw_verbose(verbose.stdout)}))
+    return 0
 
 
 def cmd_firewall(args: list[str]) -> int:
@@ -9114,8 +9118,12 @@ def cmd_firewall(args: list[str]) -> int:
         for c in cmds:
             print("→ " + shlex.join(c), flush=True)
         rc = privileged_batch(cmds)
-        if backend == "ufw" and shutil.which("sudo"):
-            save_ufw_cache()
+        if backend == "ufw":
+            if rc:
+                # A partial batch may have changed rule numbers. Don't invoke sudo again.
+                FW_CACHE.unlink(missing_ok=True)
+            elif shutil.which("sudo"):
+                save_ufw_cache()
         if backend == "firewalld":
             FW_FWD_CACHE.unlink(missing_ok=True)
         if rc:
@@ -9152,9 +9160,14 @@ def cmd_firewall(args: list[str]) -> int:
     if sub == "load":
         # read ufw rules with sudo once and keep a copy the settings page can read
         if shutil.which("ufw"):
-            if privileged(["true"]) == 0:
-                save_ufw_cache()
-                print("loaded ufw rules")
+            rc = privileged(["true"])
+            if rc:
+                return rc
+            rc = save_ufw_cache()
+            if rc:
+                print("firewall: could not read ufw rules", file=sys.stderr)
+                return rc
+            print("loaded ufw rules")
         return 0
     die("usage: flamenco firewall status [--json] | apply --json SPEC | load | load-firewalld")
 
