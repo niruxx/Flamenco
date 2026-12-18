@@ -293,6 +293,8 @@ Page {
         }
     }
 
+    SuperKeyGroup {}
+
     // ── shortcuts ──
     Group {
         title: I18n.tr("Shortcuts")

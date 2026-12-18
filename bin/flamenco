@@ -7421,12 +7421,45 @@ def cmd_plugins(args: list[str]) -> int:
     die("usage: flamenco plugins list [--json] | new ID | install GIT_URL|FOLDER | remove ID")
 
 
-# ─────────────────────────────── Super key on its own (overview) ─────────────
-# `flamenco super-watch` prints "tap" whenever Super is pressed and let go with
-# nothing else in between, like GNOME's Activities key. Compositors run key
-# bindings on press, so niri can't tell a lone Super from Super+T. This reads
-# the keyboards and mice directly instead (/dev/input, which needs the input
-# group). It never grabs them, keeps nothing and only prints "tap".
+# ─────────────────────────────── Standalone Super ───────────────────────────
+SUPER_BIND = 'Mod { release { spawn "flamenco" "ipc" "superKey" "tap"; }; }'
+
+
+def native_super_supported() -> bool:
+    # Probe the syntax instead of guessing which builds have release binds.
+    if compositor() != "niri" or not shutil.which("niri"):
+        return False
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        probe = Path(tmp) / "config.kdl"
+        probe.write_text("binds {\n    " + SUPER_BIND + "\n}\n")
+        return niri_validate(probe)
+
+
+def configure_super(enabled: bool) -> bool:
+    if compositor() != "niri" or not NIRI_CONFIG.is_file():
+        return False
+    old = NIRI_CONFIG.read_text()
+    line = "    " + SUPER_BIND + "\n"
+    if not enabled:
+        new = "".join(row for row in old.splitlines(keepends=True) if row.strip() != SUPER_BIND)
+        write_niri_config(new, old)
+        return False
+    if not native_super_supported():
+        return False
+    if SUPER_BIND in (l.strip() for l in old.splitlines()):
+        return True
+    block = kdl_block(old, "binds")
+    if block:
+        start = block[1] + 1
+        new = old[:start] + "\n" + line + old[start:].removeprefix("\n")
+    else:
+        new = old.rstrip() + "\n\nbinds {\n" + line + "}\n"
+    write_niri_config(new, old)
+    return True
+
+
+# Fallback for compositors without release binds.
 INPUT_DIR = Path(os.environ.get("FLAMENCO_INPUT_DIR", "/dev/input"))
 SYS_INPUT = Path(os.environ.get("FLAMENCO_SYS_INPUT", "/sys/class/input"))
 EV_KEY, EV_REL = 1, 2
@@ -7492,6 +7525,10 @@ class SuperTap:
 
 
 def cmd_super_watch(args: list[str]) -> int:
+    if args in (["--configure"], ["--disable"]):
+        enabled = args == ["--configure"]
+        native = configure_super(enabled)
+        return 2 if enabled and not native else 0
     import select
     import struct
     ev = struct.Struct("llHHi")
@@ -10742,7 +10779,7 @@ def doctor_checks() -> list[dict]:
         ov = json.loads((CONFIG_DIR / "settings.json").read_text()).get("overview", {}) or {}
     except Exception:
         ov = {}
-    if ov.get("superKeyAction", "launcher") != "off":
+    if ov.get("superKeyAction", "launcher") != "off" and not native_super_supported():
         import grp
         try:
             in_input = "input" in [grp.getgrgid(g).gr_name for g in os.getgroups()]

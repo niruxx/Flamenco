@@ -1,0 +1,52 @@
+import importlib.machinery
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+loader = importlib.machinery.SourceFileLoader("flamenco_cli", str(ROOT / "bin/flamenco"))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+flamenco = importlib.util.module_from_spec(spec)
+loader.exec_module(flamenco)
+
+
+class SuperKeyTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "config.kdl"
+        self.original = 'binds {\n    Mod+F { maximize-column; }\n}\n'
+        self.path.write_text(self.original)
+        self.enterContext(patch.object(flamenco, "NIRI_CONFIG", self.path))
+        self.enterContext(patch.object(flamenco, "BACKUP_DIR", Path(temp.name)))
+        self.enterContext(patch.object(flamenco, "compositor", return_value="niri"))
+        self.enterContext(patch.object(flamenco, "niri_reload"))
+        self.enterContext(patch.object(flamenco.shutil, "which", return_value="niri"))
+
+    @patch.object(flamenco, "niri_validate", return_value=True)
+    def test_native_binding_round_trip(self, validate):
+        for _ in range(2):
+            self.assertEqual(flamenco.cmd_super_watch(["--configure"]), 0)
+        text = self.path.read_text()
+        self.assertEqual(text.count(flamenco.SUPER_BIND), 1)
+        self.assertIn(flamenco.SUPER_BIND, flamenco.apply_shortcuts(text, flamenco.DEFAULT_SHORTCUTS))
+        self.assertEqual(flamenco.cmd_super_watch(["--disable"]), 0)
+        self.assertEqual(self.path.read_text(), self.original)
+
+    @patch.object(flamenco, "niri_validate", return_value=False)
+    def test_no_release_support(self, validate):
+        self.assertEqual(flamenco.cmd_super_watch(["--configure"]), 2)
+        self.assertEqual(self.path.read_text(), self.original)
+
+    def test_tap_and_chords(self):
+        for meta in (125, 126):
+            for other in (None, 33, 57, flamenco.BTN_LEFT):
+                tap = flamenco.SuperTap()
+                self.assertFalse(tap.feed(0, flamenco.EV_KEY, meta, 1))
+                if other:
+                    tap.feed(0.1, flamenco.EV_KEY, other, 1)
+                    tap.feed(0.2, flamenco.EV_KEY, other, 0)
+                self.assertEqual(tap.feed(0.3, flamenco.EV_KEY, meta, 0), other is None)

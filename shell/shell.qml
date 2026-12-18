@@ -150,11 +150,19 @@ ShellRoot {
         function cancel(): void { Switcher.cancel(); }
     }
 
-    // Super tapped on its own (Settings → Overview)
+    // Both backends use the same action and lock check.
+    IpcHandler {
+        target: "superKey"
+        function tap(): void {
+            if (SuperKey.nativeBinding && SuperKey.wanted)
+                SuperKey.tapped();
+        }
+    }
+
     Connections {
         target: SuperKey
         function onTapped() {
-            if (lock.locked)
+            if (lock.locked || !SuperKey.wanted)
                 return;
             const action = Settings.data.overview.superKeyAction;
             const panel = action === "overview" && Settings.data.overview.enabled ? "overview" : "launcher";
