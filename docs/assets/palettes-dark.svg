@@ -1,159 +1,174 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="660" viewBox="0 0 1260 660" role="img" aria-label="The 13 Flamenco palettes (dark)">
-<title>The 13 Flamenco palettes (dark)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1188" height="608" viewBox="0 0 1188 608" role="img" aria-label="Flamenco palettes (dark)">
+<title>Flamenco palettes (dark)</title>
 <g transform="translate(0 0)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#140f10" stroke="#46343a"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#281e20"/>
-  <circle cx="44" cy="49" r="18" fill="#ff5d73"/>
-  <circle cx="72" cy="49" r="18" fill="#ffb867" stroke="#281e20" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#e98aa8" stroke="#281e20" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#f5e9e7" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#b9a3a2" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#f5e9e7">Flamenco</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#ff5d73"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#2a0910">Dark</text>
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#08080d" stroke="#302b42" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#f0effa">Flamenco</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#242132"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#897bff"/>
+<circle cx="119" cy="76" r="7" fill="#130f2f"/>
+<circle cx="203" cy="76" r="12" fill="#c0b5ff"/>
+<circle cx="249" cy="76" r="12" fill="#a18cff"/>
 </g>
-<g transform="translate(320 0)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#1b1e20" stroke="#3f454b"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#2a2e32"/>
-  <circle cx="44" cy="49" r="18" fill="#3daee9"/>
-  <circle cx="72" cy="49" r="18" fill="#1d99f3" stroke="#2a2e32" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#c678dd" stroke="#2a2e32" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#fcfcfc" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#a1a9b1" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#fcfcfc">Breeze</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#3daee9"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#0d1a21">Dark</text>
+<g transform="translate(300 0)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#140f10" stroke="#46343a" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#f5e9e7">Material Design</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#34272a"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#ff5d73"/>
+<circle cx="119" cy="76" r="7" fill="#2a0910"/>
+<circle cx="203" cy="76" r="12" fill="#ffb867"/>
+<circle cx="249" cy="76" r="12" fill="#e98aa8"/>
 </g>
-<g transform="translate(640 0)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#11111b" stroke="#3b3d52"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#313244"/>
-  <circle cx="44" cy="49" r="18" fill="#cba6f7"/>
-  <circle cx="72" cy="49" r="18" fill="#f5c2e7" stroke="#313244" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#89b4fa" stroke="#313244" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#cdd6f4" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#a6adc8" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#cdd6f4">Catppuccin</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#cba6f7"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#1e1e2e">Dark</text>
+<g transform="translate(600 0)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#08080d" stroke="#29283a" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#f0effa">Nocturne</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#1c1c29"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#8b7bff"/>
+<circle cx="119" cy="76" r="7" fill="#130f2f"/>
+<circle cx="203" cy="76" r="12" fill="#b1a5ff"/>
+<circle cx="249" cy="76" r="12" fill="#55c6df"/>
 </g>
-<g transform="translate(960 0)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#191724" stroke="#403d52"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#26233a"/>
-  <circle cx="44" cy="49" r="18" fill="#ebbcba"/>
-  <circle cx="72" cy="49" r="18" fill="#c4a7e7" stroke="#26233a" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#9ccfd8" stroke="#26233a" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#e0def4" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#908caa" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#e0def4">Rosé Pine</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#ebbcba"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#191724">Dark</text>
+<g transform="translate(900 0)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#101923" stroke="#61758a" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#f1f6fc">Liquid Glass</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#344a5c"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#8dc8ff"/>
+<circle cx="119" cy="76" r="7" fill="#062944"/>
+<circle cx="203" cy="76" r="12" fill="#b4b4f8"/>
+<circle cx="249" cy="76" r="12" fill="#8de3ef"/>
 </g>
-<g transform="translate(0 170)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#242933" stroke="#4c566a"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#3b4252"/>
-  <circle cx="44" cy="49" r="18" fill="#88c0d0"/>
-  <circle cx="72" cy="49" r="18" fill="#81a1c1" stroke="#3b4252" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#b48ead" stroke="#3b4252" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#eceff4" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#aab3c4" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#eceff4">Nord</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#88c0d0"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#2e3440">Dark</text>
+<g transform="translate(0 124)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#140f2b" stroke="#4b4180" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#f3eeff">Y2K</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#372e64"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#ff5fd2"/>
+<circle cx="119" cy="76" r="7" fill="#2a0425"/>
+<circle cx="203" cy="76" r="12" fill="#41e2ff"/>
+<circle cx="249" cy="76" r="12" fill="#c9a7ff"/>
 </g>
-<g transform="translate(320 170)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#16161e" stroke="#3b4261"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#24283b"/>
-  <circle cx="44" cy="49" r="18" fill="#7aa2f7"/>
-  <circle cx="72" cy="49" r="18" fill="#bb9af7" stroke="#24283b" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#7dcfff" stroke="#24283b" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#c0caf5" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#a9b1d6" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#c0caf5">Tokyo Night</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#7aa2f7"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#16161e">Dark</text>
+<g transform="translate(300 124)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#06263a" stroke="#2a6d99" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#e8f7ff">Frutiger Aero</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#18537c"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#4cc3ff"/>
+<circle cx="119" cy="76" r="7" fill="#032033"/>
+<circle cx="203" cy="76" r="12" fill="#7fe08f"/>
+<circle cx="249" cy="76" r="12" fill="#4fe3d8"/>
 </g>
-<g transform="translate(640 170)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#1d2021" stroke="#504945"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#32302f"/>
-  <circle cx="44" cy="49" r="18" fill="#fe8019"/>
-  <circle cx="72" cy="49" r="18" fill="#fabd2f" stroke="#32302f" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#83a598" stroke="#32302f" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#ebdbb2" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#a89984" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#ebdbb2">Gruvbox</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#fe8019"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#1d2021">Dark</text>
+<g transform="translate(600 124)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#2c2b28" stroke="#5f5d55" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#f2f1f0">Unity</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#55534c"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#e95420"/>
+<circle cx="119" cy="76" r="7" fill="#ffffff"/>
+<circle cx="203" cy="76" r="12" fill="#77216f"/>
+<circle cx="249" cy="76" r="12" fill="#5e2750"/>
 </g>
-<g transform="translate(960 170)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#232a2e" stroke="#475258"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#343f44"/>
-  <circle cx="44" cy="49" r="18" fill="#a7c080"/>
-  <circle cx="72" cy="49" r="18" fill="#83c092" stroke="#343f44" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#d699b6" stroke="#343f44" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#d3c6aa" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#9da9a0" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#d3c6aa">Everforest</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#a7c080"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#232a2e">Dark</text>
+<g transform="translate(900 124)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#1b1e20" stroke="#3f454b" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#fcfcfc">Breeze</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#31363b"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#3daee9"/>
+<circle cx="119" cy="76" r="7" fill="#0d1a21"/>
+<circle cx="203" cy="76" r="12" fill="#1d99f3"/>
+<circle cx="249" cy="76" r="12" fill="#c678dd"/>
 </g>
-<g transform="translate(0 340)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#1e1f29" stroke="#44475a"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#323443"/>
-  <circle cx="44" cy="49" r="18" fill="#bd93f9"/>
-  <circle cx="72" cy="49" r="18" fill="#ff79c6" stroke="#323443" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#8be9fd" stroke="#323443" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#f8f8f2" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#b4b6c8" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#f8f8f2">Dracula</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#bd93f9"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#21222c">Dark</text>
+<g transform="translate(0 248)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#11111b" stroke="#3b3d52" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#cdd6f4">Catppuccin</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#45475a"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#cba6f7"/>
+<circle cx="119" cy="76" r="7" fill="#1e1e2e"/>
+<circle cx="203" cy="76" r="12" fill="#f5c2e7"/>
+<circle cx="249" cy="76" r="12" fill="#89b4fa"/>
 </g>
-<g transform="translate(320 340)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#16161d" stroke="#3f3f52"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#2a2a37"/>
-  <circle cx="44" cy="49" r="18" fill="#7e9cd8"/>
-  <circle cx="72" cy="49" r="18" fill="#ffa066" stroke="#2a2a37" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#957fb8" stroke="#2a2a37" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#dcd7ba" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#a6a69c" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#dcd7ba">Kanagawa</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#7e9cd8"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#16161d">Dark</text>
+<g transform="translate(300 248)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#191724" stroke="#403d52" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#e0def4">Rosé Pine</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#312d48"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#ebbcba"/>
+<circle cx="119" cy="76" r="7" fill="#191724"/>
+<circle cx="203" cy="76" r="12" fill="#c4a7e7"/>
+<circle cx="249" cy="76" r="12" fill="#9ccfd8"/>
 </g>
-<g transform="translate(640 340)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#00212b" stroke="#1b4e5b"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#073642"/>
-  <circle cx="44" cy="49" r="18" fill="#268bd2"/>
-  <circle cx="72" cy="49" r="18" fill="#2aa198" stroke="#073642" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#d33682" stroke="#073642" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#eee8d5" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#93a1a1" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#eee8d5">Solarized</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#268bd2"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fdf6e3">Dark</text>
+<g transform="translate(600 248)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#242933" stroke="#4c566a" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#eceff4">Nord</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#434c5e"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#88c0d0"/>
+<circle cx="119" cy="76" r="7" fill="#2e3440"/>
+<circle cx="203" cy="76" r="12" fill="#81a1c1"/>
+<circle cx="249" cy="76" r="12" fill="#b48ead"/>
 </g>
-<g transform="translate(960 340)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#1e2127" stroke="#434956"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#2f343e"/>
-  <circle cx="44" cy="49" r="18" fill="#61afef"/>
-  <circle cx="72" cy="49" r="18" fill="#c678dd" stroke="#2f343e" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#56b6c2" stroke="#2f343e" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#dcdfe4" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#9da5b4" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#dcdfe4">One Dark</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#61afef"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#1e2127">Dark</text>
+<g transform="translate(900 248)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#16161e" stroke="#3b4261" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#c0caf5">Tokyo Night</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#2f3549"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#7aa2f7"/>
+<circle cx="119" cy="76" r="7" fill="#16161e"/>
+<circle cx="203" cy="76" r="12" fill="#bb9af7"/>
+<circle cx="249" cy="76" r="12" fill="#7dcfff"/>
 </g>
-<g transform="translate(0 510)">
-  <rect x=".5" y=".5" width="299" height="149" rx="22" fill="#0e0e0e" stroke="#3a3a3a"/>
-  <rect x="14" y="14" width="272" height="70" rx="16" fill="#212121"/>
-  <circle cx="44" cy="49" r="18" fill="#e6e6e6"/>
-  <circle cx="72" cy="49" r="18" fill="#bdbdbd" stroke="#212121" stroke-width="3"/>
-  <circle cx="100" cy="49" r="18" fill="#8f8f8f" stroke="#212121" stroke-width="3"/>
-  <rect x="134" y="38" width="128" height="8" rx="4" fill="#ededed" opacity=".85"/>
-  <rect x="134" y="54" width="90" height="8" rx="4" fill="#a0a0a0" opacity=".7"/>
-  <text x="22" y="120" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#ededed">Monochrome</text>
-  <rect x="208" y="100" width="72" height="30" rx="15" fill="#e6e6e6"/>
-  <text x="244" y="120" text-anchor="middle" font-family="Inter, 'Google Sans', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#111111">Dark</text>
+<g transform="translate(0 372)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#1d2021" stroke="#504945" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#ebdbb2">Gruvbox</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#3c3836"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#fe8019"/>
+<circle cx="119" cy="76" r="7" fill="#1d2021"/>
+<circle cx="203" cy="76" r="12" fill="#fabd2f"/>
+<circle cx="249" cy="76" r="12" fill="#83a598"/>
+</g>
+<g transform="translate(300 372)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#232a2e" stroke="#475258" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#d3c6aa">Everforest</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#3d484d"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#a7c080"/>
+<circle cx="119" cy="76" r="7" fill="#232a2e"/>
+<circle cx="203" cy="76" r="12" fill="#83c092"/>
+<circle cx="249" cy="76" r="12" fill="#d699b6"/>
+</g>
+<g transform="translate(600 372)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#1e1f29" stroke="#44475a" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#f8f8f2">Dracula</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#3d3f51"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#bd93f9"/>
+<circle cx="119" cy="76" r="7" fill="#21222c"/>
+<circle cx="203" cy="76" r="12" fill="#ff79c6"/>
+<circle cx="249" cy="76" r="12" fill="#8be9fd"/>
+</g>
+<g transform="translate(900 372)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#16161d" stroke="#3f3f52" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#dcd7ba">Kanagawa</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#363646"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#7e9cd8"/>
+<circle cx="119" cy="76" r="7" fill="#16161d"/>
+<circle cx="203" cy="76" r="12" fill="#ffa066"/>
+<circle cx="249" cy="76" r="12" fill="#957fb8"/>
+</g>
+<g transform="translate(150 496)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#00212b" stroke="#1b4e5b" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#eee8d5">Solarized</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#0d4351"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#268bd2"/>
+<circle cx="119" cy="76" r="7" fill="#fdf6e3"/>
+<circle cx="203" cy="76" r="12" fill="#2aa198"/>
+<circle cx="249" cy="76" r="12" fill="#d33682"/>
+</g>
+<g transform="translate(450 496)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#1e2127" stroke="#434956" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#dcdfe4">One Dark</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#3a3f4b"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#61afef"/>
+<circle cx="119" cy="76" r="7" fill="#1e2127"/>
+<circle cx="203" cy="76" r="12" fill="#c678dd"/>
+<circle cx="249" cy="76" r="12" fill="#56b6c2"/>
+</g>
+<g transform="translate(750 496)">
+<rect x="1" y="1" width="286" height="110" rx="24" fill="#0e0e0e" stroke="#3a3a3a" stroke-width="2"/>
+<text x="22" y="42" font-family="'Google Sans Flex', Inter, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="600" fill="#ededed">Monochrome</text>
+<rect x="20" y="60" width="248" height="32" rx="16" fill="#2c2c2c"/>
+<rect x="20" y="60" width="116" height="32" rx="16" fill="#e6e6e6"/>
+<circle cx="119" cy="76" r="7" fill="#111111"/>
+<circle cx="203" cy="76" r="12" fill="#bdbdbd"/>
+<circle cx="249" cy="76" r="12" fill="#8f8f8f"/>
 </g>
 </svg>

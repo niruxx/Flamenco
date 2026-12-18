@@ -74,6 +74,7 @@ package() {
     install -Dm644 "$src/data/flamenco-settings.desktop" "$pkgdir/usr/share/applications/flamenco-settings.desktop"
     install -Dm644 "$src/data/flamenco-settings.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/flamenco-settings.svg"
     install -Dm644 "$src/README.md" "$pkgdir/usr/share/doc/flamenco-shell/README.md"
+    install -Dm644 "$src/docs/guide.md" "$pkgdir/usr/share/doc/flamenco-shell/docs/guide.md"
     install -Dm644 "$src/shell/assets/fonts/MaterialSymbols-LICENSE.txt" "$pkgdir/usr/share/licenses/flamenco-shell/MaterialSymbols-LICENSE.txt"
     install -Dm644 "$src/shell/assets/fonts/GoogleSansFlex-OFL.txt" "$pkgdir/usr/share/licenses/flamenco-shell/GoogleSansFlex-OFL.txt"
     install -Dm644 "$src/shell/assets/fonts/GoogleSansCode-OFL.txt" "$pkgdir/usr/share/licenses/flamenco-shell/GoogleSansCode-OFL.txt"
