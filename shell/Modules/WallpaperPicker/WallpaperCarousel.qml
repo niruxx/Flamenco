@@ -174,7 +174,7 @@ Variants {
                     visible: win.source === "folder"
                     implicitWidth: 420
                     implicitHeight: 44
-                    radius: height / 2
+                    radius: Theme.rMd
                     icon: "search"
                     placeholder: I18n.tr("Search ") + Wallpapers.files.length + " wallpapers…"
                     onEdited: t => {

@@ -22,14 +22,14 @@ LazyLoader {
         property int size: Math.round(26 * Theme.scale)
         implicitWidth: size
         implicitHeight: size
-        radius: Math.min(Theme.rMd, size / 2)
-        color: Theme.mix(tint, Qt.color("#ffffff"), Theme.dark ? 0.3 : 0.5)
+        radius: Theme.buttonRadius(width, height)
+        color: Theme.alpha(tint, Theme.dark ? 0.18 : 0.13)
         FIcon {
             anchors.centerIn: parent
             icon: badge.glyph
             size: Math.round(badge.size * 0.65)
             fill: 1
-            color: Qt.darker(badge.tint, 2.6)
+            color: Theme.mix(badge.tint, Theme.text, Theme.dark ? 0.44 : 0.48)
         }
     }
 
@@ -503,8 +503,10 @@ LazyLoader {
                                                 readonly property bool sel: win.page.id === modelData.id
                                                 width: category.width
                                                 height: Math.max(36, Theme.controlHeight)
-                                                radius: sel ? height / 2 : Theme.rMd
+                                                radius: Theme.buttonRadius(width, height)
                                                 color: sel ? Theme.accentContainer : "transparent"
+                                                border.width: sel ? 1 : 0
+                                                border.color: Theme.alpha(Theme.accent, 0.32)
                                                 Behavior on color { CAnim {} }
                                                 activeFocusOnTab: true
                                                 Accessible.role: Accessible.Button
@@ -533,7 +535,7 @@ LazyLoader {
                                                     anchors.leftMargin: Theme.sp2
                                                     anchors.rightMargin: Theme.sp2
                                                     spacing: Theme.sp2
-                                                    Badge { tint: category.modelData.tint; glyph: item.modelData.icon }
+                                                    Badge { tint: item.sel ? Theme.accent : category.modelData.tint; glyph: item.modelData.icon }
                                                     FText {
                                                         Layout.fillWidth: true
                                                         text: item.modelData.label

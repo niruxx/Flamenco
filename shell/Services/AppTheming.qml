@@ -92,7 +92,7 @@ Singleton {
     }
     Process {
         id: resetter
-        onExited: code => root.lastStatus = code === 0 ? ((root.cfg.scheme === "kde" ? "KDE" : "GNOME") + " defaults · " + Qt.formatTime(new Date(), "HH:mm:ss")) : "Reset failed (exit " + code + ")"
+        onExited: code => root.lastStatus = code === 0 ? ((root.cfg.scheme === "kde" ? "KDE" : "GNOME") + " defaults · " + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP")) : "Reset failed (exit " + code + ")"
         stdout: StdioCollector {
             onStreamFinished: if (text.trim()) console.log("[AppTheming]", text.trim())
         }
@@ -118,7 +118,7 @@ Singleton {
     Process {
         id: proc
         onExited: code => {
-            root.lastStatus = code === 0 ? "Applied " + Qt.formatTime(new Date(), "HH:mm:ss") : "Failed (exit " + code + ")";
+            root.lastStatus = code === 0 ? "Applied " + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP") : "Failed (exit " + code + ")";
         }
         stdout: StdioCollector {
             onStreamFinished: if (text.trim()) console.log("[AppTheming]", text.trim())

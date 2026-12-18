@@ -74,14 +74,14 @@ Item {
 
         FText {
             Layout.alignment: Qt.AlignHCenter
-            text: Time.hours + ":" + Time.minutes
+            text: Time.hourMinute
             font.pixelSize: Theme.fsHuge * 1.4
             font.weight: Font.Black
             color: Theme.text
         }
         FText {
             Layout.alignment: Qt.AlignHCenter
-            text: Time.date
+            text: (Time.use24h ? "" : I18n.locale.toString(Time.now, "AP") + "  ·  ") + Time.date
             font.pixelSize: Theme.fsXl
             color: Theme.text
             opacity: 0.85
@@ -136,7 +136,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: 340
             Layout.preferredHeight: 54
-            radius: 27
+            radius: Theme.rLg
             color: Theme.alpha(Theme.surface, 0.75)
             border.width: 2
             border.color: root.ctx.errorText ? Theme.error : input.activeFocus ? Theme.accent : Theme.alpha(Theme.border, 0.6)
@@ -253,7 +253,7 @@ Item {
             visible: Media.active && Settings.data.lock.showMedia
             implicitWidth: mrow.implicitWidth + 24
             implicitHeight: 52
-            radius: 26
+            radius: Theme.rLg
             color: Theme.alpha(Theme.surface, 0.75)
             RowLayout {
                 id: mrow

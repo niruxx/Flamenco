@@ -8,7 +8,11 @@ Singleton {
     readonly property date now: clock.date
     readonly property bool use24h: Settings.data.general.use24h
     readonly property string time: I18n.locale.toString(clock.date, (use24h ? "HH:mm" : "h:mm") + (Settings.data.general.showSeconds ? ":ss" : "") + (use24h ? "" : " AP"))
-    readonly property string hours: I18n.locale.toString(clock.date, use24h ? "HH" : "h")
+    // Qt formats "h" as a 24-hour value unless the pattern also includes AP.
+    readonly property string hours: use24h ? I18n.locale.toString(clock.date, "HH")
+        : I18n.locale.toString(clock.date.getHours() % 12 || 12, "f", 0)
+    readonly property string hourMinute: hours + ":" + minutes
+    readonly property string shortTime: hourMinute + (use24h ? "" : " " + I18n.locale.toString(clock.date, "AP"))
     readonly property string minutes: I18n.locale.toString(clock.date, "mm")
     // Settings → Region & Language: how dates are written, and the first day of the week
     readonly property string dateStyle: Settings.data.general.dateStyle || "dmy"

@@ -272,7 +272,7 @@ CompactPage {
 
         SettingRow {
             visible: (page.ufw.rulesTime ?? 0) > 0
-            title: I18n.tr("Rules as of ") + I18n.locale.toString(new Date((page.ufw.rulesTime ?? 0) * 1000), "ddd HH:mm")
+            title: I18n.tr("Rules as of ") + I18n.locale.toString(new Date((page.ufw.rulesTime ?? 0) * 1000), Time.use24h ? "ddd HH:mm" : "ddd h:mm AP")
             icon: "history"
             FButton { text: I18n.tr("Reload"); variant: "tonal"; disabled: runner.running; onClicked: page.runInTerminal("load") }
         }

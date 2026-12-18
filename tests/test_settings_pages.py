@@ -46,6 +46,8 @@ ShellRoot {
                             console.log("PAGE_ERROR", name, comp.errorString());
                     }
                     console.log("DEFAULT_TAB", page.activePane);
+                    // The default grid has no Sections pane. Exercise the tab before switching back.
+                    page.q.style = "cards";
                     Settings.data.appearance.uiScale = 1.25;
                     Settings.data.general.language = "es";
                 } else if (step === 2) {

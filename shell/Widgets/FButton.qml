@@ -31,13 +31,14 @@ Rectangle {
 
     implicitHeight: Theme.controlHeight
     implicitWidth: row.implicitWidth + Theme.sp5 * 2
-    radius: sl.pressed ? Theme.rSm : Theme.rMd
+    radius: Theme.buttonRadius(width, height)
+    scale: sl.pressed && Theme.spatialMotion() ? 0.98 : 1
     color: variant === "filled" ? Theme.accent : variant === "tonal" ? Theme.accentContainer : "transparent"
     border.width: variant === "outlined" ? 1 : 0
     border.color: Theme.border
     opacity: disabled ? 0.45 : 1
 
-    Behavior on radius { Anim { motionRole: "feedback" } }
+    Behavior on scale { Anim { motionRole: "feedback" } }
     Behavior on color { CAnim {} }
 
     RowLayout {

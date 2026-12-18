@@ -30,7 +30,7 @@ BarChip {
     readonly property string symbol: kind === "custom" && !image && b.startCustom ? b.startCustom : "apps"
     property string logo: ""
 
-    radius: Settings.data.appearance.layoutPreset === "classic" ? Math.round(3 * Theme.scale) : (vertical ? Theme.rMd : height / 2)
+    radius: Settings.data.appearance.layoutPreset === "classic" ? Math.round(3 * Theme.scale) : Theme.buttonRadius(width, height)
     padding: label ? 10 : (cross - glyph.width) / 2
     highlighted: Panels.current === opens && Panels.screen === screenName
     onClicked: Panels.toggle(opens, screenName, root)

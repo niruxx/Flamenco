@@ -14,7 +14,7 @@ Singleton {
     property bool caps: false
     property bool num: false
     property int users: 0
-    readonly property bool wanted: users > 0 || (Settings.data.toasts.enabled ?? true)
+    readonly property bool wanted: users > 0 || (Settings.data.toasts.enabled && Settings.data.toasts.lockKeys)
     signal changed(string key, bool on)
 
     Process {

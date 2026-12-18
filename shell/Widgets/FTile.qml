@@ -38,11 +38,10 @@ Rectangle {
 
     implicitHeight: Math.round((cards ? 88 : 56) * Theme.scale)
     implicitWidth: 180
-    radius: main.pressed ? Theme.rSm : Theme.rLg
+    radius: Theme.rLg
     color: active ? (pills ? Theme.accentContainer : cards ? tint : Theme.accent) : Theme.controlSurface
     scale: main.pressed && Theme.spatialMotion() ? 0.98 : 1
 
-    Behavior on radius { Anim { motionRole: "shape" } }
     Behavior on color { CAnim {} }
     Behavior on scale { Anim { motionRole: "feedback" } }
 

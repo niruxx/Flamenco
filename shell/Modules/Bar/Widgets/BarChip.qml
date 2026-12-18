@@ -2,8 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Widgets
 
-// Generic hoverable chip in the bar: a pill in a horizontal bar, a rounded
-// tile in a vertical one.
+// Shared rounded button for either bar orientation.
 Rectangle {
     id: root
 
@@ -21,7 +20,7 @@ Rectangle {
 
     implicitWidth: vertical ? cross : holder.width + padding * 2
     implicitHeight: vertical ? holder.height + 12 : cross
-    radius: Math.min(Theme.rMd, height / 2)
+    radius: Theme.buttonRadius(width, height)
     color: highlighted ? Theme.alpha(Theme.accent, 0.18) : "transparent"
 
     Behavior on color { CAnim {} }

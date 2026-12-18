@@ -37,13 +37,12 @@ Rectangle {
 
     implicitWidth: size
     implicitHeight: size
-    radius: active ? Math.min(Theme.rMd, size / 2) : size / 2
+    radius: Theme.buttonRadius(width, height)
     color: active ? activeColor : flat ? "transparent" : Theme.controlSurface
     opacity: disabled ? 0.4 : 1
     scale: sl.pressed && Theme.spatialMotion() ? 0.96 : 1
 
     Behavior on color { CAnim {} }
-    Behavior on radius { Anim { motionRole: "shape" } }
     Behavior on scale { Anim { motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }
 
     FIcon {

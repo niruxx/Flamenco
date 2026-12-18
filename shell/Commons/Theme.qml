@@ -158,6 +158,11 @@ Singleton {
     readonly property int rLg: Math.round(12 * round * scale)
     readonly property int rXl: Math.round(16 * round * scale)
 
+    // Keep short controls rectangular even at maximum roundness.
+    function buttonRadius(w, h) {
+        return Math.min(rMd, Math.max(0, Math.min(w, h)) * 0.3);
+    }
+
     readonly property int controlHeight: Math.round(40 * scale)
     readonly property int fieldHeight: Math.round(44 * scale)
     readonly property int pageMaxWidth: Math.round(820 * scale)

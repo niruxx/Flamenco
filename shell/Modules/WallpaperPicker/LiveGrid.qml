@@ -162,7 +162,7 @@ ColumnLayout {
                     anchors.centerIn: parent
                     width: 38
                     height: 38
-                    radius: 19
+                    radius: Theme.buttonRadius(width, height)
                     color: Theme.alpha(Theme.shadow, hov.hovered ? 0.65 : 0.4)
                     FIcon { anchors.centerIn: parent; icon: "play_arrow"; size: 24; fill: 1; color: "#ffffff" }
                 }

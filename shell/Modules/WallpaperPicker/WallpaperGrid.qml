@@ -102,7 +102,7 @@ GridView {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 12
-            width: 28; height: 28; radius: 14
+            width: 28; height: 28; radius: Theme.buttonRadius(width, height)
             color: Theme.alpha(Theme.shadow, 0.45)
             FIcon { anchors.centerIn: parent; icon: "star"; size: 18; fill: parent.fav ? 1 : 0; color: parent.fav ? Theme.warning : "#ffffff" }
             MouseArea {

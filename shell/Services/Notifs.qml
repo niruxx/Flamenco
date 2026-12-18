@@ -75,11 +75,12 @@ Singleton {
     function dismiss(nid) {
         hidePopup(nid);
         const i = indexIn(historyModel, nid);
-        if (i >= 0)
+        if (i >= 0) {
             historyModel.remove(i);
+            saveTimer.restart();
+        }
         live[nid]?.dismiss();
         delete live[nid];
-        saveTimer.restart();
     }
 
     function invoke(nid, actionId) {
@@ -94,9 +95,11 @@ Singleton {
             live[id]?.dismiss();
         live = {};
         popupModel.clear();
-        historyModel.clear();
+        if (historyModel.count) {
+            historyModel.clear();
+            saveTimer.restart();
+        }
         unread = 0;
-        saveTimer.restart();
     }
 
     function markRead() {
@@ -135,6 +138,7 @@ Singleton {
                     while (historyModel.count > 100)
                         historyModel.remove(historyModel.count - 1);
                     root.unread++;
+                    saveTimer.restart();
                 }
 
                 if (popup) {
@@ -144,7 +148,6 @@ Singleton {
                     while (popupModel.count > 5)
                         popupModel.remove(popupModel.count - 1);
                 }
-                saveTimer.restart();
             }
         }
     }

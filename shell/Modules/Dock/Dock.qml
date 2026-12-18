@@ -274,14 +274,14 @@ Variants {
                             }
                         }
 
-                        // ── a pill: the start button, the overview, the clock or the weather ──
+                        // ── a dock button: the start button, the overview, the clock or the weather ──
                         Rectangle {
                             visible: app.part !== "" && !win.unity
                             anchors.fill: parent
-                            radius: Math.min(width, height) / 2
+                            radius: Theme.buttonRadius(width, height)
                             color: partArea.containsMouse ? Theme.alpha(Theme.text, 0.14) : app.part === "launcher" ? "transparent" : Theme.alpha(Theme.text, 0.07)
                             Behavior on color { CAnim {} }
-                            scale: partArea.pressed ? 0.92 : 1
+                            scale: partArea.pressed && Theme.spatialMotion("dock") ? 0.97 : 1
                             Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }
                             FIcon {
                                 visible: app.part === "launcher" || app.part === "overview"

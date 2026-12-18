@@ -80,3 +80,18 @@ class WorkspaceScrollTests(unittest.TestCase):
     def test_disabled_preference(self):
         for generate in (flamenco.lua_workspace_scroll_lines, flamenco.hypr_workspace_scroll_lines):
             self.assertFalse(any("e+1" in line for line in generate({"modScrollSwitch": False})))
+
+
+class LockIndicatorTests(unittest.TestCase):
+    def test_cached_paths_follow_changes_and_removed_keyboards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp) / "first"
+            second = Path(tmp) / "second"
+            leds = {"caps": [first, second], "num": []}
+            first.write_text("0")
+            second.write_text("1")
+            self.assertEqual(flamenco.lock_keys(leds), {"caps": True, "num": False})
+            second.unlink()
+            self.assertFalse(flamenco.lock_keys(leds)["caps"])
+            first.write_text("1")
+            self.assertTrue(flamenco.lock_keys(leds)["caps"])

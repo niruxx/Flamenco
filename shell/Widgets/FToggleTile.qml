@@ -36,11 +36,10 @@ Rectangle {
     readonly property color fg: active ? Theme.onColor(tint) : Theme.text
     implicitHeight: Math.round(88 * Theme.scale)
     implicitWidth: 120
-    radius: area.pressed ? Theme.rMd : Theme.rLg
+    radius: Theme.rLg
     color: active ? tint : Theme.controlSurface
     scale: area.pressed && Theme.spatialMotion() ? 0.98 : 1
 
-    Behavior on radius { Anim { motionRole: "feedback" } }
     Behavior on color { CAnim {} }
     Behavior on scale { Anim { motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }
 

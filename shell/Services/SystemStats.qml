@@ -6,8 +6,7 @@ import Quickshell.Io
 import qs.Commons
 
 // CPU, memory, temperatures, disks, network and processes.
-// Cheap stats always update; the expensive ones (sensors, disks, processes,
-// frequency) only while `detailed` is on, i.e. while the performance popout is open.
+// Keep graph histories warm. Load, process and frequency details are demand-driven.
 Singleton {
     id: root
 
@@ -112,19 +111,26 @@ Singleton {
         onTriggered: {
             stat.reload();
             meminfo.reload();
-            up.reload();
-            loadavg.reload();
             netdev.reload();
             // the sensors found at startup, read directly (no process every 2 s)
             for (let i = 0; i < sensorFiles.count; i++)
                 sensorFiles.objectAt(i)?.reload();
             if (root.detailed) {
+                loadavg.reload();
                 cpuinfo.reload();
                 if (!procs.running)
                     procs.running = true;
             }
         }
     }
+
+    // /proc/uptime is displayed at minute precision. Align the next read to
+    // the next uptime minute, independent of wall-clock changes.
+    Timer {
+        id: uptimeTick
+        onTriggered: up.reload()
+    }
+    onDetailedChanged: if (detailed) loadavg.reload()
 
     // bar widgets that need the GPU or the disks polled even with no panel open
     property int gpuUsers: 0
@@ -136,9 +142,14 @@ Singleton {
         running: root.detailed || root.diskUsers > 0
         repeat: true
         triggeredOnStart: true
+        onTriggered: if (!df.running) df.running = true
+    }
+    Timer {
+        interval: 30000
+        running: root.detailed
+        repeat: true
+        triggeredOnStart: true
         onTriggered: {
-            if (!df.running)
-                df.running = true;
             if (!netInfo.running)
                 netInfo.running = true;
             if (!hostInfo.running && root.kernel === "")
@@ -263,7 +274,15 @@ Singleton {
     FileView {
         id: up
         path: "/proc/uptime"
-        onLoaded: root.uptime = parseFloat(text())
+        onLoaded: {
+            root.uptime = parseFloat(text());
+            uptimeTick.interval = Math.ceil((60 - root.uptime % 60) * 1000);
+            uptimeTick.restart();
+        }
+        onLoadFailed: {
+            uptimeTick.interval = 60000;
+            uptimeTick.restart();
+        }
     }
 
     FileView {
@@ -320,7 +339,6 @@ Singleton {
     // hot-plugged ones) as "chip|label|path"; their files are then read directly
     // on each tick instead of starting a shell every 2 seconds.
     property var sensorPaths: []              // [{ chip, label, path }]
-    property var sensorValues: ({})           // path → °C
 
     Process {
         id: sensorsProc
@@ -353,11 +371,15 @@ Singleton {
             required property var modelData
             path: modelData.path
             printErrors: false
+            // Keep each reading with its file instead of copying the full
+            // sensor map for each individual completion.
+            property real temperature: NaN
             onLoaded: {
-                const t = parseInt(text()) / 1000;
-                const v = Object.assign({}, root.sensorValues);
-                v[modelData.path] = t;
-                root.sensorValues = v;
+                temperature = parseInt(text()) / 1000;
+                sensorsDone.restart();
+            }
+            onLoadFailed: {
+                temperature = NaN;
                 sensorsDone.restart();
             }
         }
@@ -369,8 +391,12 @@ Singleton {
         interval: 30
         onTriggered: {
             const list = [];
-            for (const s of root.sensorPaths) {
-                const t = root.sensorValues[s.path];
+            for (let i = 0; i < sensorFiles.count; i++) {
+                const sensor = sensorFiles.objectAt(i);
+                if (!sensor)
+                    continue;
+                const s = sensor.modelData;
+                const t = sensor.temperature;
                 if (!isNaN(t) && t > 0 && t < 150)
                     list.push({ chip: s.chip, label: s.label, temp: t });
             }

@@ -17,7 +17,7 @@ ColumnLayout {
         spacing: Math.round(6 * root.k)
         FText {
             id: hm
-            text: I18n.locale.toString(Time.now, Time.use24h ? I18n.tr("HH:mm") : "h:mm")
+            text: Time.hourMinute
             font.pixelSize: Math.round(76 * root.k)
             font.weight: Font.Light
             font.letterSpacing: -2
@@ -27,10 +27,10 @@ ColumnLayout {
                 SequentialAnimation {
                     ParallelAnimation {
                         NumberAnimation { target: hm; property: "opacity"; to: 0; duration: Theme.durShort }
-                        NumberAnimation { target: tick; property: "y"; to: -8 * root.k; duration: Theme.durShort }
+                        NumberAnimation { target: tick; property: "y"; to: -Theme.travel(8) * root.k; duration: Theme.durShort }
                     }
                     PropertyAction {}
-                    PropertyAction { target: tick; property: "y"; value: 8 * root.k }
+                    PropertyAction { target: tick; property: "y"; value: Theme.travel(8) * root.k }
                     ParallelAnimation {
                         NumberAnimation { target: hm; property: "opacity"; to: 1; duration: Theme.durMed }
                         NumberAnimation { target: tick; property: "y"; to: 0; duration: Theme.durMed; easing.type: Easing.OutCubic }

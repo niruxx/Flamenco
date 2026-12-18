@@ -54,7 +54,7 @@ Each Apply replaces `config.json`, `wallpaper.*` and `avatars/*`. Anything else 
     "dim": 0.25,
     "color": "#16161e"
   },
-  "clock": { "use24h": true, "showSeconds": false },
+  "clock": { "use24h": false, "showSeconds": false },
   "sessions": { "picker": true, "default": "niri.desktop", "hidden": ["gnome-classic.desktop"] },
   "users": { "list": true, "rememberLast": true, "default": "", "avatars": { "kyle": "avatars/kyle.png" } },
   "power": { "buttons": true },

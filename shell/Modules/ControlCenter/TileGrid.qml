@@ -275,6 +275,9 @@ Item {
         signal detail
         radius: Theme.rLg
         color: on ? Theme.accentContainer : Theme.surfaceHigh
+        border.width: 1
+        border.color: on ? Theme.alpha(Theme.accent, 0.32) : Theme.alpha(Theme.text, 0.06)
+        Behavior on border.color { CAnim { area: "control" } }
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: title + (subtitle ? ", " + subtitle : "")
@@ -289,8 +292,8 @@ Item {
         FocusRing {}
         Behavior on color { CAnim {} }
         // pressed: it gives a little
-        scale: pillTap.pressed ? 0.97 : 1
-        Behavior on scale { Anim { duration: Theme.durShort; easing.bezierCurve: Theme.curves.springFast } }
+        scale: pillTap.pressed && Theme.spatialMotion("control") ? 0.98 : 1
+        Behavior on scale { Anim { area: "control"; motionRole: "feedback" } }
         StateLayer {
             id: pillTap
             radius: pill.radius

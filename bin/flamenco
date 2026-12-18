@@ -97,6 +97,7 @@ import os
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -501,9 +502,23 @@ def load_manifest() -> dict:
         return {"files": [], "backups": {}, "gsettings": {}}
 
 
+def matches_content(path: Path, content: str) -> bool:
+    """Avoid touching unchanged theme files and waking their file watchers."""
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode):
+            return False
+        data = content.encode("utf-8")
+        return info.st_size == len(data) and path.read_bytes() == data
+    except OSError:
+        return False
+
+
 def save_manifest(m: dict):
-    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
-    MANIFEST.write_text(json.dumps(m, indent=2))
+    content = json.dumps(m, indent=2)
+    if not matches_content(MANIFEST, content):
+        MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+        MANIFEST.write_text(content, encoding="utf-8")
 
 
 def backup_once(path: Path, manifest: dict):
@@ -513,8 +528,9 @@ def backup_once(path: Path, manifest: dict):
         return
     if path.exists():
         try:
-            if MARKER in path.read_text(errors="ignore")[:400]:
-                return
+            with path.open(errors="ignore") as source:
+                if MARKER in source.read(400):
+                    return
         except Exception:
             pass
         dest = BACKUP_DIR / path.relative_to(HOME) if path.is_relative_to(HOME) else BACKUP_DIR / path.name
@@ -527,10 +543,11 @@ def backup_once(path: Path, manifest: dict):
 
 def write(path: Path, content: str, manifest: dict, generated: bool = True):
     backup_once(path, manifest)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".flamenco-tmp")
-    tmp.write_text(content)
-    tmp.replace(path)
+    if not matches_content(path, content):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + ".flamenco-tmp")
+        tmp.write_text(content, encoding="utf-8")
+        tmp.replace(path)
     if generated and str(path) not in manifest["files"]:
         manifest["files"].append(str(path))
 
@@ -2965,7 +2982,7 @@ def greeter_config(spec: dict) -> tuple[dict, dict]:
             "roundness": float(a.get("roundness", 1.0)),
         },
         "wallpaper": wallpaper,
-        "clock": {"use24h": bool(spec.get("clock", {}).get("use24h", True)),
+        "clock": {"use24h": bool(spec.get("clock", {}).get("use24h", False)),
                   "showSeconds": bool(spec.get("clock", {}).get("showSeconds", False))},
         "sessions": {"picker": bool(s.get("picker", True)), "default": str(s.get("default", "")),
                      "hidden": [str(x) for x in s.get("hidden", [])]},
@@ -5823,29 +5840,42 @@ def cmd_files(args: list[str]) -> int:
 # Caps Lock and Num Lock for the toasts (and any widget that wants them): the
 # keyboards' LEDs in sysfs (any keyboard's light on = on). niri doesn't report them.
 
-def lock_keys() -> dict:
-    state = {"caps": False, "num": False}
+def lock_leds() -> dict[str, list[Path]]:
+    paths = {"caps": [], "num": []}
     for led in Path("/sys/class/leds").glob("*::*lock"):
-        kind = "caps" if led.name.endswith("::capslock") else "num" if led.name.endswith("::numlock") else ""
-        if not kind:
-            continue
-        try:
-            if int((led / "brightness").read_text().strip() or 0) > 0:
-                state[kind] = True
-        except (OSError, ValueError):
-            pass
+        for kind in paths:
+            if led.name.endswith(f"::{kind}lock"):
+                paths[kind].append(led / "brightness")
+    return paths
+
+
+def lock_keys(leds: dict[str, list[Path]]) -> dict:
+    state = {"caps": False, "num": False}
+    for kind, paths in leds.items():
+        for path in paths:
+            try:
+                if int(path.read_text().strip() or 0) > 0:
+                    state[kind] = True
+                    break
+            except (OSError, ValueError):
+                continue
     return state
 
 
 def cmd_lockkeys(args: list[str]) -> int:
     import time
     if args[:1] != ["watch"]:
-        print(json.dumps(lock_keys()))
+        print(json.dumps(lock_keys(lock_leds())))
         return 0
     last = None
+    next_scan = 0
     try:
         while True:
-            now = lock_keys()
+            # Poll known LEDs promptly but discover new keyboards less often.
+            if time.monotonic() >= next_scan:
+                leds = lock_leds()
+                next_scan = time.monotonic() + 2
+            now = lock_keys(leds)
             if now != last:
                 print(json.dumps({**now, "initial": last is None}), flush=True)
                 last = now

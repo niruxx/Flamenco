@@ -22,7 +22,7 @@ ColumnLayout {
             spacing: Theme.sp1
             FText {
                 Layout.fillWidth: true
-                text: Time.hours + ":" + Time.minutes
+                text: Time.shortTime
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: Math.round(54 * Theme.scale)
                 font.weight: Font.DemiBold

@@ -81,7 +81,7 @@ ColumnLayout {
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.cellHeight
-                radius: today ? Theme.rMd : height / 2
+                radius: Theme.buttonRadius(width, height)
                 color: today ? Theme.accent : picked ? Theme.alpha(Theme.accent, 0.22) : hover.hovered ? Theme.surfaceHighest : "transparent"
 
                 Behavior on color { CAnim { duration: Theme.durShort } }

@@ -139,13 +139,15 @@ PanelWindow {
         border.width: blend ? 0 : 1
         border.color: Theme.surfaceStroke
 
-        opacity: card.blend || root.effect === "slide" ? Math.min(1, root.progress * 1.6) : root.progress
+        opacity: root.effect === "slide" ? Math.min(1, root.progress * 1.6) : root.progress
         // blended cards slide out from under the bar instead of zooming
         scale: card.blend ? 1 : root.effect === "zoom" ? 0.9 + 0.1 * root.progress : root.effect === "rise" || root.effect === "bloom" ? 0.94 + 0.06 * root.progress : 1
         transformOrigin: card.edge === "top" ? Item.Top : card.edge === "bottom" ? Item.Bottom : card.edge === "left" ? Item.TopLeft : card.edge === "right" ? Item.TopRight : Item.Center
         transform: Translate {
             readonly property bool sideways: card.edge === "left" || card.edge === "right"
-            readonly property real dist: card.blend ? (sideways ? card.width : card.height) * 0.35 : Math.abs(card.travel)
+            // Keep attached panels close to their origin, regardless of content height.
+            readonly property real dist: card.blend && root.effect === "zoom"
+                ? Theme.travel(18, root.motionArea) : Math.abs(card.travel)
             readonly property real sign: card.edge === "top" || card.edge === "left" ? -1 : 1
             x: sideways ? (1 - root.progress) * dist * sign : 0
             y: sideways ? 0 : card.edge === "" ? (root.effect === "bloom" || root.effect === "rise" ? (1 - root.progress) * Theme.travel(16, root.motionArea) : 0) : (1 - root.progress) * dist * sign
@@ -164,7 +166,10 @@ PanelWindow {
             blurMax: 32
         }
 
-        Behavior on height { Anim { area: root.motionArea; easing.bezierCurve: Theme.curves.emphasizedDecel } }
+        Behavior on height {
+            enabled: root.progress === 1 && root.shouldShow && root.effect !== "none" && Theme.spatialMotion(root.motionArea)
+            Anim { area: root.motionArea; easing.bezierCurve: Theme.curves.standardDecel }
+        }
 
         // swallow clicks so they don't reach the close catcher
         MouseArea { anchors.fill: parent }

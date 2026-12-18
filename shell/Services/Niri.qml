@@ -36,8 +36,15 @@ Singleton {
     // windows, most recently focused first (the app switcher's order)
     property var mruIds: []
     readonly property var mru: {
-        const seen = mruIds.map(id => windows.find(w => w.id === id)).filter(w => !!w);
-        return seen.concat(windows.filter(w => !mruIds.includes(w.id)));
+        const remaining = new Map(windows.map(w => [w.id, w]));
+        const ordered = [];
+        for (const id of mruIds) {
+            if (remaining.has(id)) {
+                ordered.push(remaining.get(id));
+                remaining.delete(id);
+            }
+        }
+        return ordered.concat(Array.from(remaining.values()));
     }
     readonly property var activeWindow: {
         if (focusedWindow)
@@ -220,7 +227,16 @@ Singleton {
                     is_focused: c.focusHistoryID === 0
                 }));
         focusedWindowId = windows.find(w => w.is_focused)?.id ?? null;
-        const kb = (d.dev?.keyboards ?? []).find(k => k.main) ?? (d.dev?.keyboards ?? [])[0];
+    }
+
+    function hyprApplyDevices(text) {
+        let keyboards;
+        try {
+            keyboards = JSON.parse(text).keyboards ?? [];
+        } catch (e) {
+            return;
+        }
+        const kb = keyboards.find(k => k.main) ?? keyboards[0];
         if (kb) {
             const codes = String(kb.layout || "").split(",").filter(x => x);
             layouts = codes.length > 1 ? codes.map((c, i) => i === (kb.active_layout_index ?? 0) ? kb.active_keymap : c) : [kb.active_keymap];
@@ -230,7 +246,7 @@ Singleton {
 
     Process {
         id: hyprQuery
-        command: ["sh", "-c", "printf '{\"ws\":%s,\"cl\":%s,\"mon\":%s,\"dev\":%s}' \"$(hyprctl -j workspaces)\" \"$(hyprctl -j clients)\" \"$(hyprctl -j monitors)\" \"$(hyprctl -j devices)\""]
+        command: ["sh", "-c", "printf '{\"ws\":%s,\"cl\":%s,\"mon\":%s}' \"$(hyprctl -j workspaces)\" \"$(hyprctl -j clients)\" \"$(hyprctl -j monitors)\""]
         stdout: StdioCollector {
             onStreamFinished: root.hyprApply(text)
         }
@@ -242,14 +258,44 @@ Singleton {
         onTriggered: if (!hyprQuery.running) hyprQuery.running = true; else restart()
     }
 
+    // Keyboard lists are independent of window focus, titles and workspace changes.
+    Process {
+        id: hyprDevices
+        command: ["hyprctl", "-j", "devices"]
+        stdout: StdioCollector {
+            onStreamFinished: root.hyprApplyDevices(text)
+        }
+    }
+    Timer {
+        id: hyprDeviceRefresh
+        interval: 60
+        onTriggered: if (!hyprDevices.running) hyprDevices.running = true; else restart()
+    }
+
+    function hyprEvent(line) {
+        const event = line.split(">>", 1)[0];
+        if (["activelayout", "configreloaded", "deviceadded", "deviceremoved"].includes(event))
+            hyprDeviceRefresh.restart();
+        if (["activelayout", "submap", "openlayer", "closelayer", "screencast", "bell", "urgent"].includes(event))
+            return;
+        hyprRefresh.restart();
+    }
+
     Socket {
         id: hyprEvents
         path: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/hypr/" + (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "") + "/.socket2.sock"
         connected: root.hyprland
         parser: SplitParser {
-            onRead: hyprRefresh.restart()
+            onRead: data => root.hyprEvent(data)
         }
-        onConnectedChanged: if (!connected && root.hyprland) hyprReconnect.start()
+        onConnectedChanged: {
+            if (connected) {
+                hyprRefresh.restart();
+                hyprDeviceRefresh.restart();
+            } else if (root.hyprland) {
+                hyprReconnect.start();
+            }
+        }
     }
 
     Timer {
@@ -258,7 +304,10 @@ Singleton {
         onTriggered: hyprEvents.connected = true
     }
 
-    Component.onCompleted: if (hyprland) hyprRefresh.start()
+    Component.onCompleted: if (hyprland) {
+        hyprRefresh.start();
+        hyprDeviceRefresh.start();
+    }
 
     // ── niri ──
     Process {

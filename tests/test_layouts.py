@@ -45,23 +45,26 @@ ShellRoot {
         result = subprocess.run([QS, "-p", str(self.root / "shell.qml")], env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn('LAYOUTS ["flamenco","unity","classic","mac"]', result.stdout)
+        self.assertIn('LAYOUTS ["flamenco","flamenco-1.0","nocturne","unity","classic"]', result.stdout)
         self.base = json.JSONDecoder().raw_decode(result.stdout.split("BASE ", 1)[1])[0]
         return json.loads(self.settings.read_text())
 
     def test_first_login_matches_flamenco(self):
         settings = self.launch()
         self.assertEqual(settings["appearance"]["layoutPreset"], "flamenco")
+        self.assertFalse(settings["general"]["use24h"])
         for section, values in self.base.items():
             for key, value in values.items():
                 self.assertEqual(settings[section][key], value, f"{section}.{key}")
 
     def test_next_login_preserves_user_edits(self):
         settings = self.launch()
+        settings["general"]["use24h"] = True
         settings["control"]["style"] = "cards"
         settings["bar"]["left"] = ["clock"]
         self.settings.write_text(json.dumps(settings))
         loaded = self.launch()
+        self.assertTrue(loaded["general"]["use24h"])
         self.assertEqual(loaded["control"]["style"], "cards")
         self.assertEqual(loaded["bar"]["left"], ["clock"])
 
