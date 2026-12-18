@@ -19,6 +19,8 @@ CompactPage {
     Component.onCompleted: {
         Compositor.load();
         Displays.refresh();
+        if (Niri.hyprland)
+            Compositor.queue();
     }
 
     function setNamed(list) {
@@ -93,6 +95,8 @@ CompactPage {
         SwitchRow { title: I18n.tr("Switch back and forth"); subtitle: I18n.tr("Choosing the current workspace again goes back to the last one"); icon: "swap_horiz"; target: Settings.data.windows; key: "workspaceBackForth"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Scroll on the bar to switch"); icon: "swap_vert"; target: page.ws; key: "scrollSwitch" }
         SwitchRow { title: I18n.tr("Reverse scroll direction"); icon: "sync_alt"; visible: page.ws.scrollSwitch; target: page.ws; key: "invertScroll" }
+        SwitchRow { visible: Niri.hyprland; title: I18n.tr("Super + scroll to switch workspaces"); subtitle: I18n.tr("Scroll anywhere while holding Super; written to the active Hyprland config"); icon: "swap_vert"; target: page.ws; key: "modScrollSwitch"; onEdited: Compositor.queue() }
+        SwitchRow { visible: Niri.hyprland && page.ws.modScrollSwitch; title: I18n.tr("Reverse Super + scroll direction"); icon: "sync_alt"; target: page.ws; key: "modScrollInvert"; onEdited: Compositor.queue() }
     }
 
     Group {

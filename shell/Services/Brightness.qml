@@ -137,6 +137,15 @@ Singleton {
             }
         }
     }
+    // On desktops without a built-in backlight, the normal brightness poll is
+    // inactive. Keep checking while ddcutil is absent so installing it during
+    // the session makes external-monitor controls appear without a manual refresh.
+    Timer {
+        interval: 15000
+        running: !root.ddcInstalled
+        repeat: true
+        onTriggered: root.refreshDdc()
+    }
     // monitors come and go
     Connections {
         target: Quickshell

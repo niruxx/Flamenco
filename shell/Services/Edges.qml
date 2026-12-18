@@ -82,8 +82,7 @@ Singleton {
 
     readonly property var actions: [
         { value: "none", label: I18n.tr("Nothing") },
-        { value: "overview", label: I18n.tr("Overview (niri's)"), niriOnly: true },
-        { value: "activities", label: I18n.tr("Overview (Flamenco)") },
+        { value: "overview", label: I18n.tr("Compositor overview"), niriOnly: true },
         { value: "launcher", label: I18n.tr("App launcher") },
         { value: "control", label: I18n.tr("Control center") },
         { value: "notifications", label: I18n.tr("Notifications") },
@@ -101,9 +100,6 @@ Singleton {
         switch (action) {
         case "overview":
             Niri.action("toggle-overview");
-            break;
-        case "activities":
-            Panels.toggle("overview", screen);
             break;
         case "launcher":
         case "control":

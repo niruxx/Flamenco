@@ -228,7 +228,6 @@ CompactPage {
                 { id: "ghostty", name: "Ghostty", icon: "terminal", note: "Reloads open windows; replaces its theme line (kept as a comment)" },
                 { id: "alacritty", name: "Alacritty", icon: "terminal", note: "Imports flamenco.toml; reloads by itself" },
                 { id: "foot", name: "foot", icon: "terminal", note: "New windows" },
-                { id: "fuzzel", name: "fuzzel", icon: "search", note: "" },
                 { id: "pywalfox", name: "Firefox (pywalfox)", icon: "public", note: "Needs the pywalfox add-on and package; writes ~/.cache/wal/colors.json" },
                 { id: "vesktop", name: "Discord (Vesktop / Vencord)", icon: "forum", note: "Then turn on Flamenco under Vencord → Themes" },
                 { id: "spicetify", name: "Spotify (spicetify)", icon: "music_note", note: "Runs spicetify apply" },

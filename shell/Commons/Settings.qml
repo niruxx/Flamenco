@@ -69,7 +69,7 @@ Singleton {
                 property real uiOpacity: 1.0
                 property real barOpacity: -1
                 property real popupOpacity: -1          // notifications, OSD, menus, pop-ups
-                property real switcherOpacity: -1       // app switcher, overview, wallpaper switcher
+                property real switcherOpacity: -1       // app switcher and wallpaper switcher
                 property real settingsOpacity: 1.0      // the Settings window
                 property bool blur: false               // blur behind the shell's surfaces (Hyprland)
                 property real materialStrength: 1.0     // specular highlights and contour strength
@@ -169,10 +169,10 @@ Singleton {
                 property string statsStyle: LayoutPresets.flamenco.bar.statsStyle  // CPU / RAM widget: text | rings (circular gauges)
                 property bool statsTemp: LayoutPresets.flamenco.bar.statsTemp  // CPU / RAM widget: the temperature too
                 // the start button (widget "launcher")
-                property string startIcon: LayoutPresets.barDefaults.startIcon  // apps | distro | flamenco | custom
+                property string startIcon: LayoutPresets.flamenco.bar.startIcon ?? LayoutPresets.barDefaults.startIcon  // apps | distro | flamenco | custom
                 property string startCustom: ""       // custom: a Material Symbols name, or a picture file
                 property string startLabel: LayoutPresets.barDefaults.startLabel  // text beside the icon, e.g. "Start"
-                property string startAction: LayoutPresets.barDefaults.startAction  // auto (the overview when it's on, else the launcher) | launcher | overview | startmenu
+                property string startAction: LayoutPresets.barDefaults.startAction  // launcher | startmenu
                 // Widget order for the default Flamenco layout
                 property var left: LayoutPresets.flamenco.bar.left.slice()
                 property var center: LayoutPresets.flamenco.bar.center.slice()
@@ -204,18 +204,6 @@ Singleton {
                 property bool thisScreen: false       // only apps with windows on the dock's own screen
                 property bool separator: true        // line between pinned and other running apps
                 property bool labels: true           // app name on hover
-            }
-
-            // Flamenco's overview, like GNOME's Activities: search, workspaces, windows, a dash
-            property JsonObject overview: JsonObject {
-                property bool enabled: false
-                property string superKeyAction: "launcher" // launcher | overview | off
-                property bool superKey: true          // legacy setting, migrated into superKeyAction
-                property real superHold: 0.6          // s: Super held longer than this isn't a tap
-                property bool workspaces: true        // workspace thumbnails along the top
-                property string dash: "auto"          // auto (when the dock is off) | always | never
-                property bool previews: true          // pictures of the windows, where the compositor allows it
-                property bool blur: true              // the wallpaper behind it, blurred
             }
 
             // Desktop widgets: on the desktop above the wallpaper, under windows.
@@ -293,10 +281,9 @@ Singleton {
             }
 
             property JsonObject launcher: JsonObject {
+                property string superKeyAction: "launcher" // launcher | off
+                property real superHold: 0.6          // s: Super held longer than this isn't a tap
                 property int maxResults: 8
-                // which launcher opens: flamenco (the shell's own) | fuzzel (themed from the shell's colors)
-                property string backend: "flamenco"
-                property string position: LayoutPresets.flamenco.launcher.position  // center | top | bottom | top-left | top-right | bottom-left | bottom-right | bar
                 property int width: 600
                 property bool calculator: true
                 property bool clipboard: true
@@ -310,7 +297,7 @@ Singleton {
                 property bool webSearch: true         // "search the web for …" last
                 property string webEngine: "duckduckgo" // duckduckgo | google | bing | brave | startpage | ecosia | a URL with %s
                 property bool files: true             // "/" searches files in your home folder
-                property string view: "list"          // list | grid (apps as a grid with categories, until you type)
+                property string view: "grid"          // grid | list (apps as a grid with categories, until you type)
                 property var pinned: []               // desktop ids, first when nothing's typed (Ctrl+P pins)
             }
 
@@ -561,6 +548,8 @@ Singleton {
                 property bool hideEmpty: false        // bar: only show workspaces with windows (and the active one)
                 property bool scrollSwitch: true      // bar: scroll over the workspaces to switch
                 property bool invertScroll: false
+                property bool modScrollSwitch: true   // Hyprland: Super + wheel switches workspaces
+                property bool modScrollInvert: false
                 property bool showCount: false        // bar: window count on each workspace
             }
 
@@ -702,7 +691,7 @@ Singleton {
                 // gnome / kde put back what Flamenco changed, e.g. for using that desktop instead
                 property string scheme: "flamenco"
                 property bool syncFonts: true         // push shell fonts to Qt + GTK
-                property string iconTheme: ""         // "" = leave untouched
+                property string iconTheme: "Adwaita"  // shared default for GTK and Qt apps
                 property string cursorTheme: ""
                 property string gtkTheme: "Adwaita"   // "" = adw-gtk3 when installed, else untouched
                 property int cursorSize: 24
@@ -744,7 +733,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 12
+    readonly property int currentVersion: 17
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -827,16 +816,50 @@ Singleton {
             if ((adapter.appearance.uiIcons || "flamenco") === "flamenco")
                 adapter.appearance.uiIcons = "apps";
         }
-        if (v < 11) {
-            const o = adapter.overview;
-            o.superKeyAction = o.enabled ? (o.superKey ? "overview" : "off") : "launcher";
-        }
         if (v < 12) {
             // A retired preset leaves its configured values intact as a custom look.
             const a = adapter.appearance;
             if (!LayoutPresets.choices().some(p => p.id === a.layoutPreset)
                     && !(a.customLayouts || []).some(p => p.id === a.layoutPreset))
                 a.layoutPreset = "";
+        }
+        if (v < 13) {
+            // Flamenco Launcher is the only launcher and opens as a grid.
+            adapter.launcher.view = "grid";
+        }
+        if (v < 14) {
+            // Use Adwaita icons in apps by default; users can still choose
+            // "Leave unchanged" from App Theming.
+            if (!adapter.apps.iconTheme)
+                adapter.apps.iconTheme = "Adwaita";
+        }
+        if (v < 15) {
+            if (adapter.workspaces.modScrollSwitch === undefined)
+                adapter.workspaces.modScrollSwitch = true;
+            if (adapter.workspaces.modScrollInvert === undefined)
+                adapter.workspaces.modScrollInvert = false;
+        }
+        if (v < 16) {
+            // The Flamenco overview was removed; retain tap-Super-to-launcher behaviour.
+            adapter.launcher.superKeyAction = adapter.overview?.superKeyAction === "off" ? "off" : "launcher";
+            adapter.launcher.superHold = adapter.overview?.superHold || 0.6;
+            if (["auto", "overview"].includes(adapter.bar.startAction))
+                adapter.bar.startAction = "launcher";
+        }
+        if (v < 17) {
+            const a = adapter.appearance;
+            if (a.layoutPreset === "flamenco") {
+                a.layoutPreset = "flamenco-1.0";
+                adapter.bar.style = "attached";
+                adapter.bar.length = "full";
+                adapter.bar.margin = 0;
+                adapter.bar.radius = 0;
+                adapter.control.style = "grid";
+                adapter.appearance.blendPanels = true;
+            } else if (a.layoutPreset === "mac") {
+                // The Dock & Menu bar preset was retired; leave its current settings as-is.
+                a.layoutPreset = "";
+            }
         }
         adapter.configVersion = currentVersion;
     }

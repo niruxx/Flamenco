@@ -1,0 +1,57 @@
+import QtQuick
+import QtQuick.Layouts
+import qs.Commons
+import qs.Services
+import qs.Widgets
+
+CompactPage {
+    id: page
+    panes: [
+        { value: "app-switcher", label: I18n.tr("App switcher") },
+        { value: "super-key", label: I18n.tr("Super key") }
+    ]
+    title: I18n.tr("App switcher")
+    subtitle: I18n.tr("Switch between open windows with Alt+Tab.")
+
+    SuperKeyGroup { pane: "super-key" }
+
+    Group {
+        pane: "app-switcher"
+        title: I18n.tr("App switcher")
+        SettingRow {
+            title: I18n.tr("Alt+Tab")
+            subtitle: I18n.tr("Your windows as cards, most recent first. Hold Alt and press Tab to move, let go to switch.")
+            icon: "select_window"
+        }
+        DropdownRow {
+            title: I18n.tr("Layout")
+            subtitle: ({ cards: I18n.tr("Cards in a row, the picked one lifted"), grid: I18n.tr("Bigger cards in rows (↑ ↓ move a row)"), list: I18n.tr("One window per line, with its workspace"),
+                    icons: "Big app icons, the picked window's title under them", compact: "A slim pill of icons; the picked one opens up with its title",
+                    fullmaterial: "The whole screen: a Material surface with your windows as big cards in a grid",
+                    fullcards: "The whole screen: big cards in a row, the picked one forward and the rest set back",
+                    android: "Like Android's Recents: tall cards side by side, the app above each; swipe one up (or Delete) to close it" })[Settings.data.switcher.layout || "cards"] ?? ""
+            icon: "view_quilt"
+            target: Settings.data.switcher
+            key: "layout"
+            options: [{ value: "cards", label: I18n.tr("Cards") }, { value: "grid", label: I18n.tr("Grid") }, { value: "list", label: I18n.tr("List") }, { value: "icons", label: I18n.tr("Icons") },
+                { value: "compact", label: I18n.tr("Compact") }, { value: "fullmaterial", label: I18n.tr("Full screen · Material") }, { value: "fullcards", label: I18n.tr("Full screen · Cards") },
+                { value: "android", label: I18n.tr("Android (Recents)") }]
+        }
+        ChoiceRow {
+            title: I18n.tr("Style")
+            subtitle: ({ tonal: I18n.tr("Material 3 tonal: the picked one tinted in your accent"), filled: I18n.tr("Material 3 filled: the picked one in your accent, solid"), outlined: I18n.tr("Material 3 outlined: see-through, outlined, the picked one in your accent") })[Settings.data.switcher.look || "tonal"] ?? ""
+            icon: "style"
+            target: Settings.data.switcher
+            key: "look"
+            segWidth: 100
+            options: [{ value: "tonal", label: I18n.tr("Tonal") }, { value: "filled", label: I18n.tr("Filled") }, { value: "outlined", label: I18n.tr("Outlined") }]
+        }
+        SwitchRow {
+            title: I18n.tr("Window previews")
+            subtitle: I18n.tr("A picture of each window on its card, where the compositor allows capturing windows (Hyprland does; niri may show icons). Not in a nested niri window.")
+            icon: "preview"
+            target: Settings.data.switcher
+            key: "previews"
+        }
+    }
+}

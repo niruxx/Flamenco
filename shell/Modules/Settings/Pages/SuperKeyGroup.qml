@@ -7,7 +7,7 @@ import qs.Widgets
 
 Group {
     id: page
-    readonly property var o: Settings.data.overview
+    readonly property var o: Settings.data.launcher
     title: I18n.tr("Super key")
     SettingRow {
         title: I18n.tr("Tap Super to open")
@@ -17,14 +17,11 @@ Group {
             implicitWidth: 330
             options: [
                 { value: "launcher", label: I18n.tr("App launcher") },
-                { value: "overview", label: I18n.tr("Flamenco overview") },
                 { value: "off", label: I18n.tr("Off") }
             ]
             current: page.o.superKeyAction
             onSelected: v => {
                 page.o.superKeyAction = v;
-                if (v === "overview")
-                    page.o.enabled = true;
             }
         }
     }

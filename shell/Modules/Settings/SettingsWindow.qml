@@ -60,7 +60,7 @@ LazyLoader {
             { id: "quicksettings", icon: "tune", label: I18n.tr("Quick settings"), comp: quickC },
             { id: "launcher", icon: "apps", label: I18n.tr("Launcher"), comp: launcherC },
             { id: "desktop", icon: "widgets", label: I18n.tr("Desktop widgets"), comp: desktopC },
-            { id: "overview", icon: "overview_key", label: I18n.tr("Overview"), comp: overviewC },
+            { id: "app-switcher", icon: "select_window", label: I18n.tr("App switcher"), comp: appSwitcherC },
             { id: "edges", icon: "select_all", label: I18n.tr("Screen edges"), comp: edgesC },
             { id: "clock", icon: "schedule", label: I18n.tr("Clock & Weather"), comp: clockC },
             { id: "keyboard", icon: "keyboard", label: I18n.tr("Keyboard"), comp: keyboardC },
@@ -88,7 +88,7 @@ LazyLoader {
             { id: "system", icon: "health_and_safety", label: I18n.tr("System check"), comp: systemC },
             { id: "about", icon: "info", label: I18n.tr("About"), comp: aboutC }
         ]
-        readonly property int index: Math.max(0, pages.findIndex(p => p.id === Panels.settingsPage))
+        readonly property int index: Math.max(0, pages.findIndex(p => p.id === (Panels.settingsPage === "overview" ? "app-switcher" : Panels.settingsPage)))
         readonly property var page: pages[index]
 
         // the sidebar: sections of pages, and each page's badge color. The most used come
@@ -96,7 +96,7 @@ LazyLoader {
         readonly property var sections: [
             { label: I18n.tr("Connections & hardware"), tint: "#6fb6ff", ids: ["network", "bluetooth", "displays", "sound", "power"] },
             { label: I18n.tr("Personalization"), tint: "#a993ff", ids: ["appearance", "effects", "wallpaper", "notifications", "apps", "get"] },
-            { label: I18n.tr("Desktop"), tint: "#8fa6ff", ids: ["bar", "dock", "quicksettings", "launcher", "desktop", "overview", "edges", "clock"] },
+            { label: I18n.tr("Desktop"), tint: "#8fa6ff", ids: ["bar", "dock", "quicksettings", "launcher", "desktop", "app-switcher", "edges", "clock"] },
             { label: I18n.tr("Input & tools"), tint: "#ff9d6e", ids: ["keyboard", "pointer", "night", "printers", "screenshots"] },
             { label: I18n.tr("Windows"), tint: "#5fc9c2", ids: ["windows", "workspaces"] },
             { label: I18n.tr("Accounts & session"), tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock", "boot"] },
@@ -106,8 +106,8 @@ LazyLoader {
         // Search results keep a short description for each page.
         readonly property var descs: ({
                 appearance: "Theme, palette, dark mode", effects: "Animations, timing, visualizer effects", wallpaper: "Pictures, live wallpapers, transitions", apps: "Qt and GTK apps, color scheme", bluetooth: "Devices, pairing", region: "Language and formats", get: "Icons, cursors, GTK themes, fonts online", lock: "Lock screen, login, session", boot: "Plymouth themes at startup",
-                bar: "Style, layout, widgets", dock: "Position, pinned apps, style", launcher: "Fuzzy search, fuzzel", quicksettings: "Tiles, sliders, layout",
-                desktop: "Clocks, photos, monitors", overview: "Workspaces at a glance", edges: "Hot corners and edges", clock: "Clock, weather, calendars",
+                bar: "Style, layout, widgets", dock: "Position, pinned apps, style", launcher: "Grid of apps and instant search", quicksettings: "Tiles, sliders, layout",
+                desktop: "Clocks, photos, monitors", "app-switcher": "Alt+Tab windows", edges: "Hot corners and edges", clock: "Clock, weather, calendars",
                 notifications: "Popups, do not disturb, mako", wellbeing: "Screen time and app limits", sound: "Devices, sounds, app volumes", screenshots: "Capture, save, copy",
                 displays: "Layout, scale, refresh rate", night: "Warmth and schedule", keyboard: "Layouts and shortcuts", pointer: "Speed, scrolling, gestures",
                 power: "Profiles, sleep, battery", printers: "Printers and print jobs",
@@ -253,7 +253,7 @@ LazyLoader {
         Component { id: wallpaperC; WallpaperPage {} }
         Component { id: notifC; NotificationsPage {} }
         Component { id: launcherC; LauncherPage {} }
-        Component { id: overviewC; OverviewPage {} }
+        Component { id: appSwitcherC; AppSwitcherPage {} }
         Component { id: lockC; LockPage {} }
         Component { id: bootC; BootSplashPage {} }
         Component { id: clockC; ClockPage {} }

@@ -12,7 +12,7 @@ import qs.Widgets
 // a raised sheet. Keep Alt held and press Tab to move along (Shift+Tab back); let
 // go of Alt to switch. Arrows, Enter, a click and Esc work too.
 //
-// Layouts (Settings → Overview → App switcher): cards (Material 3 cards in a row),
+// Layouts (Settings → App switcher): cards (a centered Alt+Tab strip),
 // grid (bigger cards in rows), list (one window per line), icons (big app icons,
 // the picked one's title under them) and compact (a slim pill of icons, the picked
 // one opening up with its title). Styles: tonal, filled and outlined (Material 3).
@@ -29,10 +29,10 @@ Variants {
         readonly property var cfg: Settings.data.switcher
         readonly property string layout: ["cards", "grid", "list", "icons", "compact", "fullmaterial", "fullcards", "android"].includes(cfg.layout) ? cfg.layout : "cards"
         // the full-screen ones: the sheet becomes the whole screen
-        readonly property bool full: ["fullmaterial", "fullcards", "android"].includes(layout)
+        readonly property bool full: ["cards", "fullmaterial", "fullcards", "android"].includes(layout)
         readonly property string look: ["tonal", "filled", "outlined"].includes(cfg.look) ? cfg.look : "tonal"
-        readonly property int cardW: Math.max(168, Math.min(212, (width - 200) / Math.max(1, n) - 14))
-        readonly property int cardH: Math.round(cardW * 1.22)
+        readonly property int cardW: Math.max(188, Math.min(layout === "cards" ? 240 : 212, (width - 200) / Math.max(1, n) - 14))
+        readonly property int cardH: Math.round(cardW * (layout === "cards" ? 0.92 : 1.22))
         readonly property var tints: [Theme.accent, Theme.accent2, Theme.accent3]
         // window pictures (cards and grid); never in a nested niri, whose old dmabuf
         // version makes capturing drop the whole shell
@@ -41,6 +41,8 @@ Variants {
 
         // ── the style: Material 3 tonal, filled or outlined ──
         function itemBg(sel) {
+            if (layout === "cards")
+                return sel ? Theme.alpha(Theme.text, 0.1) : "transparent";
             return look === "filled" ? (sel ? Theme.accent : Theme.surfaceHigh)
                 : look === "outlined" ? (sel ? Theme.alpha(Theme.accent, 0.1) : "transparent")
                 : (sel ? Theme.alpha(Theme.accent, 0.2) : Theme.surfaceHigh);
@@ -52,9 +54,13 @@ Variants {
             return look === "filled" && sel ? Theme.alpha(Theme.onAccent, 0.8) : sel ? Theme.accent : Theme.textDim;
         }
         function itemBorderW(sel) {
+            if (layout === "cards")
+                return sel ? 2 : 1;
             return look === "outlined" ? (sel ? 2 : 1) : look === "filled" ? 0 : (sel ? 2 : 1);
         }
         function itemBorder(sel) {
+            if (layout === "cards")
+                return sel ? Theme.alpha(Theme.text, 0.95) : Theme.alpha(Theme.text, 0.28);
             return look === "outlined" ? (sel ? Theme.accent : Theme.alpha(Theme.text, 0.22)) : sel ? Theme.accent : Theme.alpha(Theme.text, 0.06);
         }
         function appName(w) {
@@ -89,7 +95,7 @@ Variants {
         // the scrim
         Rectangle {
             anchors.fill: parent
-            color: Theme.alpha(Theme.shadow, 0.32)
+            color: Theme.alpha(Theme.shadow, 0.38)
             opacity: win.p
             MouseArea {
                 anchors.fill: parent
@@ -151,11 +157,11 @@ Variants {
             anchors.centerIn: parent
             width: win.full ? parent.width : Math.min(parent.width - 80, Math.max(body.implicitWidth, slim ? 0 : header.implicitWidth) + (slim ? 20 : 48))
             height: win.full ? parent.height : (slim ? 0 : header.height + 24) + body.implicitHeight + (slim ? 20 : 48)
-            radius: win.full ? 0 : slim ? height / 2 : 32
+            radius: win.full ? 0 : slim ? height / 2 : 36
             // full screen: Material's surface (or Android's dim backdrop) over everything
-            color: win.layout === "android" ? Theme.alpha(Theme.shadow, 0.55) : win.full ? Theme.alpha(Theme.bg, Math.max(0.85, Theme.switcherOp)) : Theme.switcherBg
+            color: win.layout === "cards" || win.layout === "android" ? "transparent" : win.full ? Theme.alpha(Theme.bg, Math.max(0.85, Theme.switcherOp)) : Theme.switcherBg
             border.width: win.full ? 0 : 1
-            border.color: Theme.alpha(Theme.border, 0.6)
+            border.color: Theme.alpha(Theme.accent, win.full ? 0 : 0.16)
             opacity: win.p
             scale: win.full ? 1.03 - 0.03 * win.p : 0.92 + 0.08 * win.p
 
@@ -165,7 +171,7 @@ Variants {
             // header: what this is, how many, and the keys as chips
             RowLayout {
                 id: header
-                visible: !sheet.slim && win.layout !== "android"
+                visible: !sheet.slim && !["android", "cards"].includes(win.layout)
                 readonly property int m: win.full ? 56 : 24
                 x: m
                 y: win.full ? 44 : 20
@@ -175,13 +181,21 @@ Variants {
                 Rectangle {
                     Layout.preferredWidth: 40
                     Layout.preferredHeight: 40
-                    radius: 14
-                    color: Theme.alpha(Theme.accent, 0.18)
+                    radius: 16
+                    color: Theme.alpha(Theme.accent, 0.2)
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 27
+                        height: 27
+                        radius: 9
+                        rotation: -8
+                        color: Theme.alpha(Theme.accent2, 0.26)
+                    }
                     FIcon { anchors.centerIn: parent; icon: "select_window"; size: 22; fill: 1; color: Theme.accent }
                 }
                 ColumnLayout {
                     spacing: 0
-                    FText { text: I18n.tr("Switch window"); font.pixelSize: Theme.fsLg; font.weight: Font.Bold }
+                    FText { text: I18n.tr("Switch windows"); font.pixelSize: Theme.fsLg; font.weight: Font.Bold }
                     FText { text: win.n + (win.n === 1 ? " window open" : " windows open"); dim: true; font.pixelSize: Theme.fsXs }
                 }
                 Item { Layout.fillWidth: true }
@@ -191,10 +205,10 @@ Variants {
                         required property var modelData
                         implicitWidth: chip.implicitWidth + 20
                         implicitHeight: 30
-                        radius: 9
-                        color: "transparent"
+                        radius: 15
+                        color: modelData.k === "Alt" ? Theme.alpha(Theme.accent, 0.12) : Theme.alpha(Theme.surfaceHigh, 0.7)
                         border.width: 1
-                        border.color: Theme.alpha(Theme.text, 0.18)
+                        border.color: Theme.alpha(modelData.k === "Alt" ? Theme.accent : Theme.text, 0.18)
                         Row {
                             id: chip
                             anchors.centerIn: parent
@@ -203,8 +217,8 @@ Variants {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: kt.implicitWidth + 10
                                 height: 20
-                                radius: 6
-                                color: Theme.alpha(Theme.text, 0.1)
+                                radius: 8
+                                color: Theme.alpha(modelData.k === "Alt" ? Theme.accent : Theme.text, 0.13)
                                 FText { id: kt; anchors.centerIn: parent; text: modelData.k; mono: true; font.pixelSize: Theme.fsXs; font.weight: Font.Bold }
                             }
                             FText { anchors.verticalCenter: parent.verticalCenter; text: modelData.t; dim: true; font.pixelSize: Theme.fsXs }
@@ -240,11 +254,13 @@ Variants {
             readonly property color tint: sw.tints[i % sw.tints.length]
             width: cw
             height: ch
-            radius: 24
+            radius: sel ? 30 : 24
             color: sw.itemBg(sel)
             border.width: sw.itemBorderW(sel)
             border.color: sw.itemBorder(sel)
             Behavior on color { CAnim {} }
+            scale: sel ? 1.025 : 0.975
+            Behavior on scale { Anim { duration: Theme.durMed; easing.bezierCurve: Theme.curves.emphasizedDecel } }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -255,7 +271,7 @@ Variants {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: 18
+                    radius: card.sel ? 24 : 18
                     gradient: Gradient {
                         GradientStop { position: 0; color: Theme.alpha(sw.look === "filled" && card.sel ? Theme.onAccent : card.tint, card.sel ? 0.42 : 0.22) }
                         GradientStop { position: 1; color: Theme.alpha(card.tint, 0.06) }
@@ -289,7 +305,20 @@ Variants {
                         anchors.margins: 8
                         implicitSize: parent.hasShot ? 30 : Math.round(Math.min(card.cw, card.ch) * (card.sel ? 0.4 : 0.34))
                         name: Apps.iconFor(card.w.app_id)
+                        z: 1
                         Behavior on implicitSize { Anim { duration: Theme.durShort } }
+                    }
+                    // A small expressive backing shape gives the app mark a distinct focal point.
+                    Rectangle {
+                        visible: !parent.hasShot
+                        anchors.centerIn: parent
+                        width: card.sel ? 76 : 64
+                        height: card.sel ? 66 : 58
+                        radius: card.sel ? 28 : 22
+                        rotation: card.sel ? -7 : 5
+                        color: Theme.alpha(card.tint, card.sel ? 0.2 : 0.12)
+                        z: 0
+                        Behavior on rotation { Anim { duration: Theme.durMed; easing.bezierCurve: Theme.curves.emphasizedDecel } }
                     }
                     // the workspace, as an assist chip
                     Rectangle {
@@ -298,8 +327,8 @@ Variants {
                         anchors.left: parent.left
                         anchors.margins: 8
                         width: wsRow.implicitWidth + 14
-                        height: 24
-                        radius: 8
+                        height: 26
+                        radius: 13
                         color: Theme.alpha(Theme.surface, 0.85)
                         Row {
                             id: wsRow
@@ -350,6 +379,8 @@ Variants {
                 implicitHeight: win.cardH + 16
                 width: implicitWidth
                 height: implicitHeight
+                x: Math.max(0, (body.width - width) / 2)
+                y: (parent.height - height) / 2
                 interactive: contentWidth > width
                 model: Switcher.list
                 currentIndex: Switcher.index
@@ -367,7 +398,7 @@ Variants {
                         sw: win
                         w: parent.modelData
                         i: parent.index
-                        y: sel ? 0 : 8
+                        y: sel ? 0 : 10
                         Behavior on y { Anim { duration: Theme.durShort; easing.bezierCurve: Theme.curves.springFast } }
                     }
                 }

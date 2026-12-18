@@ -332,7 +332,7 @@ Variants {
                                     if (app.part === "launcher")
                                         Panels.toggle("launcher", s);
                                     else if (app.part === "overview")
-                                        Settings.data.overview.enabled ? Panels.toggle("overview", s) : Niri.action(Niri.hyprland ? "overview" : "toggle-overview");
+                                        Niri.action(Niri.hyprland ? "overview" : "toggle-overview");
                                     else if (app.part === "clock")
                                         Panels.openDashboard("calendar", s);
                                     else

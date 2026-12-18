@@ -17,9 +17,9 @@ Variants {
     OverlayPanel {
         id: panel
         name: "launcher"
-        // Settings → Launcher → Position; "bar" opens next to the bar's start (where the launcher button is)
-        placement: Settings.data.launcher.position
-        hAlign: "left"
+        // App-drawer motion: fixed to the bottom edge and rises into view.
+        placement: "bottom"
+        hAlign: "center"
         exclusiveKeyboard: true
         cardWidth: Math.round(Settings.data.launcher.width * Theme.scale)
 
@@ -39,7 +39,7 @@ Variants {
         property var mux: ({ sessions: [], tools: [] })
         property var settingsIndex: []
         property string category: "all"
-        readonly property bool grid: (lc.view || "list") === "grid" && mode === "apps" && query === ""
+        readonly property bool grid: (lc.view || "grid") === "grid" && mode === "apps" && query === ""
         readonly property var pinned: lc.pinned || []
 
         // Settings → Launcher → Web search engine

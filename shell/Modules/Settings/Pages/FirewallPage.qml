@@ -7,7 +7,7 @@ import qs.Services
 import qs.Widgets
 
 // ufw / firewalld. Reads without root where possible; changes are queued and
-// applied together in a terminal with one sudo prompt.
+// applied together through polkit.
 CompactPage {
     id: page
     panes: [
@@ -17,13 +17,15 @@ CompactPage {
         { value: "zones", label: I18n.tr("Zones"), available: page.backend === "firewalld" && page.running }
     ]
     title: I18n.tr("Firewall")
-    subtitle: I18n.tr("Detects ufw or firewalld. Changes are collected below and applied together; that step asks for your password in a terminal.")
+    subtitle: I18n.tr("Detects ufw or firewalld. Changes are collected below and applied together; Apply asks for administrator authentication.")
 
     property var st: ({ backend: "", conflict: false, ufw: { installed: false }, firewalld: { installed: false } })
     property bool loaded: false
     property string backend: ""            // which one this page manages
     property var ops: []                   // queued changes: [{ op, ..., label }]
     property string zone: ""               // firewalld zone being edited
+    property string result: ""
+    property bool resultFailed: false
 
     readonly property var ufw: st.ufw ?? ({})
     readonly property var fwd: st.firewalld ?? ({})
@@ -47,7 +49,12 @@ CompactPage {
     }
     function apply() {
         const spec = { backend: page.backend, ops: page.ops.map(o => { const c = Object.assign({}, o); delete c.label; return c; }) };
-        runInTerminal("apply --json " + Paths.shellQuote(JSON.stringify(spec)));
+        // Run outside a terminal so the helper uses pkexec and the session's
+        // polkit agent can present its password dialog.
+        page.result = "";
+        page.resultFailed = false;
+        runner.command = [Paths.bin, "firewall", "apply", "--json", JSON.stringify(spec)];
+        runner.running = true;
     }
 
     Component.onCompleted: refresh()
@@ -72,7 +79,16 @@ CompactPage {
     // the terminal closes when the user is done; then re-read everything
     Process {
         id: runner
-        onExited: {
+        stdout: StdioCollector {
+            onStreamFinished: if (text.trim() && !text.trim().endsWith("done")) page.result = text.trim()
+        }
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim()) page.result = text.trim()
+        }
+        onExited: exitCode => {
+            page.resultFailed = exitCode !== 0;
+            if (page.resultFailed && !page.result)
+                page.result = I18n.tr("Firewall changes were cancelled or failed")
             page.ops = [];
             page.refresh();
         }
@@ -127,6 +143,13 @@ CompactPage {
                 FButton { text: I18n.tr("Discard"); variant: "outlined"; onClicked: page.ops = [] }
             }
         }
+    }
+
+    SettingRow {
+        visible: page.result !== ""
+        title: page.result
+        icon: page.resultFailed ? "error" : "info"
+        FIconButton { icon: "close"; onClicked: page.result = "" }
     }
 
     // ── status ──

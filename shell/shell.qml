@@ -16,7 +16,6 @@ import qs.Modules.Keys
 import qs.Modules.Notepad
 import qs.Modules.Clipboard
 import qs.Modules.Switcher
-import qs.Modules.Overview
 import qs.Modules.Desktop
 import qs.Modules.Bar
 import qs.Modules.Dock
@@ -104,7 +103,6 @@ ShellRoot {
     NotepadPanel {}
     ClipboardPanel {}
     Switcher {}
-    Overview {}
     PowerMenu {}
     SessionOverlay {}
     SettingsWindow {}
@@ -138,7 +136,6 @@ ShellRoot {
     PanelIpc { target: "assistant" }
     PanelIpc { target: "keys" }
     PanelIpc { target: "notepad" }
-    PanelIpc { target: "overview" }
     PanelIpc { target: "clipboard" }
 
     // the app switcher: `flamenco switcher next|prev` (Alt+Tab, Alt+Shift+Tab)
@@ -164,9 +161,7 @@ ShellRoot {
         function onTapped() {
             if (lock.locked || !SuperKey.wanted)
                 return;
-            const action = Settings.data.overview.superKeyAction;
-            const panel = action === "overview" && Settings.data.overview.enabled ? "overview" : "launcher";
-            Panels.toggle(panel, "");
+            Panels.toggle("launcher", "");
         }
     }
 

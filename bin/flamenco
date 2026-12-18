@@ -26,10 +26,9 @@
   flamenco fingerprint status [--json] | enroll FINGER | delete FINGER|all   fingerprints (fprintd)
   flamenco ai providers | models P | test P [MODEL] | ask TEXT… | key set|delete P   AI assistant (Settings → AI)
   flamenco assistant           open the AI assistant
-  flamenco overview            open Flamenco's overview (Settings → Overview)
   flamenco clipboard           open the clipboard history
   flamenco switcher next|prev  the app switcher (Alt+Tab)
-  flamenco super-watch         print "tap" when Super is pressed on its own (used by the overview)
+  flamenco super-watch         detect a Super-only tap for the launcher
   flamenco antivirus status [--json] | update   ClamAV and isolated download scanning
   flamenco notepad              open the notepad
   flamenco updates [--json]     waiting package updates (repo, AUR, Flatpak)
@@ -722,8 +721,9 @@ def apply_qt(s: Spec, m: dict) -> list[str]:
             "custom_palette": "true",
             "style": style,
         }
-        if s.o.get("iconTheme"):
-            appearance["icon_theme"] = s.o["iconTheme"]
+        icon_theme = s.o.get("iconTheme", "Adwaita")
+        if icon_theme:
+            appearance["icon_theme"] = icon_theme
         updates = {
             "Appearance": appearance,
             "Interface": {"stylesheets": str(sheet) if s.o.get("qss", True) else "@Invalid()"},
@@ -794,8 +794,9 @@ def apply_kde(s: Spec, m: dict):
     updates["General"] = general
     updates["WM"] = wm
     updates["KDE"] = {"widgetStyle": s.o.get("qtStyle", "Breeze")}
-    if s.o.get("iconTheme"):
-        updates["Icons"] = {"Theme": s.o["iconTheme"]}
+    icon_theme = s.o.get("iconTheme", "Adwaita")
+    if icon_theme:
+        updates["Icons"] = {"Theme": icon_theme}
     ini_update(XDG_CONFIG / "kdeglobals", updates, m)
 
 
@@ -936,8 +937,9 @@ def apply_gtk(s: Spec, m: dict) -> list[str]:
     ini = {"gtk-application-prefer-dark-theme": "true" if s.dark else "false"}
     if s.o.get("syncFonts", True):
         ini["gtk-font-name"] = f"{s.font} {s.font_size}"
-    if s.o.get("iconTheme"):
-        ini["gtk-icon-theme-name"] = s.o["iconTheme"]
+    icon_theme = s.o.get("iconTheme", "Adwaita")
+    if icon_theme:
+        ini["gtk-icon-theme-name"] = icon_theme
     gtk_theme = s.o.get("gtkTheme", "Adwaita")
     if gtk_theme:
         ini["gtk-theme-name"] = gtk_theme
@@ -959,8 +961,8 @@ def apply_gtk(s: Spec, m: dict) -> list[str]:
     if s.o.get("syncFonts", True):
         gsettings(iface, "font-name", f"{s.font} {s.font_size + 1}")
         gsettings(iface, "monospace-font-name", f"{s.mono} {s.font_size + 1}")
-    if s.o.get("iconTheme"):
-        gsettings(iface, "icon-theme", s.o["iconTheme"])
+    if icon_theme:
+        gsettings(iface, "icon-theme", icon_theme)
     if s.o.get("cursorTheme"):
         gsettings(iface, "cursor-theme", s.o["cursorTheme"])
         gsettings(iface, "cursor-size", str(s.o.get("cursorSize", 24)))
@@ -1694,25 +1696,34 @@ def fallback_enabled() -> bool:
 def cmd_display(args: list[str]) -> int:
     sub = args[0] if args else "list"
     hypr = compositor() == "hyprland" and "--from" not in args
+    niri = compositor() == "niri" and "--from" not in args
     if sub == "fallback":
         return display_fallback("--quiet" in args)
     if sub == "create-virtual":
         return display_create_virtual()
+    if sub == "virtual-support":
+        supported = hypr or (niri and niri_virtual_supported())
+        print(json.dumps({"supported": supported, "compositor": "hyprland" if hypr else "niri" if niri else "unknown"}))
+        return 0
     if sub == "virtual-create":
-        if not hypr:
-            die("virtual displays are only supported on Hyprland")
         if "--json" not in args or args.index("--json") + 1 >= len(args):
             die("usage: flamenco display virtual-create --json {name,width,height,refresh}")
         spec = json.loads(args[args.index("--json") + 1])
         if not isinstance(spec, dict):
             die("virtual display settings must be a JSON object")
-        return hypr_virtual_create(spec)
+        if hypr:
+            return hypr_virtual_create(spec)
+        if niri:
+            return niri_virtual_create(spec)
+        die("virtual displays are unavailable for this compositor")
     if sub == "virtual-remove":
-        if not hypr:
-            die("virtual displays are only supported on Hyprland")
         if len(args) != 2:
-            die("usage: flamenco display virtual-remove HEADLESS-NAME")
-        return hypr_virtual_remove(args[1])
+            die("usage: flamenco display virtual-remove NAME")
+        if hypr:
+            return hypr_virtual_remove(args[1])
+        if niri:
+            return niri_virtual_remove(args[1])
+        die("virtual displays are unavailable for this compositor")
     if sub == "list":
         raw = Path(args[args.index("--from") + 1]).read_text() if "--from" in args else None
         outs = hypr_display_list() if hypr else display_list(raw)
@@ -1964,7 +1975,6 @@ REPLACED = "// flamenco: replaced by a Flamenco shortcut: "
 # id -> (label, flamenco CLI args)
 SHELL_FUNCTIONS = {
     "launcher": ("App launcher", ["launcher"]),
-    "overview": ("Overview (Flamenco)", ["overview"]),
     "clipboard": ("Clipboard history", ["clipboard"]),
     "switcher-next": ("App switcher", ["switcher", "next"]),
     "switcher-prev": ("App switcher (back)", ["switcher", "prev"]),
@@ -2014,6 +2024,7 @@ SHELL_FUNCTIONS = {
 DEFAULT_SHORTCUTS = [
     {"key": "Mod+Space", "type": "flamenco", "value": "launcher", "title": "Launcher"},
     {"key": "Mod+D", "type": "flamenco", "value": "launcher", "title": "Launcher"},
+    {"key": "Mod+F", "type": "niri", "value": "fullscreen-window", "title": "Toggle fullscreen"},
     {"key": "Mod+A", "type": "flamenco", "value": "control", "title": "Control center"},
     {"key": "Mod+N", "type": "flamenco", "value": "notifications", "title": "Notifications"},
     {"key": "Mod+Comma", "type": "flamenco", "value": "settings", "title": "Settings"},
@@ -4754,6 +4765,7 @@ def cmd_wallhaven(args: list[str]) -> int:
         return 0
     if sub == "commit" and len(args) == 2:
         data, metadata = pending_download_get(args[1], "wallhaven")
+        antivirus_scan(data)
         try:
             wp = json.loads((CONFIG_DIR / "settings.json").read_text()).get("wallpaper", {}).get("dir") or "~/Pictures/Wallpapers"
         except (OSError, ValueError):
@@ -5336,6 +5348,7 @@ def live_prepare(url: str) -> dict:
 
 def live_commit(token: str) -> Path:
     data, metadata = pending_download_get(token, "live")
+    antivirus_scan(data)
     dest = wallpaper_dir() / "live" / metadata["filename"]
     dest.parent.mkdir(parents=True, exist_ok=True)
     if not dest.exists():
@@ -6651,6 +6664,8 @@ def get_commit(token: str) -> dict:
     stage, metadata = pending_download_get(token)
     kind = str(metadata.get("kind", "")).removeprefix("get:")
     stage, metadata = pending_download_get(token, "get:" + kind)
+    reject_install_scripts(stage)
+    antivirus_scan(stage)
     sid = str(metadata.get("id", ""))
     data = stage
     if kind == "fonts":
@@ -6843,7 +6858,15 @@ def cmd_antivirus(args: list[str]) -> int:
     if sub == "update":
         if not shutil.which("freshclam"):
             die(f"freshclam isn't installed ({install_hint('clamav')})")
-        return privileged(["freshclam"])
+        service = systemctl_state("clamav-freshclam.service")
+        if service.get("active"):
+            # Stop the daemon briefly so the foreground updater can own the
+            # database lock and report its progress to the Settings process.
+            script = ("systemctl stop clamav-freshclam.service || exit $?; "
+                      "trap 'systemctl start clamav-freshclam.service' EXIT; "
+                      "freshclam --stdout --verbose")
+            return privileged(["sh", "-c", script])
+        return privileged(["freshclam", "--stdout", "--verbose"])
     die("usage: flamenco antivirus status [--json] | update")
 
 
@@ -6875,6 +6898,7 @@ def get_install_ocs(kind: str, sid: str, n: int) -> dict:
                     h.update(chunk)
             if h.hexdigest().lower() != f["md5"].lower():
                 die("the download doesn't match the store's checksum: not installed")
+        antivirus_scan(dl)
         low = (name or f["name"]).lower()
         files_dir = tmp / "files"
         if kind == "colors" and low.endswith(".colors"):
@@ -6886,6 +6910,8 @@ def get_install_ocs(kind: str, sid: str, n: int) -> dict:
         else:
             get_unpack(dl, name or f["name"], files_dir)
         get_safe_links(files_dir)
+        reject_install_scripts(files_dir)
+        antivirus_scan(files_dir)
         found = get_find(kind, files_dir)
         if not found:
             die({"icons": "no icon theme (a folder with an index.theme) in that download",
@@ -6927,6 +6953,7 @@ def get_install_font(fid: str) -> dict:
                 if (tmp / fn).read_bytes()[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
                     die("Fontsource sent something that isn't a font")
                 got.append(fn)
+        antivirus_scan(tmp)
         if dest.exists():
             shutil.rmtree(dest)
         dest.mkdir(parents=True)
@@ -7278,6 +7305,7 @@ def plymouth_prepare_file(archive: Path) -> dict:
 def plymouth_commit(token: str) -> int:
     data, metadata = pending_download_get(token, "plymouth")
     reject_install_scripts(data)
+    antivirus_scan(data)
     result = plymouth_place(plymouth_find(data), str(metadata["id"]), str(metadata["label"]), str(metadata.get("version", "")))
     pending_download_discard(token)
     return result
@@ -7308,8 +7336,11 @@ def plymouth_get(sid: str, n: int) -> int:
         if f["md5"] and re.fullmatch(r"[0-9a-fA-F]{32}", f["md5"]):
             if hashlib.md5(dl.read_bytes()).hexdigest().lower() != f["md5"].lower():
                 die("the download doesn't match the store's checksum: not installed")
+        antivirus_scan(dl)
         get_unpack(dl, name, tmp / "files")
         get_safe_links(tmp / "files")
+        reject_install_scripts(tmp / "files")
+        antivirus_scan(tmp / "files")
         found = plymouth_find(tmp / "files")
         if not found:
             die("no Plymouth theme (a folder with a .plymouth file) in that download")
@@ -7322,8 +7353,11 @@ def plymouth_install_file(archive: Path) -> int:
         die(f"no such file: {archive}")
     with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
         tmp = Path(tmp)
+        antivirus_scan(archive)
         get_unpack(archive, archive.name, tmp / "files")
         get_safe_links(tmp / "files")
+        reject_install_scripts(tmp / "files")
+        antivirus_scan(tmp / "files")
         found = plymouth_find(tmp / "files")
         if not found:
             die("no Plymouth theme (a folder with a .plymouth file) in that archive")
@@ -8786,7 +8820,7 @@ def cmd_sound(args: list[str]) -> int:
 # it; both are undone by "Restore originals" (the config is backed up first).
 
 EXTRA_APPS = {
-    "kitty": "kitty", "ghostty": "ghostty", "alacritty": "alacritty", "foot": "foot", "fuzzel": "fuzzel",
+    "kitty": "kitty", "ghostty": "ghostty", "alacritty": "alacritty", "foot": "foot",
     "pywalfox": "pywalfox", "vesktop": "vesktop", "spicetify": "spicetify", "vscode": "code",
 }
 
@@ -8908,16 +8942,6 @@ def apply_extra_apps(s: "Spec", m: dict) -> list[str]:
         write(d / "flamenco.ini", body, m)
         ensure_line(d / "foot.ini", f"include={d / 'flamenco.ini'}", m, at_top=True)
         done.append("foot (new windows)")
-
-    if want.get("fuzzel"):
-        d = XDG_CONFIG / "fuzzel"
-        a = lambda h, alpha="ff": bare(h) + alpha
-        body = head + f"[colors]\nbackground={a(c['surface'], 'f2')}\ntext={a(c['text'])}\nprompt={a(c['textDim'])}\n" \
-            f"placeholder={a(c['textDim'])}\ninput={a(c['text'])}\nmatch={a(c['accent'])}\nselection={a(c['accent'])}\n" \
-            f"selection-text={a(c['onAccent'])}\nselection-match={a(c['onAccent'])}\nborder={a(c['accent'])}\n"
-        write(d / "flamenco.ini", body, m)
-        ensure_line(d / "fuzzel.ini", f"include={d / 'flamenco.ini'}", m, at_top=True)
-        done.append("fuzzel")
 
     if want.get("pywalfox"):
         wal = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "wal/colors.json"
@@ -9236,6 +9260,43 @@ def privileged_batch(cmds: list[list[str]]) -> int:
     die("need root: run this from a terminal (sudo) or install a polkit agent")
 
 
+def privileged_firewalld_batch(cmds: list[list[str]]) -> tuple[int, dict | None]:
+    """Apply firewalld changes and return its refreshed state under one auth prompt."""
+    if not cmds:
+        return 0, None
+    if os.geteuid() == 0:
+        for cmd in cmds:
+            result = subprocess.run(cmd)
+            if result.returncode:
+                return result.returncode, None
+        return 0, firewall_state()["firewalld"]
+
+    status_cmd = [sys.executable, str(Path(__file__).resolve()), "firewall", "status", "--json"]
+    script = "set -e\n" + "\n".join(shlex.join(cmd) for cmd in cmds + [status_cmd])
+    if sys.stdin.isatty() and shutil.which("sudo"):
+        auth = ["sudo", "--", "sh", "-c", script]
+    elif shutil.which("pkexec"):
+        auth = ["pkexec", "sh", "-c", script]
+    else:
+        die("need root: run this from a terminal (sudo) or install a polkit agent")
+    result = subprocess.run(auth, capture_output=True, text=True)
+    lines = result.stdout.splitlines()
+    state = None
+    if result.returncode == 0 and lines:
+        try:
+            state = json.loads(lines[-1])["firewalld"]
+        except (KeyError, json.JSONDecodeError):
+            result.returncode = 1
+    # Keep firewall-cmd's normal output visible, while consuming the final JSON
+    # line used to refresh the unprivileged settings-page cache.
+    visible = "\n".join(lines[:-1] if state is not None else lines)
+    if visible:
+        print(visible)
+    if result.stderr:
+        print(result.stderr, file=sys.stderr, end="" if result.stderr.endswith("\n") else "\n")
+    return result.returncode, state
+
+
 def save_ufw_cache() -> int:
     """As the user, with sudo's cached credentials: keep a readable copy of ufw's status."""
     numbered = subprocess.run(["sudo", "-n", "ufw", "status", "numbered"], capture_output=True, text=True)
@@ -9278,7 +9339,11 @@ def cmd_firewall(args: list[str]) -> int:
             cmds.append(["firewall-cmd", "--reload"])
         for c in cmds:
             print("→ " + shlex.join(c), flush=True)
-        rc = privileged_batch(cmds)
+        refreshed_firewalld = None
+        if backend == "firewalld":
+            rc, refreshed_firewalld = privileged_firewalld_batch(cmds)
+        else:
+            rc = privileged_batch(cmds)
         if backend == "ufw":
             if rc:
                 # A partial batch may have changed rule numbers. Don't invoke sudo again.
@@ -9286,7 +9351,11 @@ def cmd_firewall(args: list[str]) -> int:
             elif shutil.which("sudo"):
                 save_ufw_cache()
         if backend == "firewalld":
-            FW_FWD_CACHE.unlink(missing_ok=True)
+            if rc or refreshed_firewalld is None:
+                FW_FWD_CACHE.unlink(missing_ok=True)
+            else:
+                FW_FWD_CACHE.parent.mkdir(parents=True, exist_ok=True)
+                FW_FWD_CACHE.write_text(json.dumps(refreshed_firewalld))
         if rc:
             print("firewall: batch stopped after a command failed or authentication was cancelled; remaining steps were not run", file=sys.stderr)
             return rc
@@ -9872,6 +9941,80 @@ def hypr_virtual_remove(output: str) -> int:
     return 0
 
 
+def niri_virtual_supported() -> bool:
+    """Return whether this niri build exposes the virtual-output IPC commands."""
+    try:
+        create = subprocess.run(["niri", "msg", "create-virtual-output", "--help"],
+                                capture_output=True, text=True, timeout=5)
+        remove = subprocess.run(["niri", "msg", "remove-virtual-output", "--help"],
+                                capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    create_help = create.stdout + create.stderr
+    remove_help = remove.stdout + remove.stderr
+    return "--width" in create_help and "--height" in create_help and "--refresh-rate" in create_help and "--name" in create_help and "remove-virtual-output" in remove_help
+
+
+def niri_virtual_name(name: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}", name):
+        die("name must start with a letter or number and contain only letters, numbers, _ or - (up to 48 characters)")
+    return "HEADLESS-FLAMENCO-" + name
+
+
+def niri_virtual_create(spec: dict) -> int:
+    if not niri_virtual_supported():
+        die("this niri build does not support creating virtual outputs; use a niri build with virtual-output IPC support")
+    name = spec.get("name")
+    if not isinstance(name, str):
+        die("name must be a string")
+    output = niri_virtual_name(name.strip())
+    try:
+        width, height = int(spec["width"]), int(spec["height"])
+        refresh = float(spec["refresh"])
+    except (KeyError, TypeError, ValueError):
+        die("width, height and refresh are required numeric values")
+    if isinstance(spec["width"], bool) or isinstance(spec["height"], bool) or not 320 <= width <= 16384 or not 200 <= height <= 16384:
+        die("resolution must be between 320×200 and 16384×16384")
+    if isinstance(spec["refresh"], bool) or not math.isfinite(refresh) or not 1 <= refresh <= 1000:
+        die("refresh rate must be between 1 and 1000 Hz")
+    if output in {o["name"] for o in display_list()}:
+        die(f"a display named {output} already exists")
+    hz = f"{refresh:.3f}".rstrip("0").rstrip(".")
+    try:
+        result = subprocess.run(["niri", "msg", "create-virtual-output", "--name", output,
+                                 "--width", str(width), "--height", str(height), "--refresh-rate", hz],
+                                capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        die(f"couldn't create niri virtual output: {e}")
+    response = (result.stdout + result.stderr).strip()
+    if result.returncode != 0 or "error" in response.lower():
+        die(response or "niri failed to create the virtual output")
+    print(f"display: created {output} at {width}×{height}@{hz} Hz")
+    return 0
+
+
+def niri_virtual_remove(output: str) -> int:
+    if not niri_virtual_supported():
+        die("this niri build does not support removing virtual outputs")
+    if not output.startswith("HEADLESS-FLAMENCO-"):
+        die("only Flamenco virtual outputs (HEADLESS-FLAMENCO-...) can be removed here")
+    suffix = output.removeprefix("HEADLESS-FLAMENCO-")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}", suffix):
+        die("invalid virtual display name")
+    if output not in {o["name"] for o in display_list()}:
+        die(f"virtual display {output} does not exist")
+    try:
+        result = subprocess.run(["niri", "msg", "remove-virtual-output", output],
+                                capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        die(f"couldn't remove niri virtual output: {e}")
+    response = (result.stdout + result.stderr).strip()
+    if result.returncode != 0 or "error" in response.lower():
+        die(response or f"niri failed to remove {output}")
+    print(f"display: removed {output}")
+    return 0
+
+
 def hypr_display_apply(spec: list[dict]) -> int:
     failed = 0
     for o in spec:
@@ -9921,7 +10064,12 @@ def cmd_hyprland_config(args: list[str]) -> int:
         hypr_apply_input(saved.get("keyboard", {}) or {}, saved.get("pointer"))
     for f in (HYPR_CURSOR, HYPR_MONITORS, HYPR_LAYOUT):
         if not f.exists():
-            hypr_write(f, [])
+            if f == HYPR_LAYOUT:
+                w = window_norm(saved.get("windows", {}))
+                w["workspaceScroll"] = workspace_scroll_norm(saved.get("workspaces", {}))
+                hypr_write(f, hypr_layout_lines(w), {"windows": w, "workspaceScroll": w["workspaceScroll"]})
+            else:
+                hypr_write(f, [])
     tmp = HYPR_CONFIG.with_suffix(".conf.flamenco-tmp")
     tmp.write_text(text)
     if not hypr_validate(tmp):
@@ -10146,7 +10294,12 @@ def cmd_hyprland_lua_config(args: list[str]) -> int:
         lua_apply_input(saved.get("keyboard", {}) or {}, saved.get("pointer"))
     for name in ("cursor", "monitors", "layout"):
         if not (HYPR_LUA_DIR / f"{name}.lua").exists():
-            lua_write(name, [])
+            if name == "layout":
+                w = window_norm(saved.get("windows", {}))
+                w["workspaceScroll"] = workspace_scroll_norm(saved.get("workspaces", {}))
+                lua_write(name, lua_layout_lines(w), {"windows": w, "workspaceScroll": w["workspaceScroll"]})
+            else:
+                lua_write(name, [])
     if HYPR_LUA.exists():
         import time
         backup = HYPR_LUA.with_name(f"hyprland.lua.bak-{time.strftime('%Y%m%d-%H%M%S')}")
@@ -10841,15 +10994,11 @@ def doctor_checks() -> list[dict]:
     except (OSError, ValueError):
         st = {}
     notif_backend = (st.get("notifications") or {}).get("backend", "flamenco")
-    launch_backend = (st.get("launcher") or {}).get("backend", "flamenco")
     # mako chosen in Settings → Notifications: Flamenco starts it itself, so it isn't a rival
     others = [x for x in ("dms", "waybar", "swaybg", "swww", "hyprpanel", "noctalia", "ags", "eww", "mako", "dunst", "swaync")
               if any(re.search(r'\b' + x + r'\b', l) for l in starts) and not (x == "mako" and notif_backend == "mako")]
     add("Session", "No other shell", "nothing else drawing a bar, wallpaper or notifications",
         not others, "", True, hint=("also started: " + ", ".join(others)) if others else "")
-    # the launcher and notification apps picked in Settings, when they aren't Flamenco's own
-    if launch_backend == "fuzzel":
-        add("Features", "fuzzel", "the launcher you picked (Settings → Launcher); Flamenco's opens until it's installed", have("fuzzel"), "fuzzel")
     if notif_backend == "mako":
         add("Features", "mako", "the notification daemon you picked (Settings → Notifications); Flamenco's shows them until it's installed",
             have("mako") and have("makoctl"), "mako")
@@ -10954,7 +11103,7 @@ def doctor_checks() -> list[dict]:
     # the Super-key tap reads keyboard events, so the input group is only suggested
     # while that action is enabled.
     try:
-        ov = json.loads((CONFIG_DIR / "settings.json").read_text()).get("overview", {}) or {}
+        ov = json.loads((CONFIG_DIR / "settings.json").read_text()).get("launcher", {}) or {}
     except Exception:
         ov = {}
     if ov.get("superKeyAction", "launcher") != "off" and not native_super_supported():
@@ -10963,7 +11112,7 @@ def doctor_checks() -> list[dict]:
             in_input = "input" in [grp.getgrgid(g).gr_name for g in os.getgroups()]
         except KeyError:
             in_input = False
-        add("Extras", "Super key access", "tapping Super opens the launcher or overview; that needs the input group", in_input, "",
+        add("Extras", "Super key access", "tapping Super opens the launcher; that needs the input group", in_input, "",
             hint="then log out and back in", fix='sudo usermod -aG input "$USER"')
 
     # ── AI ──
@@ -12365,6 +12514,7 @@ def hypr_layout_lines(w: dict) -> list[str]:
              f"    inactive_timeout = {w['hideCursorAfter'] / 1000:g}", f"    no_warps = {b(not w['warpMouse'])}", "}",
              "input {", f"    follow_mouse = {1 if w['focusFollowsMouse'] else 0}", "}",
              "binds {", f"    workspace_back_and_forth = {b(w['workspaceBackForth'])}", "}"]
+    lines += hypr_workspace_scroll_lines(w.get("workspaceScroll", {}))
     if w["floating"]:
         lines.append("windowrule = float, class:.*")
     lines += hypr_window_rules(w["windowRules"])
@@ -12395,8 +12545,9 @@ def lua_layout_lines(w: dict) -> list[str]:
              "    input = {", f"        follow_mouse = {1 if w['focusFollowsMouse'] else 0},", "    },",
              "    binds = {", f"        workspace_back_and_forth = {b(w['workspaceBackForth'])},", "    },",
              "})"]
+    lines += lua_workspace_scroll_lines(w.get("workspaceScroll", {}))
     if w["blur"]:
-        lines.append('if hl.layer_rule then pcall(hl.layer_rule, { name = "flamenco-blur", match = { namespace = "^flamenco-(bar|dock|osd|notifications|notification-shade|overview|power|switcher|wallpapers|widgets|display-confirm|control|calendar|volume|launcher|clipboard|notepad|assistant|keys|performance|wallpaper-grid|thirdparty|power-menu)$" }, blur = true, ignore_alpha = 0.2 }) end')
+        lines.append('if hl.layer_rule then pcall(hl.layer_rule, { name = "flamenco-blur", match = { namespace = "^flamenco-(bar|dock|osd|notifications|notification-shade|power|switcher|wallpapers|widgets|display-confirm|control|calendar|volume|launcher|clipboard|notepad|assistant|keys|performance|wallpaper-grid|thirdparty|power-menu)$" }, blur = true, ignore_alpha = 0.2 }) end')
     if w["floating"]:
         lines += ["hl.window_rule({", '    name  = "flamenco-window-mode-floating",', '    match = { class = ".*" },', "    float = true,", "})"]
     # per-app rules: one call per property, so a key this Hyprland doesn't know only skips that one
@@ -12420,12 +12571,48 @@ def lua_layout_lines(w: dict) -> list[str]:
 def hypr_ensure_layout_loaded():
     """Configs written before 0.13 don't load the layout module yet: add it at the end."""
     if hypr_lua():
-        if HYPR_LUA.is_file() and "flamenco.layout" not in HYPR_LUA.read_text() and 'flamenco("layout")' not in HYPR_LUA.read_text():
-            with open(HYPR_LUA, "a") as f:
-                f.write('\n-- window look & workspaces (Flamenco Settings → Windows)\npcall(require, "flamenco.layout")\n')
+        if HYPR_LUA.is_file():
+            old = HYPR_LUA.read_text()
+            # Remove the old hard-coded sample bindings; workspace scroll now
+            # lives in the generated layout module and can be switched in Settings.
+            legacy = {
+                'bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))',
+                'bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))',
+            }
+            new = "\n".join(line for line in old.splitlines() if line.strip() not in legacy) + "\n"
+            if "flamenco.layout" not in new and 'flamenco("layout")' not in new:
+                new += '\n-- window look & workspaces (Flamenco Settings → Windows)\npcall(require, "flamenco.layout")\n'
+            if new != old:
+                HYPR_LUA.write_text(new)
     elif HYPR_CONFIG.is_file() and "flamenco-layout.conf" not in HYPR_CONFIG.read_text():
         with open(HYPR_CONFIG, "a") as f:
             f.write("\n# window look & workspaces (Flamenco Settings → Windows)\nsource = ~/.config/hypr/flamenco-layout.conf\n")
+
+
+def workspace_scroll_norm(data: dict | None) -> dict:
+    data = data or {}
+    return {"enabled": bool(data.get("enabled", True)), "inverted": bool(data.get("inverted", False))}
+
+
+def hypr_workspace_scroll_lines(data: dict | None) -> list[str]:
+    cfg = workspace_scroll_norm(data)
+    # These run after the base config's defaults, replacing them or disabling them.
+    lines = ["unbind = SUPER, mouse_down", "unbind = SUPER, mouse_up"]
+    if cfg["enabled"]:
+        down, up = ("e-1", "e+1") if cfg["inverted"] else ("e+1", "e-1")
+        lines += [f"bind = SUPER, mouse_down, workspace, {down}", f"bind = SUPER, mouse_up, workspace, {up}"]
+    return lines
+
+
+def lua_workspace_scroll_lines(data: dict | None) -> list[str]:
+    cfg = workspace_scroll_norm(data)
+    lines = ['flamenco_taken = flamenco_taken or {}',
+             'flamenco_taken["SUPER+MOUSE_DOWN"] = true', 'flamenco_taken["SUPER+MOUSE_UP"] = true']
+    if cfg["enabled"]:
+        down, up = ("e-1", "e+1") if cfg["inverted"] else ("e+1", "e-1")
+        lines += [f'hl.bind("SUPER + mouse_down", hl.dsp.focus({{ workspace = "{down}" }}))',
+                  f'hl.bind("SUPER + mouse_up", hl.dsp.focus({{ workspace = "{up}" }}))']
+    return lines
 
 
 def cmd_compositor(args: list[str]) -> int:
@@ -12445,12 +12632,14 @@ def cmd_compositor(args: list[str]) -> int:
     if sub == "apply":
         if "--json" not in args or args.index("--json") + 1 >= len(args):
             die("usage: flamenco compositor apply --json SPEC")
-        w = window_norm(json.loads(args[args.index("--json") + 1]))
+        raw_spec = json.loads(args[args.index("--json") + 1])
+        w = window_norm(raw_spec)
+        w["workspaceScroll"] = workspace_scroll_norm(raw_spec.get("workspaceScroll"))
         if hypr:
             if hypr_lua():
-                lua_write("layout", lua_layout_lines(w), {"windows": w})
+                lua_write("layout", lua_layout_lines(w), {"windows": w, "workspaceScroll": w["workspaceScroll"]})
             else:
-                hypr_write(HYPR_LAYOUT, hypr_layout_lines(w), {"windows": w})
+                hypr_write(HYPR_LAYOUT, hypr_layout_lines(w), {"windows": w, "workspaceScroll": w["workspaceScroll"]})
             hypr_ensure_layout_loaded()
             hypr_reload()
             print("compositor: Hyprland layout updated")
@@ -12550,7 +12739,7 @@ def cmd_screenshot(args: list[str]) -> int:
 
 PANELS = {"launcher": "launcher", "control": "control", "notifications": "notifications",
           "calendar": "calendar", "wallpapers": "wallpapers", "power": "power", "widgets": "widgets",
-          "assistant": "assistant", "notepad": "notepad", "overview": "overview", "clipboard": "clipboard"}
+          "assistant": "assistant", "notepad": "notepad", "clipboard": "clipboard"}
 
 
 def main(argv: list[str]) -> int:

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -17,6 +18,7 @@ CompactPage {
 
     property var st: ({})
     property string updateStatus: ""
+    property string updateOutput: ""
 
     function refresh() {
         if (!getter.running)
@@ -48,8 +50,17 @@ CompactPage {
 
     Process {
         id: updater
-        onExited: {
-            page.updateStatus = I18n.tr("Terminal closed. Check ClamAV status and the terminal output for update errors.");
+        stdout: StdioCollector {
+            onStreamFinished: page.updateOutput = text.trim()
+        }
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim()) page.updateOutput = text.trim()
+        }
+        onExited: exitCode => {
+            const lastLine = page.updateOutput.split("\n").filter(line => line.trim()).pop() || "";
+            page.updateStatus = exitCode === 0
+                ? I18n.tr("Virus definitions updated.")
+                : lastLine || I18n.tr("Definition update failed.");
             page.refresh();
         }
     }
@@ -71,12 +82,22 @@ CompactPage {
             FButton {
                 text: updater.running ? I18n.tr("Updating…") : I18n.tr("Update definitions")
                 icon: "refresh"
-                disabled: updater.running || !page.st.updater || !!page.st.updaterService?.active
+                disabled: updater.running || !page.st.updater
                 onClicked: {
                     page.updateStatus = "";
-                    updater.command = Paths.termHold(Paths.shellQuote(Paths.bin) + " antivirus update");
+                    page.updateOutput = "";
+                    updater.command = [Paths.bin, "antivirus", "update"];
                     updater.running = true;
                 }
+            }
+        }
+        SettingRow {
+            visible: updater.running
+            title: I18n.tr("Updating virus definitions…")
+            icon: "sync"
+            QQC.ProgressBar {
+                implicitWidth: 220
+                indeterminate: true
             }
         }
         SettingRow {

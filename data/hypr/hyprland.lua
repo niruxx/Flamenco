@@ -159,6 +159,8 @@ bind(mainMod .. " + T",      hl.dsp.exec_cmd(terminal))
 bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
 bind(mainMod .. " + Q",      hl.dsp.window.close())
 bind(mainMod .. " + V",      hl.dsp.window.float({ action = "toggle" }))
+bind(mainMod .. " + F",      hl.dsp.exec_cmd("hyprctl dispatch fullscreen 0"))
+bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd("hyprctl dispatch fullscreen 1"))
 bind(mainMod .. " + P",      hl.dsp.window.pseudo())
 bind(mainMod .. " + J",      hl.dsp.layout("togglesplit"))
 bind(mainMod .. " + SHIFT + E", hl.dsp.exit())
@@ -173,9 +175,6 @@ for i = 1, 10 do
     bind(mainMod .. " + " .. key,          hl.dsp.focus({ workspace = i }))
     bind(mainMod .. " + CTRL + " .. key,   hl.dsp.window.move({ workspace = i }))
 end
-
-bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 
 bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })

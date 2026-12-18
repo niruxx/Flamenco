@@ -5,12 +5,12 @@ import Quickshell
 import Quickshell.Io
 import qs.Commons
 
-// Super pressed and let go on its own, for the launcher or overview.
+// Super pressed and let go on its own, for the launcher.
 // Prefer a release-only compositor shortcut. Only the fallback needs input access.
 Singleton {
     id: root
 
-    readonly property var cfg: Settings.data.overview
+    readonly property var cfg: Settings.data.launcher
     readonly property bool wanted: Settings.ready && cfg.superKeyAction !== "off"
     // "" (off) | starting | ready | permission (not in the input group) | no-keyboard | failed
     property string status: ""

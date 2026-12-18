@@ -8,16 +8,14 @@ import qs.Widgets
 
 // The start button (bar widget "launcher"). Settings → Bar → Start button sets
 // its icon (the apps grid, your distro's logo, Flamenco's flame or your own),
-// an optional label, and what a click opens: a simple application menu,
-// the overview, or the full launcher.
+// an optional label, and what a click opens: a simple application menu or the launcher.
 BarChip {
     id: root
     property string screenName
     readonly property var b: Settings.data.bar
     readonly property string kind: b.startIcon || "apps"
     readonly property string label: Theme.barVertical ? "" : (b.startLabel || "")
-    readonly property string opens: b.startAction === "startmenu" ? "startmenu" : b.startAction === "launcher" ? "launcher"
-        : b.startAction === "overview" || Settings.data.overview.enabled ? "overview" : "launcher"
+    readonly property string opens: b.startAction === "startmenu" ? "startmenu" : "launcher"
     // an image to show instead of a Material Symbols icon: the distro logo (from
     // os-release, through the icon theme), the flame, or a custom picture
     readonly property string image: {
@@ -36,8 +34,8 @@ BarChip {
     padding: label ? 10 : (cross - glyph.width) / 2
     highlighted: Panels.current === opens && Panels.screen === screenName
     onClicked: Panels.toggle(opens, screenName, root)
-    // right-click: the other one, so the launcher stays a click away with the overview on
-    onRightClicked: Panels.toggle(opens === "overview" || opens === "startmenu" ? "launcher" : "overview", screenName, root)
+    // right-click opens the full launcher when the simple menu is selected.
+    onRightClicked: Panels.toggle(opens === "startmenu" ? "launcher" : "startmenu", screenName, root)
 
     Row {
         spacing: 7

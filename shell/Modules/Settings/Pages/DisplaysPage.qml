@@ -10,7 +10,7 @@ CompactPage {
     panes: [
         { value: "displays", label: I18n.tr("Displays") },
         { value: "brightness", label: I18n.tr("Brightness") },
-        { value: "virtual-displays", label: I18n.tr("Virtual displays"), available: Niri.hyprland }
+        { value: "virtual-displays", label: I18n.tr("Virtual displays") }
     ]
     title: I18n.tr("Displays")
     subtitle: I18n.tr("Drag screens to arrange them, then pick resolution, refresh rate, scale and orientation. Changes apply live and revert after 15 seconds unless you keep them.")
@@ -18,10 +18,14 @@ CompactPage {
     property var draft: []
     property string selected: ""
     property string virtualStatus: ""
+    property bool virtualSupported: Niri.hyprland
+    property bool virtualSupportChecked: Niri.hyprland
     readonly property var sel: draft.find(o => o.name === selected) ?? null
     readonly property var selInfo: Displays.outputs.find(o => o.name === selected) ?? null
     readonly property bool dirty: JSON.stringify(draft) !== JSON.stringify(Displays.specFrom(Displays.outputs))
-    readonly property var virtualOutputs: Displays.outputs.filter(o => o.name.startsWith("HEADLESS-"))
+    readonly property var virtualOutputs: Displays.outputs.filter(o => Niri.hyprland
+        ? o.name.startsWith("HEADLESS-")
+        : o.name.startsWith("HEADLESS-FLAMENCO-"))
 
     function createVirtual() {
         if (virtualProcess.running)
@@ -109,6 +113,27 @@ CompactPage {
     Component.onCompleted: {
         reset();
         Displays.refresh();
+        if (!Niri.hyprland)
+            virtualSupportProcess.running = true;
+    }
+
+    Process {
+        id: virtualSupportProcess
+        command: [Paths.bin, "display", "virtual-support", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const support = JSON.parse(text);
+                    page.virtualSupported = !!support.supported;
+                    page.virtualSupportChecked = true;
+                    if (!support.supported && !Niri.hyprland)
+                        page.virtualStatus = I18n.tr("Virtual outputs require a niri build with virtual-output IPC support.");
+                } catch (error) {
+                    page.virtualSupported = Niri.hyprland;
+                    page.virtualSupportChecked = true;
+                }
+            }
+        }
     }
 
     Process {
@@ -458,15 +483,26 @@ CompactPage {
         }
     }
 
-    // ── Hyprland headless outputs ──
+    // ── Compositor virtual outputs ──
     Group {
         pane: "virtual-displays"
-        eligible: Niri.hyprland
+        eligible: true
         title: I18n.tr("Virtual displays")
 
+        FText {
+            Layout.fillWidth: true
+            visible: page.virtualSupportChecked && !page.virtualSupported
+            text: I18n.tr("This niri build does not provide virtual-output commands. Install a build with virtual-output IPC support to create displays here.")
+            dim: true
+            wrapMode: Text.Wrap
+        }
+
         SettingRow {
+            visible: page.virtualSupported
             title: I18n.tr("Virtual display name")
-            subtitle: I18n.tr("The output is named HEADLESS-<name> and lasts until Hyprland exits.")
+            subtitle: Niri.hyprland
+                ? I18n.tr("The output is named HEADLESS-<name> and lasts until Hyprland exits.")
+                : I18n.tr("The output is named HEADLESS-FLAMENCO-<name> and lasts until niri exits.")
             icon: "label"
             FTextField {
                 id: virtualName
@@ -475,6 +511,7 @@ CompactPage {
             }
         }
         SettingRow {
+            visible: page.virtualSupported
             title: I18n.tr("Resolution")
             icon: "aspect_ratio"
             Row {
@@ -499,6 +536,7 @@ CompactPage {
             }
         }
         SettingRow {
+            visible: page.virtualSupported
             title: I18n.tr("Refresh rate")
             icon: "speed"
             FTextField {
@@ -517,6 +555,7 @@ CompactPage {
             }
         }
         SettingRow {
+            visible: page.virtualSupported
             title: I18n.tr("Create virtual display")
             icon: "add"
             FButton {
@@ -530,7 +569,7 @@ CompactPage {
             }
         }
         Repeater {
-            model: page.virtualOutputs
+            model: page.virtualSupported ? page.virtualOutputs : []
             SettingRow {
                 required property var modelData
                 title: modelData.name

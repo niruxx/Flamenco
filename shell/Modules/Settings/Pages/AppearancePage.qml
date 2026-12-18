@@ -449,7 +449,7 @@ Page {
         }
         OpacityRow { title: I18n.tr("Bar"); subtitle: I18n.tr("And the screen frame"); icon: "toolbar"; target: page.a; key: "barOpacity"; follows: true; from: 0 }
         OpacityRow { title: I18n.tr("Notifications & pop-ups"); subtitle: I18n.tr("Notification pop-ups, the volume / brightness OSD, tray and window menus"); icon: "notifications"; target: page.a; key: "popupOpacity"; follows: true }
-        OpacityRow { title: I18n.tr("Switchers & overview"); subtitle: I18n.tr("The app switcher, the overview and the wallpaper switcher"); icon: "select_window"; target: page.a; key: "switcherOpacity"; follows: true }
+        OpacityRow { title: I18n.tr("Switchers & wallpaper picker"); subtitle: I18n.tr("The app switcher and wallpaper picker"); icon: "select_window"; target: page.a; key: "switcherOpacity"; follows: true }
         OpacityRow { title: I18n.tr("Dock"); subtitle: I18n.tr("On top of the panels' opacity"); icon: "dock_to_bottom"; target: Settings.data.dock; key: "opacity"; from: 0 }
         OpacityRow { title: I18n.tr("Desktop widgets"); subtitle: I18n.tr("Their cards (glass and card styles)"); icon: "widgets"; target: Settings.data.desktop; key: "opacity"; from: 0 }
         OpacityRow { title: I18n.tr("Settings window"); icon: "settings"; target: page.a; key: "settingsOpacity"; from: 0.5 }

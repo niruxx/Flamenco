@@ -167,7 +167,7 @@ Flamenco Shell is a complete desktop shell built with [Quickshell](https://quick
 | **🔔 Flamenco's notifications** | A drop-down under the bar, or a **shade**: a full-height sheet from the left or right (or whichever side the bell is on) with the date and time, the month, and notifications grouped by app, with Do not disturb and Clear. Move the bell to the left, center or right of the bar in **Settings → Notifications** |
 | **🔀 App switcher** | Alt+Tab, in eight layouts (Settings → Overview → App switcher): **cards** in a row, a **grid** of bigger cards, a **list**, big **icons** with the picked window's title, a **compact** pill, **full screen Material** (a grid of big cards), **full screen cards** (a row with depth), or **Android** Recents (tall cards, swipe one up to close it); each in a Material 3 style (tonal, filled or outlined). Your windows on a raised sheet (optionally with window previews, Settings → Overview → App switcher), most recently used first, with their workspace. Hold Alt and press Tab to move (Shift+Tab back), let go to switch; arrows, Enter, Esc and clicks work too. `flamenco switcher next\|prev` from scripts |
 | **🔭 Overview** | Optional GNOME-style overview (**Settings → Overview**): search apps, this screen's workspaces along the top (drop a window on one to move it), its windows in a grid, and a dash. Opens from the start button, a hot corner, a shortcut, or by tapping Super on its own |
-| **🔍 Launcher** | Flamenco's own, or **fuzzel** (Settings → Launcher), opened by the same shortcut, start button and screen edge, with a config made from your theme (colors, font, corners, position, size). Flamenco's: fuzzy app search ranked by how often you use each app. `=` calculator, `>` run command, `;` clipboard history (cliphist) |
+| **🔍 Launcher** | Flamenco Launcher opens from the bottom edge with an app-drawer rise animation. Its default grid browses apps by category; type to search apps, open windows, settings and session actions. `=` calculator, `>` run command, `;` clipboard history (cliphist) |
 | **💬 Notifications** | Built-in daemon: popups with timeout bar, swipe to dismiss, actions, DND. History persists across restarts |
 | **🔎 Launcher search** | Typing finds apps, **open windows** (Enter switches), **Flamenco's settings** (Enter opens the option), **session actions** (lock, suspend, hibernate; log out, restart and shut down via the power menu) and offers a **web search** (DuckDuckGo, Google, Bing, Brave, Startpage or Ecosia). **/** searches files and folders in your home folder (plocate, fd, or a quick walk). **Pinned apps** (Alt+P or right-click) come first; a **grid view** shows apps by category until you type (Settings → Launcher → Search) |
 | **🧩 More bar widgets** | Caps Lock / Num Lock, network speed, disk usage, graphics card (usage, temperature), VPN (click to toggle), the line of the song being sung (synced lyrics from lrclib.net), spacers, and **custom widgets** from your own commands (plain text or waybar-style JSON, with click commands). What scrolling and middle / right clicks on the empty bar do; hide it during the overview; an auto-hidden bar shows for a moment on a workspace switch |
@@ -263,7 +263,7 @@ Flamenco (black and grey, with an ember accent), Material Design, Liquid Glass (
 | `matugen` | the "From wallpaper" palette |
 | `cliphist` + `wl-clipboard` | clipboard history in the launcher, copying calculator results |
 | `gammastep` | night light |
-| `fuzzel`, `mako` | optional: fuzzel as the launcher, mako for notifications, each themed by Flamenco from Settings |
+| `mako` | optional notification daemon, themed by Flamenco from Settings |
 | `qt5ct`, `qt6ct` | theming Qt apps |
 | `adw-gtk-theme` | GTK 3 apps that look like libadwaita apps |
 | `qt6-imageformats` | `.webp` wallpapers |
@@ -1231,7 +1231,6 @@ Options on that page:
 | Ghostty | `~/.config/ghostty/themes/flamenco` | `theme = flamenco` (your previous theme line is kept as a comment); open windows reload |
 | Alacritty | `~/.config/alacritty/flamenco.toml` | added to `[general] import`; reloads by itself |
 | foot | `~/.config/foot/flamenco.ini` | `include=…` at the top; new windows |
-| fuzzel | `~/.config/fuzzel/flamenco.ini` | `include=…` at the top |
 | Firefox | `~/.cache/wal/colors.json`, then `pywalfox update` | needs the pywalfox add-on and package |
 | Discord | `flamenco.theme.css` in Vesktop's / Vencord's themes folder | turn it on in Vencord → Themes |
 | Spotify | a `Flamenco` spicetify theme | `spicetify config` + `spicetify apply` |

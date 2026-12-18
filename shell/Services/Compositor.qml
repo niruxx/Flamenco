@@ -73,6 +73,10 @@ Singleton {
         s.overviewCorners = S.Edges.overviewCorners();
         s.hotCorners = s.overviewCorners.length > 0;
         s.workspaces = Settings.data.workspaces.named || [];
+        s.workspaceScroll = {
+            enabled: Settings.data.workspaces.modScrollSwitch,
+            inverted: Settings.data.workspaces.modScrollInvert
+        };
         s.windowRules = cfg.rules || [];
         s.screenshotPath = Settings.data.screenshot.path;
         s.blur = !!Settings.data.appearance.blur;
@@ -85,6 +89,12 @@ Singleton {
         function onBlurChanged() {
             root.queue();
         }
+    }
+
+    Connections {
+        target: Settings.data.workspaces
+        function onModScrollSwitchChanged() { if (Niri.hyprland) root.queue(); }
+        function onModScrollInvertChanged() { if (Niri.hyprland) root.queue(); }
     }
 
     // ring / border colors follow the palette

@@ -315,11 +315,11 @@ CompactPage {
         TextRow { title: I18n.tr("Label"); subtitle: I18n.tr("Text beside the icon, e.g. Start. Empty for just the icon."); icon: "label"; target: page.b; key: "startLabel"; placeholder: I18n.tr("Start") }
         DropdownRow {
             title: I18n.tr("Opens")
-            subtitle: I18n.tr("The simple application menu browses apps by category. Right-click Start for the launcher or overview.")
+            subtitle: I18n.tr("The simple application menu browses apps by category. Right-click Start for the launcher.")
             icon: "ads_click"
             target: page.b
             key: "startAction"
-            options: [{ value: "auto", label: I18n.tr("Automatic") }, { value: "overview", label: I18n.tr("Overview") }, { value: "launcher", label: I18n.tr("Launcher") }, { value: "startmenu", label: I18n.tr("Simple application menu") }]
+            options: [{ value: "launcher", label: I18n.tr("Launcher") }, { value: "startmenu", label: I18n.tr("Simple application menu") }]
         }
     }
 

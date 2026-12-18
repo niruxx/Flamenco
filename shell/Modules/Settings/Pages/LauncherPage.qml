@@ -12,56 +12,16 @@ CompactPage {
         { value: "clipboard", label: I18n.tr("Clipboard") }
     ]
     title: I18n.tr("Launcher")
-    subtitle: I18n.tr("Type  =  for the calculator,  >  to run a command,  ;  to search clipboard history,  /  for files. Searching also finds open windows, settings and session actions.")
+    subtitle: I18n.tr("Flamenco Launcher opens from the bottom of the screen. Browse apps in a grid, or type to search. Type  =  for the calculator,  >  to run a command,  ;  for clipboard history, or  /  for files.")
     readonly property var l: Settings.data.launcher
 
     Group {
         pane: "launcher"
-        title: I18n.tr("Launcher app")
-        ChoiceRow {
-            title: I18n.tr("Open apps with")
-            subtitle: page.l.backend === "fuzzel"
-                ? (Fuzzel.found ? "fuzzel, in your theme's colors, fonts and corners (redone whenever the theme changes). The = > ; : # extras below are Flamenco's own and not in fuzzel"
-                    : "fuzzel isn't installed, so Flamenco's launcher opens for now (Settings → System check)")
-                : "Flamenco's launcher: apps, the calculator, commands, clipboard, emoji and colors"
-            icon: "apps"
-            target: page.l
-            key: "backend"
-            segWidth: 120
-            options: [{ value: "flamenco", label: I18n.tr("Flamenco"), icon: "local_fire_department" }, { value: "fuzzel", label: I18n.tr("fuzzel"), icon: "search" }]
-        }
+        title: I18n.tr("Flamenco Launcher")
         SettingRow {
-            visible: page.l.backend === "fuzzel" && Fuzzel.found
-            title: I18n.tr("Try it")
-            subtitle: I18n.tr("Its config is ") + Fuzzel.path + "; your own ~/.config/fuzzel is left alone. Position, width and results below apply to it too"
-            icon: "play_arrow"
-            FButton {
-                text: Fuzzel.running ? I18n.tr("Close fuzzel") : I18n.tr("Open fuzzel")
-                variant: "tonal"
-                onClicked: Fuzzel.toggle()
-            }
-        }
-    }
-
-    Group {
-        pane: "launcher"
-        title: I18n.tr("Placement")
-        DropdownRow {
-            title: I18n.tr("Position")
-            subtitle: I18n.tr("Where the launcher opens on screen")
-            icon: "picture_in_picture"
-            target: page.l
-            key: "position"
-            options: [
-                { value: "center", label: I18n.tr("Center") },
-                { value: "top", label: I18n.tr("Top") },
-                { value: "bottom", label: I18n.tr("Bottom") },
-                { value: "top-left", label: I18n.tr("Top left") },
-                { value: "top-right", label: I18n.tr("Top right") },
-                { value: "bottom-left", label: I18n.tr("Bottom left") },
-                { value: "bottom-right", label: I18n.tr("Bottom right") },
-                { value: "bar", label: I18n.tr("Next to the bar (start)") }
-            ]
+            title: I18n.tr("Opens from the bottom")
+            subtitle: I18n.tr("The launcher rises from the bottom edge, like an app drawer")
+            icon: "keyboard_double_arrow_up"
         }
         SliderRow { title: I18n.tr("Width"); icon: "width"; target: page.l; key: "width"; from: 420; to: 960; stepSize: 20; suffix: "px" }
         SettingRow {
@@ -81,7 +41,7 @@ CompactPage {
         title: I18n.tr("Search")
         ChoiceRow {
             title: I18n.tr("View")
-            subtitle: (page.l.view || "list") === "grid" ? I18n.tr("Apps as a grid with categories until you type, then the list of results") : I18n.tr("A list of apps, most used first")
+            subtitle: (page.l.view || "grid") === "grid" ? I18n.tr("Apps as a grid with categories until you type, then the list of results") : I18n.tr("A list of apps, most used first")
             icon: "apps"
             target: page.l
             key: "view"
