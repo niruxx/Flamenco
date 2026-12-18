@@ -163,12 +163,7 @@ Page {
         const look = p.appearance ?? {};
         if (look.screenFrame === undefined)
             a.screenFrame = false;
-        if (look.materialStrength === undefined)
-            a.materialStrength = 1;
-        if (look.glassFrost === undefined)
-            a.glassFrost = 0.7;
-        if (look.finish === undefined)
-            a.finish = "flat";
+        a.finish = "flat";
         if (look.roundness === undefined)
             a.roundness = LayoutPresets.flamenco.appearance.roundness;
         a.layoutPreset = p.id;
@@ -402,18 +397,6 @@ Page {
         readonly property string category: "surfaces"
         visible: page.section === category
         title: I18n.tr("Shape & surfaces")
-        ChoiceRow {
-            title: I18n.tr("Surface finish")
-            subtitle: page.a.finish === "gloss" ? I18n.tr("Glassy highlights, like Frutiger Aero") : page.a.finish === "chrome" ? I18n.tr("Metallic bands and an iridescent sheen, like Y2K")
-                : page.a.finish === "liquid" ? "Layered glass: a soft sheen, a light rim and depth (best with see-through panels, Transparency)" : "Plain surfaces"
-            icon: "texture"
-            target: page.a
-            key: "finish"
-            segWidth: 100
-            options: [{ value: "flat", label: I18n.tr("Flat") }, { value: "gloss", label: I18n.tr("Gloss") }, { value: "chrome", label: I18n.tr("Chrome") }, { value: "liquid", label: I18n.tr("Liquid glass") }]
-        }
-        SliderRow { visible: Theme.materialGlass; title: I18n.tr("Glass highlights"); subtitle: I18n.tr("Reflections and luminous contours"); icon: "light_mode"; target: page.a; key: "materialStrength"; from: 0; to: 1.5; stepSize: 0.05; factor: 100; suffix: "%" }
-        SliderRow { visible: Theme.materialGlass; title: I18n.tr("Frosted wallpaper"); subtitle: I18n.tr("Blurred wallpaper backing in panels and the dock; zero disables it"); icon: "blur_on"; target: page.a; key: "glassFrost"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
         SliderRow { title: I18n.tr("Corner roundness"); icon: "rounded_corner"; target: page.a; key: "roundness"; from: 0; to: 1.6; factor: 100; suffix: "%" }
         SwitchRow { title: I18n.tr("Drop shadows"); icon: "shadow"; target: page.a; key: "shadows" }
         SwitchRow { title: I18n.tr("Dim screen behind panels"); icon: "gradient"; target: page.a; key: "dimBehindPanels" }

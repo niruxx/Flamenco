@@ -96,11 +96,10 @@ These source and math checks do not render the new design. A live Quickshell ses
 
 ## Aero and Liquid Glass material redesign
 
-Frutiger Aero and Liquid Glass are palettes in **Appearance → Colors**. Pair either with a finish in **Appearance → Surfaces**. The layout controls remain independent.
+Frutiger Aero and Liquid Glass remain color palettes in **Appearance → Colors**. Surface styling follows flat Material 3 roles throughout the shell.
 
-Shared material rendering now includes clipped specular gradients, opposing edge reflections, inner contours, and subtle material finishes on cards and controls. Settings panels also carry the material treatment. Appearance and Effects expose **Glass highlights** and **Frosted wallpaper** controls.
+Shared surfaces use flat Material 3 colors, with the existing shape, shadow, and transparency controls applied consistently.
 
-`GlassBackdrop.qml` provides a cropped and blurred wallpaper texture behind glass panels and the dock. It follows screen-specific wallpapers and fill mode; solid-color wallpapers skip image sampling. The source image decodes at reduced resolution, the crop texture matches the surface size, and loaders release the backing when the surface closes. This is a wallpaper-based frost effect, not a capture or blur of application windows. Compositor blur is a separate setting on supported systems. See [Qt's ShaderEffectSource documentation](https://doc.qt.io/qt-6/qml-qtquick-shadereffectsource.html) for the cropped-texture approach.
 
 Validation: **576 QML files** pass static checks and whitespace checks pass. The four revised palette variants have base text/surface contrast from **9.63:1 to 13.36:1**. Primary-button text at the modeled maximum vertical specular highlight remains **4.65:1 or higher** at default material strength. These measurements do not establish contrast over every wallpaper or user transparency setting. GPU rendering, multi-monitor crop alignment, and final visual quality still require a live Qt/Quickshell review.
 

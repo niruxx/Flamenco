@@ -17,7 +17,7 @@ PanelWindow {
     property string hAlign: "center"     // left | center | right
     property bool centered: false        // vertically centered instead of hugging the bar
     // Explicit screen placement, overriding centered/hAlign:
-    // center | top | bottom | top-left | top-right | bottom-left | bottom-right | bar
+    // center | center-left | center-right | top | bottom | top-left | top-right | bottom-left | bottom-right | bar
     property string placement: ""
     readonly property string place: placement !== "" ? placement : centered ? "center" : "bar"
     // Start menus must stay outside the bar, including when it reserves no space.
@@ -31,6 +31,7 @@ PanelWindow {
     // open on the side of the bar widget that opened it (false: always at hAlign)
     property bool followOrigin: true
     property int cardWidth: 420
+    property int minPanelHeight: 0
     property int cardPadding: Theme.sp4
     property alias card: card
     default property alias content: inner.data
@@ -91,7 +92,7 @@ PanelWindow {
         enabled: root.shouldShow
 
         // which edge the card grows from: the bar's edge, or none when centered
-        readonly property string edge: root.place === "bar" ? Theme.barPos : root.place === "center" ? "" : root.place.startsWith("bottom") ? "bottom" : "top"
+        readonly property string edge: root.place === "bar" ? Theme.barPos : root.place === "center" ? "" : root.place.startsWith("center-") ? root.place.endsWith("right") ? "right" : "left" : root.place.startsWith("bottom") ? "bottom" : "top"
         readonly property real travel: (edge === "top" || edge === "left" ? -1 : 1) * (root.effect === "slide" ? Theme.travel(48, root.motionArea) : root.effect === "rise" || root.effect === "bloom" ? Theme.travel(18, root.motionArea) : 0)
         // opened from a bar widget: on that widget's side of the bar (Panels.side)
         readonly property string from: root.place === "bar" && root.followOrigin ? root.openedFrom : ""
@@ -113,7 +114,7 @@ PanelWindow {
 
         width: Math.max(0, Math.min(root.cardWidth, parent.width - Theme.edge * 2 - (Theme.barVertical ? root.barClearance : 0)))
         // never taller than the screen (minus a gap); the content scrolls instead
-        height: Math.max(0, Math.min(inner.implicitHeight + root.cardPadding * 2, parent.height - Theme.edge * 2 - (root.place === "bar" && !Theme.barVertical ? root.barClearance : 0)))
+        height: Math.max(0, Math.min(Math.max(inner.implicitHeight + root.cardPadding * 2, root.minPanelHeight), parent.height - Theme.edge * 2 - (root.place === "bar" && !Theme.barVertical ? root.barClearance : 0)))
         x: blend && edge === "left" ? 0 : blend && edge === "right" ? parent.width - width
             : edge === "left" ? Theme.edge + root.barClearance : edge === "right" ? parent.width - width - Theme.edge - root.barClearance
             : hPos === "left" ? side : hPos === "right" ? parent.width - width - side
@@ -123,7 +124,7 @@ PanelWindow {
         readonly property real alongY: from === "end" ? parent.height - height - side
             : from === "center" && root.openedAt >= 0 ? clampTo(root.openedAt - height / 2, height, parent.height)
             : side
-        y: root.place === "center" ? (parent.height - height) / 2
+        y: root.place === "center" || root.place.startsWith("center-") ? (parent.height - height) / 2
             : blend && edge === "top" ? 0 : blend && edge === "bottom" ? parent.height - height
             : edge === "left" || edge === "right" ? alongY
             : edge === "bottom" ? parent.height - height - Theme.edge - root.barClearance : Theme.edge + root.barClearance
@@ -137,23 +138,6 @@ PanelWindow {
         color: blend ? Theme.barBg : Theme.panelBg
         border.width: blend ? 0 : 1
         border.color: Theme.surfaceStroke
-
-        Loader {
-            anchors.fill: parent
-            active: Theme.materialGlass && Theme.glassFrost > 0 && !card.blend && root.visible
-            sourceComponent: GlassBackdrop {
-                screenName: root.modelData.name
-                screenWidth: root.width
-                screenHeight: root.height
-                sampleX: card.x
-                sampleY: card.y
-                cornerRadius: card.radius
-            }
-        }
-
-        // the surface finish (gloss / chrome), under the content (not on a card joined to the bar,
-        // whose square corners it wouldn't follow)
-        Finish { visible: !card.blend && (Settings.data.appearance.finish || "flat") !== "flat" }
 
         opacity: card.blend || root.effect === "slide" ? Math.min(1, root.progress * 1.6) : root.progress
         // blended cards slide out from under the bar instead of zooming
@@ -189,14 +173,14 @@ PanelWindow {
             id: scroller
             anchors.fill: parent
             anchors.margins: root.cardPadding
-            contentHeight: inner.implicitHeight
+            contentHeight: Math.max(inner.implicitHeight, root.minPanelHeight > 0 ? root.minPanelHeight - root.cardPadding * 2 : 0)
             // only grab drags when there's something to scroll, so sliders and swipes inside work normally
             interactive: contentHeight > height + 1
 
             Item {
                 id: inner
                 width: Math.max(0, scroller.width - scroller.gutter)
-                height: implicitHeight
+                height: Math.max(implicitHeight, root.minPanelHeight > 0 ? root.minPanelHeight - root.cardPadding * 2 : 0)
                 implicitHeight: children.length > 0 ? children[0].implicitHeight : 0
             }
         }

@@ -127,8 +127,17 @@ Singleton {
                 try {
                     const d = JSON.parse(text);
                     for (const k of root.keys)
-                        if (d[k] !== undefined)
-                            root.cfg[k] = d[k];
+                        if (d[k] !== undefined) {
+                            // On Hyprland, the shell setting is authoritative. This lets the
+                            // default and one-time migration enable hover focus even when an
+                            // older Flamenco-generated layout explicitly wrote it as disabled.
+                            if (Niri.hyprland && k === "focusFollowsMouse") {
+                                if (root.cfg[k] !== d[k])
+                                    root.pending = true;
+                            } else {
+                                root.cfg[k] = d[k];
+                            }
+                        }
                     if (Array.isArray(d.workspaces) && d.workspaces.length && !(Settings.data.workspaces.named || []).length)
                         Settings.data.workspaces.named = d.workspaces;
                     if (d.screenshotPath)

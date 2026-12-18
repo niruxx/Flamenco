@@ -8417,8 +8417,7 @@ def cmd_fingerprint(args: list[str]) -> int:
 # Which xdg-desktop-portal backend handles each feature is set per desktop in
 # ~/.config/xdg-desktop-portal/{niri,hyprland}-portals.conf.
 
-PORTAL_CONF = XDG_CONFIG / ("xdg-desktop-portal/" + ("hyprland" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "niri") + "-portals.conf")
-XDPW_CONF = XDG_CONFIG / "xdg-desktop-portal-wlr/config"
+PORTAL_CONF = XDG_CONFIG / ("xdg-desktop-portal/" + ("hyprland" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or "hyprland" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower() else "niri") + "-portals.conf")
 PORTAL_IFACES = {
     "ScreenCast": "org.freedesktop.impl.portal.ScreenCast",
     "Screenshot": "org.freedesktop.impl.portal.Screenshot",
@@ -8427,13 +8426,13 @@ PORTAL_IFACES = {
 # How well each backend's screen capture works on niri.
 PORTAL_NIRI = {
     "gnome": ("works", "screens and single windows (needs GNOME libraries)"),
-    "wlr": ("works", "whole screens only, very lightweight"),
+    "wlr": ("no", "not supported by Flamenco's screen-sharing settings"),
     "kde": ("no", "its screen capture needs KWin (Plasma's own compositor); its file chooser and other dialogs are fine"),
     "cosmic": ("no", "relies on COSMIC compositor protocols niri doesn't implement"),
     "hyprland": ("works" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "no", "screens and windows on Hyprland" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "Hyprland only"),
     "gtk": ("n/a", "file chooser, settings and other basics; no screen capture"),
 }
-PORTAL_PACKAGES = {"gnome": "xdg-desktop-portal-gnome", "wlr": "xdg-desktop-portal-wlr", "hyprland": "xdg-desktop-portal-hyprland",
+PORTAL_PACKAGES = {"gnome": "xdg-desktop-portal-gnome", "hyprland": "xdg-desktop-portal-hyprland",
                    "kde": "xdg-desktop-portal-kde",
                    "gtk": "xdg-desktop-portal-gtk", "cosmic": "xdg-desktop-portal-cosmic"}
 
@@ -8488,8 +8487,6 @@ def portals_diagnose() -> int:
             return f"({e})"
     print("== Flamenco", VERSION, "on", compositor())
     print("== portal config:", effective_portals())
-    if XDPW_CONF.is_file():
-        print("== xdg-desktop-portal-wlr config:\n" + XDPW_CONF.read_text().strip())
     print("== installed backends:", ", ".join(p["name"] for p in installed_portals()) or "none")
     # which backends are running right now (two answering ScreenCast is the classic problem)
     procs = "\n".join(l[:140] for l in run("ps", "-eo", "comm=,args=").splitlines() if l.startswith(("xdg-desktop-por", ".xdg-desktop-po")))
@@ -8553,52 +8550,10 @@ def portals_restart(conf: dict) -> bool:
     return False
 
 
-def portals_choose() -> int:
-    """xdg-desktop-portal-wlr's screen chooser (chooser_type=dmenu): the screens' names come in
-    on stdin; print the chosen one (exit 1 to cancel). Flamenco's window asks, through the
-    running shell; without the shell, slurp's click (or the first screen) does."""
-    import secrets
-    import time
-    outs = [l.strip() for l in sys.stdin.read().splitlines() if l.strip()]
-    if not outs:
-        return 1
-    # it asks even with one screen: sharing your screen should never happen silently
-    rid = secrets.token_hex(8)
-    answer = RUN_DIR / f"flamenco-share-{rid}.answer"
-    try:
-        r = qs("ipc", "call", "share", "pick", rid, ",".join(outs), capture=True)
-        asked = r.returncode == 0
-    except (SystemExit, OSError):
-        asked = False
-    if asked:
-        deadline = time.time() + 120
-        while time.time() < deadline:
-            if answer.exists():
-                got = answer.read_text(errors="replace").strip()
-                answer.unlink(missing_ok=True)
-                # only a screen the portal offered
-                if got in outs:
-                    print(got)
-                    return 0
-                return 1                      # cancelled
-            time.sleep(0.15)
-        return 1
-    # no shell: click a screen with slurp, else the first one
-    if shutil.which("slurp"):
-        s = subprocess.run(["slurp", "-f", "%o", "-or"], capture_output=True, text=True)
-        if s.returncode == 0 and s.stdout.strip() in outs:
-            print(s.stdout.strip())
-            return 0
-        return 1
-    print(outs[0])
-    return 0
-
-
 def cmd_portals(args: list[str]) -> int:
     sub = args[0] if args else "get"
     if sub == "get":
         cur = effective_portals()
-        xdpw = read_index(XDPW_CONF) if XDPW_CONF.is_file() else configparser.RawConfigParser()
         env = kdl_block(NIRI_CONFIG.read_text(), "environment") if NIRI_CONFIG.is_file() else None
         gtk_portal = bool(env) and "GTK_USE_PORTAL" in block_line_values(NIRI_CONFIG.read_text(), env, ("GTK_USE_PORTAL",))
         print(json.dumps({
@@ -8606,7 +8561,6 @@ def cmd_portals(args: list[str]) -> int:
             "installed": installed_portals(),
             "current": cur,
             "packages": PORTAL_PACKAGES,
-            "wlr": {k: v for k, v in (xdpw.items("screencast") if xdpw.has_section("screencast") else [])},
         }))
         return 0
     if sub == "apply":
@@ -8614,6 +8568,12 @@ def cmd_portals(args: list[str]) -> int:
             die("usage: flamenco portals apply --json SPEC")
         spec = json.loads(args[args.index("--json") + 1])
         installed = {p["name"] for p in installed_portals()}
+        required_capture = "hyprland" if compositor() == "hyprland" else "gnome"
+        for feature in ("ScreenCast", "Screenshot"):
+            selected = spec.get(feature)
+            if selected and selected != required_capture:
+                die(f"{feature} must use the {required_capture} portal on {compositor()}")
+            spec[feature] = required_capture
 
         def put(path: Path, content: str):
             # separate from the app-theming manifest; keep a one-time copy of the user's file
@@ -8638,27 +8598,6 @@ def cmd_portals(args: list[str]) -> int:
                 lines.append(f"{iface}={v}")
         put(PORTAL_CONF, "\n".join(lines) + "\n")
 
-        if "wlr" in (spec.get("ScreenCast"), spec.get("Screenshot")):
-            pick = spec.get("wlrOutput") or ""
-            fps = int(spec.get("maxFps") or 0)
-            sc = ["[screencast]"]
-            if pick:
-                sc += [f"output_name={pick}", "chooser_type=none"]
-            elif (spec.get("wlrChooser") or "flamenco") == "flamenco":
-                # Flamenco's "Share your screen" window (`flamenco portals choose`): the portal
-                # sends the screens' names in, the chosen one comes back out
-                sc += ["chooser_type=dmenu", "chooser_cmd=" + shlex.quote(self_path()) + " portals choose"]
-            else:
-                # click the screen to share (falls back to the first screen without slurp)
-                sc += ["chooser_type=simple", "chooser_cmd=slurp -f %o -or"]
-            if fps > 0:
-                sc.append(f"max_fps={fps}")
-            # compatibility: plain (linear) buffers, for GPUs / drivers / apps that get a frozen
-            # picture from xdpw's default buffers (the man page's experimental option)
-            if spec.get("forceLinear"):
-                sc.append("force_mod_linear=1")
-            put(XDPW_CONF, f"# {MARKER}\n" + "\n".join(sc) + "\n")
-
         # optional: route every GTK app's file dialogs through the portal (niri environment)
         if "gtkUsePortal" in spec and NIRI_CONFIG.is_file():
             text = NIRI_CONFIG.read_text()
@@ -8674,11 +8613,9 @@ def cmd_portals(args: list[str]) -> int:
         print(f"portals: wrote {PORTAL_CONF}; " + ("screen sharing and the file picker are ready now" if ready
               else "restarted the portals, but xdg-desktop-portal didn't answer yet (try sharing in a moment, or Diagnose)"))
         return 0
-    if sub == "choose":
-        return portals_choose()
     if sub == "diagnose":
         return portals_diagnose()
-    die("usage: flamenco portals get | apply --json SPEC | choose")
+    die("usage: flamenco portals get | apply --json SPEC | diagnose")
 
 
 # ─────────────────────────────── fonts & sounds ──────────────────────────────
@@ -10065,7 +10002,10 @@ def cmd_hyprland_config(args: list[str]) -> int:
     for f in (HYPR_CURSOR, HYPR_MONITORS, HYPR_LAYOUT):
         if not f.exists():
             if f == HYPR_LAYOUT:
-                w = window_norm(saved.get("windows", {}))
+                saved_windows = saved.get("windows", {})
+                w = window_norm(saved_windows)
+                if "focusFollowsMouse" not in saved_windows:
+                    w["focusFollowsMouse"] = True
                 w["workspaceScroll"] = workspace_scroll_norm(saved.get("workspaces", {}))
                 hypr_write(f, hypr_layout_lines(w), {"windows": w, "workspaceScroll": w["workspaceScroll"]})
             else:
@@ -10125,6 +10065,8 @@ def lua_niri_action(action: str) -> str | None:
         return f"hl.dsp.focus({{ workspace = {w} }})" if name == "focus-workspace" else f"hl.dsp.window.move({{ workspace = {w} }})"
     return {
         "close-window": "hl.dsp.window.close()",
+        "fullscreen-window": 'hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })',
+        "maximize-column": 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })',
         "toggle-window-floating": 'hl.dsp.window.float({ action = "toggle" })',
         "focus-column-left": 'hl.dsp.focus({ direction = "left" })',
         "focus-column-right": 'hl.dsp.focus({ direction = "right" })',
@@ -10295,7 +10237,10 @@ def cmd_hyprland_lua_config(args: list[str]) -> int:
     for name in ("cursor", "monitors", "layout"):
         if not (HYPR_LUA_DIR / f"{name}.lua").exists():
             if name == "layout":
-                w = window_norm(saved.get("windows", {}))
+                saved_windows = saved.get("windows", {})
+                w = window_norm(saved_windows)
+                if "focusFollowsMouse" not in saved_windows:
+                    w["focusFollowsMouse"] = True
                 w["workspaceScroll"] = workspace_scroll_norm(saved.get("workspaces", {}))
                 lua_write(name, lua_layout_lines(w), {"windows": w, "workspaceScroll": w["workspaceScroll"]})
             else:
@@ -10980,14 +10925,16 @@ def doctor_checks() -> list[dict]:
         add("Features", "mako", "the notification daemon you picked (Settings → Notifications); Flamenco's shows them until it's installed",
             have("mako") and have("makoctl"), "mako")
     portals = {p["name"] for p in installed_portals()}
-    sc = effective_portals().get("ScreenCast", "") or effective_portals().get("default", "")
-    capable = portals & {"gnome", "wlr"}
-    add("Session", "Screen sharing portal", "xdg-desktop-portal-wlr (light, whole screens) or -gnome (also single windows)",
-        bool(capable), "xdg-desktop-portal-wlr",
-        hint="choose the backend in Settings → Screen sharing" if capable else "")
-    if capable and sc and sc not in capable:
-        add("Session", "Screen sharing backend", f"niri-portals.conf sends screen sharing to '{sc}', which can't capture on niri",
-            False, "", False, hint="pick gnome or wlr in Settings → Screen sharing")
+    portal_conf = effective_portals()
+    required_capture = "hyprland" if compositor() == "hyprland" else "gnome"
+    portal_package = PORTAL_PACKAGES[required_capture]
+    add("Session", "Screen sharing portal", f"{portal_package} for {compositor()}",
+        required_capture in portals, portal_package,
+        hint=f"Settings → Screen sharing uses {required_capture} on this compositor")
+    sc = portal_conf.get("ScreenCast", "")
+    if sc and sc != required_capture:
+        add("Session", "Screen sharing backend", f"portal config selects '{sc}', but {compositor()} uses {required_capture}",
+            False, "", False, hint=f"choose {required_capture} in Settings → Screen sharing")
     add("Session", "XWayland", "X11 apps (Steam, older apps)", have("xwayland-satellite"), "xwayland-satellite")
     if compositor() == "niri" and have("xwayland-satellite"):
         add("Session", "XWayland DPI", "use the primary monitor's scale for X11 apps",

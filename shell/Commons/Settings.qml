@@ -72,9 +72,7 @@ Singleton {
                 property real switcherOpacity: -1       // app switcher and wallpaper switcher
                 property real settingsOpacity: 1.0      // the Settings window
                 property bool blur: false               // blur behind the shell's surfaces (Hyprland)
-                property real materialStrength: 1.0     // specular highlights and contour strength
-                property real glassFrost: 0.7           // blurred wallpaper behind glass surfaces
-                property string finish: LayoutPresets.flamenco.appearance.finish  // surfaces: flat | gloss (Frutiger Aero glass) | chrome (Y2K metal)
+                property string finish: "flat" // Fixed Material 3 surface style.
                 property real animSpeed: 1.0          // 0 disables animations
                 // motion style for every animation: expressive (springy) | smooth (no overshoot) | snappy | minimal
                 property string motionStyle: LayoutPresets.flamenco.appearance.motionStyle
@@ -375,6 +373,7 @@ Singleton {
                 //    timeout: 0 (as usual) | seconds | -1 (stays), history: bool }]
                 property var rules: []
                 property string style: "panel"        // the notification center: panel (drop-down) | shade (a full-height sheet from a side)
+                property string panelPlacement: "bar" // bar | center-right | center-left
                 property string shadeSide: "auto"     // shade: auto (the bell's side of the bar) | left | right
                 property bool shadeCalendar: true     // shade: the month above the notifications
             }
@@ -528,7 +527,9 @@ Singleton {
                 property int gradientAngle: 45
                 property int cornerRadius: 12
                 property bool shadows: true
-                property bool focusFollowsMouse: false
+                // Hyprland should focus a window as soon as the pointer enters it;
+                // keep niri's existing default unless the user opts in there.
+                property bool focusFollowsMouse: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
                 property bool warpMouse: false        // move the pointer to newly focused windows
                 property bool hideCursorTyping: false
                 property int hideCursorAfter: 0       // ms idle before hiding the pointer (0 = never)
@@ -732,7 +733,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 19
+    readonly property int currentVersion: 21
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -862,6 +863,12 @@ Singleton {
         }
         if (v < 19 && adapter.lock.backend === "sddm")
             adapter.lock.backend = "flamenco";
+        if (v < 20)
+            adapter.appearance.finish = "flat";
+        if (v < 21 && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")) {
+            adapter.windows.focusFollowsMouse = true;
+            adapter.windows.imported = false;
+        }
         adapter.configVersion = currentVersion;
     }
 

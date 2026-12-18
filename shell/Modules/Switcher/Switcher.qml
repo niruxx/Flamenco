@@ -158,10 +158,6 @@ Variants {
             border.color: Theme.alpha(Theme.border, 0.6)
             opacity: win.p
             scale: win.full ? 1.03 - 0.03 * win.p : 0.92 + 0.08 * win.p
-
-            // the surface finish (gloss / chrome), under the content
-            Finish {}
-
             // header: what this is, how many, and the keys as chips
             RowLayout {
                 id: header

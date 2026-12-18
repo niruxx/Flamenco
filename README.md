@@ -215,7 +215,7 @@ Flamenco Shell is a complete desktop shell built with [Quickshell](https://quick
 | **🔊 Sound** | **Audio visualizer** (cava), one look for the bar, the desktop widget and the dashboard: six styles (bars, mirror, wave, LED dots, radial, peaks with falling caps), five color themes (accent, palette, rainbow, fire, plain), four animations (smooth, snappy, bouncy, gravity), detail and frame rate, with a live preview; and **big on the desktop**: a band across the screen under your windows (bottom, middle or top, its height and opacity) while something plays. Pick an installed sound theme (shared with GTK, GNOME and KDE apps), notification, volume and brightness sounds, output/input devices |
 | **🔑 Keyring** | Choose GNOME Keyring or KDE Wallet for app passwords. Shows what's running and whether it unlocks at login |
 | **🛡️ Firewall** | Detects ufw or firewalld: turn it on/off, default policies or zones, add/remove ports, services and rules (applied with one sudo prompt) |
-| **🖥️ Screen sharing** | Choose GNOME or KDE portals for screen sharing, screenshots and file pickers. KDE's file picker works here, but KDE screen capture requires KWin and won't work on niri or Hyprland |
+| **🖥️ Screen sharing** | Uses GNOME screen sharing on niri and Hyprland's native portal on Hyprland. GNOME and KDE remain available as file-picker choices |
 | **🖨️ Printers** | CUPS: start and enable the service, set the default printer, print test pages, manage the queue |
 | **🕒 Date & Time** | Time zone (search, or **automatic**: follows where you are), keeping the clock synced (systemd-timesyncd) with your distribution's time servers or your own (host names or IPs), setting the time by hand, 24-hour time. System changes ask for your password in a terminal; automatic time zone sets up a polkit rule once so administrators can change just the time zone without one |
 | **🔋 Power** | Power profiles, sleep on/off, idle suspend (battery / plugged in), lock before sleep, lid actions (battery / plugged in / docked) and the power button |
@@ -241,7 +241,7 @@ Flamenco Shell is a complete desktop shell built with [Quickshell](https://quick
   <img alt="The 13 Flamenco palettes" src="docs/assets/palettes-dark.svg" width="100%">
 </picture>
 
-Flamenco (black and grey, with an ember accent), Material Design, Liquid Glass (Apple's system grays and blue), Y2K (pearl and violet, hot pink, cyber cyan), Frutiger Aero (sky, aqua and grass green), Unity (Ubuntu's Ambiance and Radiance: warm greys, Ubuntu orange, aubergine), Breeze, Catppuccin, Rosé Pine, Nord, Tokyo Night, Gruvbox, Everforest, Dracula, Kanagawa, Solarized, One Dark and Monochrome, each hand-tuned in dark and light. You can also derive the palette from your wallpaper or choose a custom accent. New installs start with the **Flamenco** layout, which pairs the dark Flamenco palette with lavender accents and floating bar sections. Change the layout independently under **Settings → Appearance → Layout**. Palette switches cross-fade across the whole shell.
+Flamenco (black with purple accents), Material Design, Nocturne, Liquid Glass (Apple's system grays and blue), Y2K (pearl and violet, hot pink, cyber cyan), Frutiger Aero (sky, aqua and grass green), Unity (Ubuntu's Ambiance and Radiance: warm greys, Ubuntu orange, aubergine), Breeze, Catppuccin, Rosé Pine, Nord, Tokyo Night, Gruvbox, Everforest, Dracula, Kanagawa, Solarized, One Dark and Monochrome, each hand-tuned in dark and light. You can also derive the palette from your wallpaper or choose a custom accent. New installs start with the **Flamenco** layout, which pairs the dark Flamenco palette with purple accents and floating bar sections. Change the layout independently under **Settings → Appearance → Layout**. Palette switches cross-fade across the whole shell.
 
 <p align="right"><a href="#top">⬆️ Back to top</a></p>
 
@@ -822,30 +822,21 @@ Lid and power-button settings belong to systemd-logind. **Apply** writes `/etc/s
 
 ### 🖥️ Screen sharing
 
-Apps share your screen, take portal screenshots and open file pickers through **xdg-desktop-portal**, which hands each feature to a *backend*. On niri, screen capture works through two backends; Hyprland also has its own native portal:
+Apps share your screen and take portal screenshots through **xdg-desktop-portal**. Flamenco selects the compositor's supported backend: GNOME on niri, Hyprland's native portal on Hyprland.
 
-| Backend | Screen capture | Notes |
-|---|---|---|
-| `xdg-desktop-portal-wlr` | ✓ whole screens | Lightweight; no GNOME dependencies. Can't share a single window |
-| `xdg-desktop-portal-gnome` | ✓ screens and single windows | Pulls in GNOME libraries |
-| `xdg-desktop-portal-kde` | ✗ for capture | Capture needs KWin; its file chooser works on niri and Hyprland |
-| `xdg-desktop-portal-cosmic` | ✗ | Built for COSMIC's compositor |
-| `xdg-desktop-portal-hyprland` | ✓ screens and windows on Hyprland | Hyprland's native portal |
-| `xdg-desktop-portal-gtk` | n/a | File chooser, dark-mode preference and other basics |
+| Compositor | Screen sharing and screenshots |
+|---|---|
+| niri | `xdg-desktop-portal-gnome` (screens and single windows) |
+| Hyprland | `xdg-desktop-portal-hyprland` (screens and windows) |
 
-**File picker:** choose GNOME, KDE, or **Same as screen sharing**. Each option shows whether its portal is installed, with **Install** or **Select** buttons.
+The settings page only offers the matching screen-sharing backend for the active compositor. It can install that backend if needed. The **File picker** remains separate: choose GNOME, KDE, or **Same as screen sharing**.
 - **Which apps follow it:** apps that use the portal do: Flatpaks, Firefox, Chromium and Electron apps.
 - **All GTK apps:** turn on **Use it in every GTK app** to route regular GTK apps through it too. This sets `GTK_USE_PORTAL` and `GDK_DEBUG=portals` in the compositor's environment, and takes effect at your next login.
 - **Qt apps** keep their own dialog, so qt6ct theming keeps working.
 
-**Settings → Screen sharing & files** sets this up:
-- **Lightweight** installs and uses wlr + gtk.
-- **Full** uses gnome.
-- **Per-feature dropdowns** cover screen sharing, screenshots, file chooser and everything else, listing only installed backends and marking which work on the current compositor.
-- **With wlr:** choose **Ask each time** (click the screen to share; needs `slurp`) or always share a specific screen, and optionally cap the frame rate.
-- **On Hyprland:** choose its native screen-sharing portal from the backend options.
+**Settings → Screen sharing & files** writes the matching portal choice and can configure the file picker independently. GNOME and KDE remain valid file-picker choices; KDE screen capture is not offered.
 
-**Apply** writes `~/.config/xdg-desktop-portal/niri-portals.conf` or `hyprland-portals.conf`, depending on the desktop, plus `~/.config/xdg-desktop-portal-wlr/config` when wlr is used. It keeps a one-time copy of your previous files in `~/.local/state/flamenco/backup/portals/`, and restarts the portal service. Apps that were already open may need a restart. From a terminal: `flamenco portals get` / `flamenco portals apply --json '{"ScreenCast":"wlr","Screenshot":"wlr","FileChooser":"gtk"}'`.
+**Apply** writes `~/.config/xdg-desktop-portal/niri-portals.conf` or `hyprland-portals.conf`, keeps a one-time copy of previous files in `~/.local/state/flamenco/backup/portals/`, and restarts the portal service. Apps that were already open may need a restart. From a terminal: `flamenco portals get` / `flamenco portals apply --json '{"ScreenCast":"gnome","Screenshot":"gnome","FileChooser":"gtk"}'` (use `hyprland` for both capture features on Hyprland).
 
 ### 🩺 System check
 
@@ -1178,7 +1169,7 @@ In **Settings → Appearance**:
 - **Text:** a text color for the shell (the palette's, the accent, or any color; dimmer text is mixed from it), optionally for apps too, and the text cursor's color (accent, text or any color) in the shell's text fields, GTK apps and terminals.
 - **UI icons:** the icon theme your apps use (the default, so a pack picked in App Theming or Get themes shows in the shell too), any installed icon theme (Adwaita, Papirus, Breeze…), or Flamenco's own (Material Symbols) for the shell's icons everywhere: the bar, quick settings, Settings and the rest. The pack's own icons come first, then the themes it says it builds on; one-color icons (symbolic, and KDE's single-color ones) take the UI's colors; icons a theme doesn't have stay Flamenco's. **Flamenco** puts them all back.
 - **Transparency:** a **Whole UI** slider that scales everything at once, and one for each part: panels, the bar (and screen frame), notifications and pop-ups, switchers and the overview, the dock, desktop widgets and the Settings window. The bar, pop-ups and switchers follow the panels until you set them yourself. **Blur behind** (Hyprland) blurs what shows through.
-- **Shape and surfaces:** a **surface finish** (flat, gloss like Frutiger Aero, chrome like Y2K, or liquid glass) for the bar, panels, notifications, the dock, switcher and OSD; corner roundness, shadows, dimming behind panels, and **Connect panels to the bar**. With that last one, quick settings, the calendar and the other panels grow out of the bar as one surface, with curved joins and no gap showing the wallpaper. It doesn't apply to the Islands bar style. Panels opened from the bar open on the same side as the widget you clicked: a clock in the right section opens the calendar on the right, and one in the center opens it under the clock.
+- **Shape and surfaces:** flat Material 3 surfaces throughout the shell, plus corner roundness, shadows, dimming behind panels, and **Connect panels to the bar**. With that last one, quick settings, the calendar and the other panels grow out of the bar as one surface, with curved joins and no gap showing the wallpaper. It doesn't apply to the Islands bar style. Panels opened from the bar open on the same side as the widget you clicked: a clock in the right section opens the calendar on the right, and one in the center opens it under the clock.
 - **Motion:**
   - **Speed:** for everything; 0% turns animations off.
   - **Style:** *Expressive* (springy, the default), *Smooth* (nothing overshoots), *Snappy* (quick and crisp) or *Minimal*. It changes every animation's easing at once.
@@ -1285,7 +1276,7 @@ Files written:
 | Bar widgets overlap or disappear on one screen | That screen's bar is compacting to fit. Remove widgets you don't need in **Settings → Bar** (or give that screen its own, shorter layout), lower **Thickness**/**Scale**, or move the bar to a longer edge |
 | Dock never appears | Check **Show dock** in **Settings → Dock**. With auto-hide on, push the pointer against the bottom edge, or raise **Reveal edge**; on some VM displays the pointer can't reach the last few pixels |
 | Display change left a blank screen | Wait 15 seconds; it reverts on its own. If you already kept it, restore `~/.local/state/flamenco/backup/niri-config.before-displays.kdl` |
-| Screen sharing shows nothing to pick, or fails | Open **Settings → Screen sharing** and select an installed portal. GNOME capture works on niri; KDE capture requires KWin and won't work on niri or Hyprland. The GNOME portal also can't capture on Hyprland. Restart the app afterwards |
+| Screen sharing shows nothing to pick, or fails | Open **Settings → Screen sharing** and apply the compositor's portal: GNOME on niri, Hyprland on Hyprland. Restart apps that were already open |
 | A shortcut does nothing | Check it in **Settings → Keyboard** and look at the status line for niri's error. `Mod+Shift+/` in niri shows what each key does. App shortcuts need the app's desktop file; try `flamenco launch <id>` in a terminal |
 | Tray menu misplaced or not opening | Turn on **Settings → Bar → Native Qt menus** |
 | **Black screen after logging in to niri** | Switch to a text console (`Ctrl+Alt+F3`), log in, and run `flamenco doctor`.<br>**In a virtual machine** this is almost always missing 3D acceleration: niri has no software renderer, so without it nothing is drawn. Turn on 3D in the VM settings (virt-manager: Video *VirtIO* with *3D acceleration*, and *OpenGL* on the Spice display; VirtualBox: *VMSVGA* with *3D acceleration*). The check *VM 3D acceleration* shows whether it's on.<br>**Otherwise:** if niri runs (`Mod+T` opens a terminal) but there's no bar or wallpaper, the shell didn't start. Check `flamenco logs` or run `flamenco run --fg` |

@@ -42,8 +42,6 @@ Rectangle {
     opacity: disabled ? 0.4 : 1
     scale: sl.pressed && Theme.spatialMotion() ? 0.96 : 1
 
-    Finish { strength: 0.24; visible: Theme.materialGlass && (root.active || !root.flat) }
-
     Behavior on color { CAnim {} }
     Behavior on radius { Anim { motionRole: "shape" } }
     Behavior on scale { Anim { motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }

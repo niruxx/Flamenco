@@ -112,15 +112,10 @@ Singleton {
         return contrast(light, fill) >= contrast(ink, fill) ? light : ink;
     }
 
-    // Shared material roles keep nested controls legible on translucent surfaces.
-    readonly property bool liquidGlass: a.finish === "liquid"
-    readonly property bool aeroGlass: a.finish === "gloss"
-    readonly property bool materialGlass: liquidGlass || aeroGlass
-    readonly property real materialStrength: Math.max(0, Math.min(1.5, a.materialStrength ?? 1))
-    readonly property real glassFrost: Math.max(0, Math.min(1, a.glassFrost ?? 0.7))
-    readonly property color surfaceStroke: materialGlass ? alpha(Qt.color("#ffffff"), dark ? 0.25 : 0.8) : alpha(border, 0.7)
-    readonly property color cardSurface: materialGlass ? alpha(surfaceHigh, liquidGlass ? (dark ? 0.58 : 0.72) : 0.78) : surfaceHigh
-    readonly property color controlSurface: materialGlass ? alpha(surfaceHighest, liquidGlass ? 0.58 : 0.76) : surfaceHigh
+    // Material 3 surface roles. Surface finishes are flat throughout the shell.
+    readonly property color surfaceStroke: alpha(border, 0.7)
+    readonly property color cardSurface: surfaceHigh
+    readonly property color controlSurface: surfaceHigh
 
     // ── transparency (Appearance → Transparency) ──
     // each part's opacity (-1: the panels'), all scaled by the whole-UI slider

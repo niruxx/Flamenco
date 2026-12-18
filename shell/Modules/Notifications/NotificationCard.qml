@@ -45,10 +45,6 @@ Item {
         border.width: root.critical ? 2 : 1
         border.color: root.critical ? Theme.error : root.popup ? Theme.alpha(Theme.border, 0.6) : Theme.alpha(Theme.text, 0.08)
         opacity: 1 - Math.min(1, Math.abs(x) / width * 1.4)
-
-        // the surface finish (gloss / chrome), under the content
-        Finish { visible: root.popup && (Settings.data.appearance.finish || "flat") !== "flat" }
-
         Behavior on x {
             enabled: !drag.active
             Anim { easing.bezierCurve: Theme.curves.spring }

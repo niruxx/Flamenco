@@ -18,41 +18,33 @@ CompactPage {
     title: I18n.tr("Screen sharing & files")
     subtitle: I18n.tr("Apps share your screen and open file pickers through xdg-desktop-portal. Pick how screens are shared and which file picker apps get.")
 
-    property var st: ({ installed: [], current: {}, packages: {}, wlr: {} })
+    property var st: ({ installed: [], current: {}, packages: {} })
     property bool loaded: false
     property string status: ""
 
     // draft
-    property string screenCast: ""             // gnome | kde | wlr | hyprland
+    property string screenCast: ""             // GNOME on niri | Hyprland on Hyprland
     property string fileChooser: ""
     readonly property bool hypr: Niri.hyprland
     property bool gtkUsePortal: false
-    property string wlrOutput: ""
-    property string wlrChooser: "flamenco"
-    property int maxFps: 0
-    property bool forceLinear: false
 
-    readonly property var sharers: (hypr ? [
+    readonly property var sharers: hypr ? [
         { value: "hyprland", label: I18n.tr("Hyprland"), pkg: "xdg-desktop-portal-hyprland", icon: "hyprland",
           note: I18n.tr("Hyprland's own portal; shares screens and windows.") }
-    ] : []).concat([
+    ] : [
         { value: "gnome", label: I18n.tr("GNOME"), pkg: "xdg-desktop-portal-gnome", icon: "select_window",
-          note: I18n.tr("Whole screens and single windows, with GNOME's own picker. Pulls in some GNOME libraries.") },
-        { value: "kde", label: I18n.tr("KDE"), pkg: "xdg-desktop-portal-kde", icon: "select_window",
-          note: I18n.tr("KDE's portal needs KWin for screen capture; it won't capture on niri or Hyprland.") },
-        { value: "wlr", label: I18n.tr("wlr"), pkg: "xdg-desktop-portal-wlr", icon: "feather",
-          note: I18n.tr("Whole screens, picked in Flamenco's \"Share your screen\" window. Very light.") }
-    ])
+          note: I18n.tr("Whole screens and single windows, with GNOME's own picker. Pulls in some GNOME libraries.") }
+    ]
     readonly property var pickers: [
         { value: "gnome", label: I18n.tr("GNOME"), pkg: "xdg-desktop-portal-gnome", note: I18n.tr("GNOME's dialog (pulls in GNOME libraries).") },
         { value: "kde", label: I18n.tr("KDE"), pkg: "xdg-desktop-portal-kde", note: I18n.tr("KDE's Qt dialog with Dolphin-style places.") }
     ]
 
     readonly property var names: st.installed.map(p => p.name)
-    readonly property bool usesWlr: screenCast === "wlr"
     readonly property var picker: pickers.find(p => p.value === fileChooser) ?? null
     readonly property bool pickerMissing: !!picker && !names.includes(picker.value)
-    readonly property bool ready: !!screenCast && names.includes(screenCast) && (!fileChooser || names.includes(fileChooser))
+    readonly property string requiredSharer: hypr ? "hyprland" : "gnome"
+    readonly property bool ready: screenCast === requiredSharer && names.includes(requiredSharer) && (!fileChooser || names.includes(fileChooser))
 
     function load() {
         if (!getter.running)
@@ -65,7 +57,6 @@ CompactPage {
         const fallback = names.includes("gtk") ? "gtk" : (fileChooser || "gtk");
         const spec = {
             default: fallback, ScreenCast: screenCast, Screenshot: screenCast, FileChooser: fileChooser,
-            wlrOutput: wlrOutput, wlrChooser: wlrChooser, maxFps: maxFps, forceLinear: forceLinear,
             gtkUsePortal: gtkUsePortal
         };
         status = I18n.tr("Applying and restarting the portals…");
@@ -78,10 +69,7 @@ CompactPage {
         installer.running = true;
     }
 
-    Component.onCompleted: {
-        load();
-        Displays.refresh();
-    }
+    Component.onCompleted: load()
 
     Process {
         id: getter
@@ -92,12 +80,8 @@ CompactPage {
                     const d = JSON.parse(text);
                     page.st = d;
                     const cast = d.current.ScreenCast ?? "";
-                    page.screenCast = cast === "gnome" || cast === "kde" || cast === "wlr" || (page.hypr && cast === "hyprland") ? cast : "";
+                    page.screenCast = cast === page.requiredSharer ? cast : "";
                     page.fileChooser = d.current.FileChooser ?? "";
-                    page.wlrOutput = d.wlr.output_name ?? "";
-                    page.wlrChooser = (d.wlr.chooser_type ?? "dmenu") === "simple" ? "slurp" : "flamenco";
-                    page.maxFps = parseInt(d.wlr.max_fps ?? "0") || 0;
-                    page.forceLinear = (d.wlr.force_mod_linear ?? "0") === "1";
                     page.gtkUsePortal = d.gtkUsePortal ?? false;
                     page.loaded = true;
                 } catch (e) {
@@ -142,7 +126,6 @@ CompactPage {
                 readonly property bool inUse: (page.st.current.ScreenCast ?? "") === modelData.value
                 title: modelData.label + (inUse ? I18n.tr("  ✓ in use") : "")
                 subtitle: modelData.note + (installed ? "" : I18n.tr(" Not installed (") + modelData.pkg + ").")
-                    + (page.hypr && modelData.value === "gnome" ? I18n.tr(" Note: GNOME's portal can't capture on Hyprland.") : "")
                 icon: chosen ? "radio_button_checked" : "radio_button_unchecked"
                 Row {
                     spacing: 6
@@ -151,7 +134,7 @@ CompactPage {
                         text: I18n.tr("Install")
                         variant: "tonal"
                         disabled: installer.running
-                        onClicked: page.install(sh.modelData.value === "wlr" ? [sh.modelData.pkg, "slurp"] : [sh.modelData.pkg])
+                        onClicked: page.install([sh.modelData.pkg])
                     }
                     FButton {
                         visible: sh.installed
@@ -161,62 +144,6 @@ CompactPage {
                         onClicked: page.screenCast = sh.modelData.value
                     }
                 }
-            }
-        }
-    }
-
-    Group {
-        pane: "screen-sharing"
-        eligible: page.usesWlr
-        title: I18n.tr("wlr screen picker")
-        SettingRow {
-            id: chooserRow
-            visible: !page.wlrOutput
-            title: I18n.tr("Ask with")
-            subtitle: page.wlrChooser === "flamenco"
-                ? I18n.tr("Flamenco's \"Share your screen\" window: every screen with a live picture, pick one (or Esc to refuse)")
-                : I18n.tr("Click the screen to share (needs slurp)")
-            icon: "ads_click"
-            FSegmented {
-                implicitWidth: 300
-                width: Math.min(implicitWidth, chooserRow.controlWidth)
-                options: [{ value: "flamenco", label: I18n.tr("Flamenco window") }, { value: "slurp", label: I18n.tr("Click a screen") }]
-                current: page.wlrChooser
-                onSelected: v => page.wlrChooser = v
-            }
-        }
-        SettingRow {
-            id: outputRow
-            title: I18n.tr("Screen to share")
-            subtitle: page.wlrOutput ? I18n.tr("Always shares this screen, no prompt") : I18n.tr("Asks each time an app wants to share")
-            icon: "monitor"
-            FDropdown {
-                implicitWidth: 300
-                width: Math.min(implicitWidth, outputRow.controlWidth)
-                options: [{ value: "", label: I18n.tr("Ask each time") }].concat(Displays.outputs.filter(o => o.enabled).map(o => ({ value: o.name, label: o.name })))
-                current: page.wlrOutput
-                onSelected: v => page.wlrOutput = v
-            }
-        }
-        SettingRow {
-            title: I18n.tr("Compatibility mode")
-            subtitle: I18n.tr("If the shared screen freezes on its first picture: plain (linear) video buffers, which more GPUs, drivers and apps accept (xdg-desktop-portal-wlr's force_mod_linear). Press Apply, then start sharing again")
-            icon: "build"
-            FSwitch {
-                checked: page.forceLinear
-                onToggled: c => page.forceLinear = c
-            }
-        }
-        SettingRow {
-            id: fpsRow
-            title: I18n.tr("Frame rate limit")
-            icon: "speed"
-            FSegmented {
-                implicitWidth: 300
-                width: Math.min(implicitWidth, fpsRow.controlWidth)
-                options: [{ value: 0, label: I18n.tr("No limit") }, { value: 30, label: I18n.tr("30 fps") }, { value: 60, label: I18n.tr("60 fps") }]
-                current: page.maxFps
-                onSelected: v => page.maxFps = v
             }
         }
     }

@@ -41,8 +41,6 @@ Rectangle {
     scale: area.pressed && Theme.spatialMotion() ? 0.98 : 1
 
     Behavior on radius { Anim { motionRole: "feedback" } }
-    Finish { strength: 0.4; visible: Theme.materialGlass }
-
     Behavior on color { CAnim {} }
     Behavior on scale { Anim { motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }
 

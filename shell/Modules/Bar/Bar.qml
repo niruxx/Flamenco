@@ -282,8 +282,6 @@ Variants {
                 border.width: win.outline ? 1.5 : win.attached || Theme.blendPanels || !(win.cfg.border ?? true) ? 0 : 1
                 border.color: win.outline ? Theme.alpha(Theme.text, 0.28) : Theme.alpha(Theme.border, 0.5)
 
-                Finish { visible: !win.outline && (Settings.data.appearance.finish || "flat") !== "flat" }
-
                 // freeroam: the grip to drag the bar by (where it lands is kept as a share of the screen)
                 Item {
                     visible: win.free

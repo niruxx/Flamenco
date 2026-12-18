@@ -6,7 +6,7 @@ import qs.Widgets
 BarChip {
     id: root
     property int barLevel: 0
-    property bool barVisible: Niri.layouts.length > 1
+    property bool barVisible: Niri.layouts.length > 1 && root.barLevel < 2
     onClicked: Niri.action("switch-layout", "next")
 
     BarFlow {

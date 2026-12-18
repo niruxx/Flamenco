@@ -9,11 +9,11 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    // "noir" is shown as Flamenco (the shell's own black-and-grey look); "flamenco",
+    // "noir" is shown as Flamenco (the shell's own black-and-purple look); "flamenco",
     // the original rose palette, is shown as Material Design (ids stay, so settings keep working)
     // built in, then the ones saved in ~/.config/flamenco/palettes (Get themes → Palettes), "x-<id>"
     readonly property var names: builtin.concat(Object.keys(saved))
-    readonly property var builtin: ["noir", "flamenco", "glass", "y2k", "aero", "unity", "breeze", "catppuccin", "rosepine", "nord", "tokyonight", "gruvbox", "everforest", "dracula", "kanagawa", "solarized", "onedark", "monochrome"]
+    readonly property var builtin: ["noir", "flamenco", "nocturne", "glass", "y2k", "aero", "unity", "breeze", "catppuccin", "rosepine", "nord", "tokyonight", "gruvbox", "everforest", "dracula", "kanagawa", "solarized", "onedark", "monochrome"]
 
     readonly property var labels: Object.assign({}, builtinLabels, savedLabels)
     readonly property var savedLabels: {
@@ -25,6 +25,7 @@ Singleton {
     readonly property var builtinLabels: ({
             noir: "Flamenco",
             flamenco: "Material Design",
+            nocturne: "Nocturne",
             glass: "Liquid Glass",
             y2k: "Y2K",
             aero: "Frutiger Aero",
@@ -45,23 +46,22 @@ Singleton {
         })
 
     readonly property var schemes: ({
-            // Flamenco: near-black surfaces in steps of grey, a silver accent, and an
-            // ember (accent3) for the few things that should glow
+            // Flamenco: near-black surfaces with a violet accent and lavender highlights
             noir: {
                 dark: {
-                    bg: "#0a0a0b", surface: "#141416", surfaceHigh: "#1d1d20", surfaceHighest: "#28282c",
-                    border: "#303035", text: "#ececef", textDim: "#9c9ca4",
-                    accent: "#d9d9df", onAccent: "#0e0e10", accent2: "#a7a7b0", accent3: "#ff7a5c",
+                    bg: "#08080d", surface: "#0f0e16", surfaceHigh: "#181621", surfaceHighest: "#242132",
+                    border: "#302b42", text: "#f0effa", textDim: "#aaa5bd",
+                    accent: "#897bff", onAccent: "#130f2f", accent2: "#c0b5ff", accent3: "#a18cff",
                     error: "#ff6b6b", warning: "#e5b567", success: "#8fd19e"
                 },
                 light: {
-                    bg: "#ececee", surface: "#f7f7f8", surfaceHigh: "#e4e4e7", surfaceHighest: "#d8d8dc",
-                    border: "#c6c6cc", text: "#151517", textDim: "#5f5f66",
-                    accent: "#26262a", onAccent: "#f7f7f8", accent2: "#55555c", accent3: "#d9532f",
+                    bg: "#f5f3ff", surface: "#fbfaff", surfaceHigh: "#eeecf8", surfaceHighest: "#e4e1f1",
+                    border: "#d0cce2", text: "#191625", textDim: "#625d74",
+                    accent: "#6252d8", onAccent: "#ffffff", accent2: "#8070df", accent3: "#6556b5",
                     error: "#c62828", warning: "#a66f00", success: "#2e7d4f"
                 }
             },
-            // Liquid Glass: Apple's system grays and blue (for the liquid glass finish, see-through panels)
+            // Liquid Glass palette: Apple-inspired system grays and blue
             glass: {
                 dark: {
                     bg: "#101923", surface: "#1b2937", surfaceHigh: "#293a4b", surfaceHighest: "#344a5c",
@@ -76,7 +76,7 @@ Singleton {
                     error: "#b92b37", warning: "#875600", success: "#217146"
                 }
             },
-            // Y2K: pearl and deep violet, hot pink, cyber cyan and lilac (with the chrome finish)
+            // Y2K palette: pearl and deep violet, hot pink, cyber cyan and lilac
             y2k: {
                 dark: {
                     bg: "#140f2b", surface: "#1e1838", surfaceHigh: "#2a2350", surfaceHighest: "#372e64",
@@ -107,7 +107,7 @@ Singleton {
                     error: "#c7162b", warning: "#f99b11", success: "#0e8420"
                 }
             },
-            // Frutiger Aero: sky, aqua and grass green; ocean blues in the dark (with the gloss finish)
+            // Frutiger Aero palette: sky, aqua and grass green; ocean blues in the dark
             aero: {
                 dark: {
                     bg: "#06263a", surface: "#0b3350", surfaceHigh: "#114265", surfaceHighest: "#18537c",
@@ -134,6 +134,21 @@ Singleton {
                     border: "#ddc6c2", text: "#2b1b1c", textDim: "#7b6564",
                     accent: "#d0304d", onAccent: "#ffffff", accent2: "#b8740f", accent3: "#a8456a",
                     error: "#c62828", warning: "#b8740f", success: "#2e7d4f"
+                }
+            },
+            // Nocturne: deep ink surfaces, cool slate text, and violet-blue accents
+            nocturne: {
+                dark: {
+                    bg: "#08080d", surface: "#0d0d13", surfaceHigh: "#14141d", surfaceHighest: "#1c1c29",
+                    border: "#29283a", text: "#f0effa", textDim: "#a6a4ba",
+                    accent: "#8b7bff", onAccent: "#130f2f", accent2: "#b1a5ff", accent3: "#55c6df",
+                    error: "#ffb4ab", warning: "#f5c26b", success: "#87d6ad"
+                },
+                light: {
+                    bg: "#f5f3ff", surface: "#fbfaff", surfaceHigh: "#eeecf8", surfaceHighest: "#e4e1f1",
+                    border: "#d0cce2", text: "#191625", textDim: "#625d74",
+                    accent: "#6252d8", onAccent: "#ffffff", accent2: "#6556b5", accent3: "#007b92",
+                    error: "#ba1a1a", warning: "#805b00", success: "#216c42"
                 }
             },
             breeze: {

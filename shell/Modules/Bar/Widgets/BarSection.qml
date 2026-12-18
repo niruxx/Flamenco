@@ -36,10 +36,6 @@ Rectangle {
 
     Behavior on implicitWidth { enabled: !sec.vertical; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
     Behavior on implicitHeight { enabled: sec.vertical; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
-
-    // the surface finish on islands and pills (gloss / chrome)
-    Finish { visible: (sec.islands || sec.pills) && (Settings.data.appearance.finish || "flat") !== "flat" }
-
     GridLayout {
         id: grid
         anchors.centerIn: parent

@@ -13,7 +13,9 @@ Variants {
         // the drop-down; the shade (Settings → Notifications → Style) is NotificationShade
         name: Settings.data.notifications.style === "shade" ? "notifications-panel" : "notifications"
         hAlign: "right"
+        placement: Settings.data.notifications.panelPlacement || "bar"
         cardWidth: Math.round(440 * Theme.scale)
+        minPanelHeight: placement.startsWith("center-") ? Math.round(460 * Theme.scale) : 0
         onOpened: Notifs.markRead()
 
         // tallest the list may grow before it scrolls
@@ -21,6 +23,7 @@ Variants {
 
         ColumnLayout {
             width: parent.width
+            height: panel.minPanelHeight > 0 ? parent.height : implicitHeight
             spacing: Theme.sp3
 
             // header: a bubble, the title and what's waiting; Do not disturb and Clear as pills
@@ -86,6 +89,8 @@ Variants {
             ColumnLayout {
                 visible: Notifs.history.count === 0
                 Layout.fillWidth: true
+                Layout.fillHeight: panel.minPanelHeight > 0
+                Layout.alignment: Qt.AlignVCenter
                 Layout.topMargin: Theme.sp5
                 Layout.bottomMargin: Theme.sp5
                 spacing: 4

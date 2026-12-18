@@ -199,12 +199,5 @@ CompactPage {
         }
     }
 
-    Group {
-        pane: "surfaces"
-        title: I18n.tr("Glass & surface effects")
-        SliderRow { title: I18n.tr("Glass highlights"); icon: "light_mode"; target: page.a; key: "materialStrength"; from: 0; to: 1.5; stepSize: 0.05; factor: 100; suffix: "%" }
-        SliderRow { title: I18n.tr("Frosted wallpaper"); subtitle: I18n.tr("Blurred wallpaper backing for glass panels and dock"); icon: "blur_on"; target: page.a; key: "glassFrost"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
-    }
-
     VisualizerSection { pane: "visualizer" }
 }

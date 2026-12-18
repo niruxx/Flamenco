@@ -55,8 +55,6 @@ Variants {
             Behavior on scale { Anim { motionRole: win.t ? "enter" : "exit"; area: "notifications" } }
             Behavior on width { Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
 
-            Finish {}
-
             RowLayout {
                 id: row
                 anchors.centerIn: parent

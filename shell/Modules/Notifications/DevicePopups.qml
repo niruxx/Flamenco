@@ -72,8 +72,6 @@ Variants {
                 border.width: 1
                 border.color: Theme.alpha(Theme.border, 0.6)
 
-                Finish {}
-
                 // goes by itself; the pointer on it keeps it
                 Timer {
                     running: !hover.hovered && card.note === ""

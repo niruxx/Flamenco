@@ -72,7 +72,6 @@ ShellRoot {
     VisualizerBand {}
     Bar {}
     ScreenFrame {}
-    SharePicker {}
     Dock {}
     HotCorners {}
     Popups {}
@@ -163,12 +162,6 @@ ShellRoot {
                 return;
             Panels.toggle("launcher", "");
         }
-    }
-
-    // screen sharing's "which screen?" (`flamenco portals choose`, from the wlr portal)
-    IpcHandler {
-        target: "share"
-        function pick(id: string, outputs: string): void { Share.ask(id, outputs); }
     }
 
     IpcHandler {

@@ -82,8 +82,6 @@ Variants {
             color: Theme.popupBg
             border.width: 1
             border.color: Theme.alpha(Theme.border, 0.7)
-            Finish {}
-
             transform: Translate { id: nudge }
             SequentialAnimation {
                 id: shake

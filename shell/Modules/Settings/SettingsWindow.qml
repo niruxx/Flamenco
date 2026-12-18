@@ -543,8 +543,7 @@ LazyLoader {
                     radius: Theme.rXl
                     color: Theme.alpha(Theme.surface, Theme.settingsOp)
                     border.width: 1
-                    border.color: Theme.materialGlass ? Theme.surfaceStroke : Theme.alpha(Theme.text, 0.04)
-                    Finish { strength: 0.25 }
+                    border.color: Theme.alpha(Theme.text, 0.04)
 
                     Item {
                         anchors.fill: parent

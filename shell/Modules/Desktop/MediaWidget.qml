@@ -12,11 +12,11 @@ RowLayout {
     property var spec
     property bool editing: false
     spacing: Math.round(Theme.sp3 * k)
-    width: Math.round(330 * k)
+    width: Math.round((spec?.size === "l" ? 340 : 330) * k)
 
     ClippingRectangle {
-        Layout.preferredWidth: Math.round(76 * root.k)
-        Layout.preferredHeight: Math.round(76 * root.k)
+        Layout.preferredWidth: Math.round((root.spec?.size === "l" ? 128 : 76) * root.k)
+        Layout.preferredHeight: Math.round((root.spec?.size === "l" ? 128 : 76) * root.k)
         radius: Theme.rLg
         color: Theme.alpha(Theme.accent, 0.2)
         FIcon {

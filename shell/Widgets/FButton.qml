@@ -38,8 +38,6 @@ Rectangle {
     opacity: disabled ? 0.45 : 1
 
     Behavior on radius { Anim { motionRole: "feedback" } }
-    Finish { strength: 0.24; visible: Theme.materialGlass && root.variant !== "text" }
-
     Behavior on color { CAnim {} }
 
     RowLayout {
