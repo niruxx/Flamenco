@@ -15,7 +15,19 @@ Item {
     // the first frame is up (Background fades it in over the still then)
     property bool started: false
 
-    onPlayingChanged: playing ? player.play() : player.pause()
+    function syncPlayback() {
+        if (player.source.toString())
+            playing ? player.play() : player.pause();
+    }
+
+    onPlayingChanged: syncPlayback()
+
+    Connections {
+        target: out.videoSink
+        function onVideoFrameChanged() {
+            root.started = player.hasVideo && out.sourceRect.width > 0;
+        }
+    }
 
     MediaPlayer {
         id: player
@@ -24,9 +36,14 @@ Item {
         playbackRate: Math.max(0.25, Math.min(2, root.speed))
         videoOutput: out
         audioOutput: root.sound ? audio : null
-        onPositionChanged: if (position > 0) root.started = true
-        onErrorOccurred: (error, errorString) => console.warn("[LiveVideo]", errorString, root.url)
-        Component.onCompleted: if (root.playing) play()
+        onSourceChanged: {
+            root.started = false;
+            root.syncPlayback();
+        }
+        onErrorOccurred: (error, errorString) => {
+            root.started = false;
+            console.warn("[LiveVideo]", errorString, root.url);
+        }
     }
     AudioOutput {
         id: audio

@@ -107,16 +107,18 @@ Scope {
             Loader {
                 id: liveVideo
                 anchors.fill: parent
-                active: win.liveOn && Paths.isVideo(win.live)
+                // A missing or unreadable poster must not block playback.
+                active: Paths.isVideo(win.live) && (win.liveOn || !win.wanted
+                    || front.status === Image.Error || back.status === Image.Error)
                 source: active ? "LiveVideo.qml" : ""
                 opacity: active && (item?.started ?? false) ? 1 : 0
                 Behavior on opacity { Anim { motionRole: "enter" } }
                 onLoaded: {
-                    item.url = Qt.binding(() => Paths.toUrl(win.live));
                     item.playing = Qt.binding(() => win.livePlaying);
                     item.speed = Qt.binding(() => win.cfg.liveSpeed || 1);
                     item.sound = Qt.binding(() => win.cfg.liveSound ?? false);
                     item.fillMode = Qt.binding(() => root.fillMode);
+                    item.url = Qt.binding(() => Paths.toUrl(win.live));
                 }
             }
             Loader {

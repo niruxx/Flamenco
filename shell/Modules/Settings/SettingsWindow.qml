@@ -342,191 +342,208 @@ LazyLoader {
                 spacing: 12
 
                 // ───────────────────────────── sidebar ─────────────────────────────
-                ColumnLayout {
+                Rectangle {
                     id: sidebar
                     visible: win.showList
                     Layout.fillHeight: true
                     Layout.fillWidth: win.compact
                     Layout.preferredWidth: win.compact ? -1 : Math.round(252 * Theme.scale)
-                    spacing: 12
+                    radius: Theme.rXl
+                    color: Theme.alpha(Theme.mix(Theme.surfaceHigh, Theme.accent, 0.07), Theme.settingsOp)
+                    border.color: Theme.alpha(Theme.accent, 0.16)
 
-                    // search, with you at its end (your account)
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: Theme.controlHeight + Theme.sp2
-                        radius: Theme.rLg
-                        color: Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
-                        border.width: search.input.activeFocus ? 2 : 1
-                        border.color: search.input.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.12)
-                        Behavior on border.color { CAnim {} }
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 6
-                            anchors.rightMargin: 8
-                            spacing: 4
-                            FTextField {
-                                id: search
-                                Layout.fillWidth: true
-                                implicitHeight: Theme.controlHeight
-                                radius: Theme.rMd
-                                icon: "search"
-                                placeholder: I18n.tr("Search settings")
-                                onEdited: t => win.query = t
-                                onTextChanged: win.query = text
-                                onAccepted: win.go(win.results[0])
-                                Keys.onEscapePressed: text = ""
-                            }
-                            Avatar {
-                                size: Math.round(32 * Theme.scale)
-                                path: Settings.data.general.avatar ? Paths.expand(Settings.data.general.avatar) : (Users.self?.avatar ?? "")
-                                name: Users.fullName
-                                TapHandler { onTapped: win.go({ kind: "page", page: "users" }) }
-                                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            }
-                        }
-                    }
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: Theme.sp2
+                        spacing: 12
 
-                    // ── search results, in place of the list while there's a query ──
-                    FScroll {
-                        id: resultScroll
-                        visible: win.query.trim() !== ""
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        contentHeight: resultCol.implicitHeight
-
-                        Column {
-                            id: resultCol
-                            width: resultScroll.width - resultScroll.gutter
-                            spacing: 3
-
-                            FText {
-                                visible: win.results.length === 0
-                                width: parent.width
-                                leftPadding: 12
-                                topPadding: 8
-                                text: win.searchIndex.length ? I18n.tr("Nothing matches “") + win.query.trim() + "”" : I18n.tr("Loading…")
-                                dim: true
-                                wrapMode: Text.Wrap
-                            }
-
-                            Repeater {
-                                model: win.results
-                                Rectangle {
-                                    id: hit
-                                    required property var modelData
-                                    required property int index
-                                    width: resultCol.width
-                                    height: hitRow.implicitHeight + 16
+                        // search, with you at its end (your account)
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: Theme.controlHeight + Theme.sp2
+                            radius: Theme.rLg
+                            color: Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
+                            border.width: search.input.activeFocus ? 2 : 1
+                            border.color: search.input.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.12)
+                            Behavior on border.color { CAnim {} }
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 6
+                                anchors.rightMargin: 8
+                                spacing: 4
+                                FTextField {
+                                    id: search
+                                    Layout.fillWidth: true
+                                    implicitHeight: Theme.controlHeight
                                     radius: Theme.rMd
-                                    color: hit.index === 0 ? Theme.alpha(Theme.accent, 0.18) : Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
-                                    RowLayout {
-                                        id: hitRow
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 12
-                                        anchors.rightMargin: 10
-                                        spacing: 12
-                                        Badge {
-                                            tint: win.tint(hit.modelData.page)
-                                            glyph: hit.modelData.kind === "page" ? hit.modelData.icon : win.pageOf(hit.modelData.page)?.icon ?? "settings"
-                                            size: 30
-                                        }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 0
-                                            FText { Layout.fillWidth: true; text: I18n.tr(hit.modelData.title); font.weight: hit.modelData.kind === "row" ? Font.Normal : Font.DemiBold; elide: Text.ElideRight }
-                                            FText {
-                                                Layout.fillWidth: true
-                                                text: hit.modelData.kind === "page" ? I18n.tr(win.descs[hit.modelData.page] ?? "") : I18n.tr(hit.modelData.label) + (hit.modelData.group && hit.modelData.kind === "row" ? " › " + I18n.tr(hit.modelData.group) : "")
-                                                dim: true
-                                                font.pixelSize: Theme.fsXs
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-                                    }
-                                    StateLayer { radius: Theme.rMd; onClicked: win.go(hit.modelData) }
+                                    icon: "search"
+                                    placeholder: I18n.tr("Search settings")
+                                    onEdited: t => win.query = t
+                                    onTextChanged: win.query = text
+                                    onAccepted: win.go(win.results[0])
+                                    Keys.onEscapePressed: text = ""
+                                }
+                                Avatar {
+                                    size: Math.round(32 * Theme.scale)
+                                    path: Settings.data.general.avatar ? Paths.expand(Settings.data.general.avatar) : (Users.self?.avatar ?? "")
+                                    name: Users.fullName
+                                    TapHandler { onTapped: win.go({ kind: "page", page: "users" }) }
+                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 }
                             }
                         }
-                    }
 
-                    FScroll {
-                        id: navScroll
-                        visible: win.query.trim() === ""
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        contentHeight: nav.implicitHeight + Theme.sp1
+                        // ── search results, in place of the list while there's a query ──
+                        FScroll {
+                            id: resultScroll
+                            visible: win.query.trim() !== ""
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            contentHeight: resultCol.implicitHeight
 
-                        Column {
-                            id: nav
-                            width: navScroll.width - navScroll.gutter
-                            spacing: Theme.sp3
-                            Repeater {
-                                model: win.sections
-                                Column {
-                                    id: category
-                                    required property var modelData
-                                    width: nav.width
-                                    spacing: 2
-                                    FText {
-                                        width: parent.width
-                                        leftPadding: Theme.sp2
-                                        bottomPadding: Theme.sp1
-                                        text: category.modelData.label
-                                        dim: true
-                                        font.pixelSize: Theme.fsSm
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-                                    Repeater {
-                                        model: category.modelData.ids.map(id => win.pageOf(id)).filter(p => p)
-                                        Rectangle {
-                                            id: item
-                                            required property var modelData
-                                            readonly property bool sel: win.page.id === modelData.id
-                                            width: category.width
-                                            height: Math.max(36, Theme.controlHeight)
-                                            radius: Theme.rMd
-                                            color: sel ? Theme.accentContainer : "transparent"
-                                            Behavior on color { CAnim {} }
-                                            activeFocusOnTab: true
-                                            Accessible.role: Accessible.Button
-                                            Accessible.name: modelData.label
-                                            Accessible.onPressAction: openPage()
-                                            Keys.onReturnPressed: openPage()
-                                            Keys.onSpacePressed: openPage()
-                                            function openPage() {
-                                                Panels.settingsPage = modelData.id;
-                                                win.listOpen = false;
+                            Column {
+                                id: resultCol
+                                width: resultScroll.width - resultScroll.gutter
+                                spacing: 3
+
+                                FText {
+                                    visible: win.results.length === 0
+                                    width: parent.width
+                                    leftPadding: 12
+                                    topPadding: 8
+                                    text: win.searchIndex.length ? I18n.tr("Nothing matches “") + win.query.trim() + "”" : I18n.tr("Loading…")
+                                    dim: true
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Repeater {
+                                    model: win.results
+                                    Rectangle {
+                                        id: hit
+                                        required property var modelData
+                                        required property int index
+                                        width: resultCol.width
+                                        height: hitRow.implicitHeight + 16
+                                        radius: Theme.rMd
+                                        color: hit.index === 0 ? Theme.alpha(Theme.accent, 0.18) : Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
+                                        RowLayout {
+                                            id: hitRow
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 12
+                                            anchors.rightMargin: 10
+                                            spacing: 12
+                                            Badge {
+                                                tint: win.tint(hit.modelData.page)
+                                                glyph: hit.modelData.kind === "page" ? hit.modelData.icon : win.pageOf(hit.modelData.page)?.icon ?? "settings"
+                                                size: 30
                                             }
-                                            function ensureVisible() {
-                                                if (!sel || !navScroll.visible || navScroll.height <= 0)
-                                                    return;
-                                                const y = mapToItem(nav, 0, 0).y;
-                                                if (y < navScroll.contentY)
-                                                    navScroll.contentY = Math.max(0, y - Theme.sp2);
-                                                else if (y + height > navScroll.contentY + navScroll.height)
-                                                    navScroll.contentY = Math.min(navScroll.maxY, y + height - navScroll.height + Theme.sp2);
-                                            }
-                                            onSelChanged: if (sel) Qt.callLater(ensureVisible)
-                                            onVisibleChanged: if (visible && sel) Qt.callLater(ensureVisible)
-                                            Component.onCompleted: if (sel) Qt.callLater(ensureVisible)
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.leftMargin: Theme.sp2
-                                                anchors.rightMargin: Theme.sp2
-                                                spacing: Theme.sp2
-                                                Badge { tint: category.modelData.tint; glyph: item.modelData.icon }
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 0
+                                                FText { Layout.fillWidth: true; text: I18n.tr(hit.modelData.title); font.weight: hit.modelData.kind === "row" ? Font.Normal : Font.DemiBold; elide: Text.ElideRight }
                                                 FText {
                                                     Layout.fillWidth: true
-                                                    text: item.modelData.label
+                                                    text: hit.modelData.kind === "page" ? I18n.tr(win.descs[hit.modelData.page] ?? "") : I18n.tr(hit.modelData.label) + (hit.modelData.group && hit.modelData.kind === "row" ? " › " + I18n.tr(hit.modelData.group) : "")
+                                                    dim: true
+                                                    font.pixelSize: Theme.fsXs
                                                     elide: Text.ElideRight
-                                                    font.weight: item.sel ? Font.DemiBold : Font.Medium
-                                                    color: item.sel ? Theme.onAccentContainer : Theme.text
                                                 }
-                                                FIcon { visible: win.compact; icon: "chevron_right"; size: Theme.fsLg; color: Theme.textDim }
                                             }
-                                            StateLayer { onClicked: item.openPage() }
-                                            FocusRing {}
+                                        }
+                                        StateLayer { radius: Theme.rMd; onClicked: win.go(hit.modelData) }
+                                    }
+                                }
+                            }
+                        }
+
+                        FScroll {
+                            id: navScroll
+                            visible: win.query.trim() === ""
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            contentHeight: nav.implicitHeight + Theme.sp1
+
+                            Column {
+                                id: nav
+                                width: navScroll.width - navScroll.gutter
+                                spacing: Theme.sp3
+                                Repeater {
+                                    model: win.sections
+                                    Column {
+                                        id: category
+                                        required property int index
+                                        required property var modelData
+                                        width: nav.width
+                                        spacing: 2
+                                        Rectangle {
+                                            visible: category.index > 0
+                                            x: Theme.sp2
+                                            width: parent.width - 2 * x
+                                            height: 1
+                                            color: Theme.alpha(Theme.text, 0.15)
+                                        }
+                                        FText {
+                                            width: parent.width
+                                            topPadding: category.index > 0 ? Theme.sp2 : 0
+                                            leftPadding: Theme.sp2
+                                            bottomPadding: Theme.sp1
+                                            text: category.modelData.label
+                                            dim: true
+                                            font.pixelSize: Theme.fsSm
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                        }
+                                        Repeater {
+                                            model: category.modelData.ids.map(id => win.pageOf(id)).filter(p => p)
+                                            Rectangle {
+                                                id: item
+                                                required property var modelData
+                                                readonly property bool sel: win.page.id === modelData.id
+                                                width: category.width
+                                                height: Math.max(36, Theme.controlHeight)
+                                                radius: sel ? height / 2 : Theme.rMd
+                                                color: sel ? Theme.accentContainer : "transparent"
+                                                Behavior on color { CAnim {} }
+                                                activeFocusOnTab: true
+                                                Accessible.role: Accessible.Button
+                                                Accessible.name: modelData.label
+                                                Accessible.onPressAction: openPage()
+                                                Keys.onReturnPressed: openPage()
+                                                Keys.onSpacePressed: openPage()
+                                                function openPage() {
+                                                    Panels.settingsPage = modelData.id;
+                                                    win.listOpen = false;
+                                                }
+                                                function ensureVisible() {
+                                                    if (!sel || !navScroll.visible || navScroll.height <= 0)
+                                                        return;
+                                                    const y = mapToItem(nav, 0, 0).y;
+                                                    if (y < navScroll.contentY)
+                                                        navScroll.contentY = Math.max(0, y - Theme.sp2);
+                                                    else if (y + height > navScroll.contentY + navScroll.height)
+                                                        navScroll.contentY = Math.min(navScroll.maxY, y + height - navScroll.height + Theme.sp2);
+                                                }
+                                                onSelChanged: if (sel) Qt.callLater(ensureVisible)
+                                                onVisibleChanged: if (visible && sel) Qt.callLater(ensureVisible)
+                                                Component.onCompleted: if (sel) Qt.callLater(ensureVisible)
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: Theme.sp2
+                                                    anchors.rightMargin: Theme.sp2
+                                                    spacing: Theme.sp2
+                                                    Badge { tint: category.modelData.tint; glyph: item.modelData.icon }
+                                                    FText {
+                                                        Layout.fillWidth: true
+                                                        text: item.modelData.label
+                                                        elide: Text.ElideRight
+                                                        font.weight: item.sel ? Font.DemiBold : Font.Medium
+                                                        color: item.sel ? Theme.onAccentContainer : Theme.text
+                                                    }
+                                                    FIcon { visible: win.compact; icon: "chevron_right"; size: Theme.fsLg; color: Theme.textDim }
+                                                }
+                                                StateLayer { onClicked: item.openPage() }
+                                                FocusRing {}
+                                            }
                                         }
                                     }
                                 }
