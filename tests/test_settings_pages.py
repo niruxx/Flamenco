@@ -122,10 +122,18 @@ ShellRoot {
                 toggle.toggled(true);
                 find(row.dialog.contentItem, "text", "Enable").clicked();
                 console.log("ENABLED", d.security.allowThemeScripts);
+                const edit = find(win.contentItem, "text", "Edit sidebar");
+                const reset = find(win.contentItem, "text", "Reset");
+                console.log("HIDDEN_ACTIONS", edit.visible, reset.visible);
+                win.showSidebarActions();
+                console.log("SIDEBAR_ACTIONS", edit.visible, reset.visible, win.editingSidebar);
+                edit.clicked();
+                console.log("EDITING", win.editingSidebar, win.excluded.length);
                 win.editSidebar(["network", "bluetooth"]);
                 win.editSidebar(["network"]);
                 console.log("DRAFT", win.excluded.join(","), d.general.hiddenSettingsPages.length);
                 win.saveSidebar();
+                console.log("SAVED_ACTIONS", edit.visible, reset.visible);
                 break;
             }
             case 2:
@@ -167,6 +175,8 @@ ShellRoot {
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, timeout=15, check=True)
             for marker in ("WARNING true false", "CANCEL false", "ENABLED true", "DRAFT bluetooth 0",
+                           "HIDDEN_ACTIONS false false", "SIDEBAR_ACTIONS true true false",
+                           "EDITING true 0", "SAVED_ACTIONS false false",
                            "REOPEN bluetooth", "RESTORED 0", "LAYOUT top demo nord",
                            "ICONS Adwaita nord", "COLORS noir 1 true"):
                 self.assertIn(marker, result.stdout)

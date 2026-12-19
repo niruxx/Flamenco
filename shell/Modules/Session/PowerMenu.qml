@@ -161,11 +161,7 @@ Variants {
         WlrLayershell.namespace: "flamenco-power"
 
         // animated value lives on an Item: Behaviors on the window itself crash Qt 6.12
-        Item {
-            id: pAnim
-            property real v: shouldShow ? 1 : 0
-            Behavior on v { Anim { motionRole: win.shouldShow ? "enter" : "exit"; area: "panels" } }
-        }
+        RevealProgress { id: pAnim; shown: win.shouldShow; area: "panels" }
         WlrLayershell.keyboardFocus: shouldShow ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         Rectangle {

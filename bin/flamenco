@@ -3325,7 +3325,7 @@ def cmd_pick(args: list[str]) -> int:
     title = {"folder": "Choose a folder", "image": "Choose an image", "file": "Import a Flamenco layout", "save": "Export a Flamenco layout"}[mode]
     picked = portal_pick(start, title, mode)
     if picked is None:
-        images = "*.jpg *.jpeg *.png *.webp *.bmp *.gif *.avif *.jxl *.mp4 *.webm *.mkv *.mov"
+        images = "*.svg *.jpg *.jpeg *.png *.webp *.bmp *.gif *.avif *.jxl *.mp4 *.webm *.mkv *.mov"
         if shutil.which("kdialog"):
             if folder:
                 cmd = ["kdialog", "--title", title, "--getexistingdirectory", start]

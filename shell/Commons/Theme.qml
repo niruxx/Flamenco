@@ -153,14 +153,14 @@ Singleton {
     // keeps its proportions instead of crowding (they used to stay fixed)
     readonly property real round: Math.max(0, a.roundness)
     readonly property int rXs: Math.round(2 * round * scale)
-    readonly property int rSm: Math.round(5 * round * scale)
-    readonly property int rMd: Math.round(8 * round * scale)
-    readonly property int rLg: Math.round(12 * round * scale)
-    readonly property int rXl: Math.round(16 * round * scale)
+    readonly property int rSm: Math.round(4 * round * scale)
+    readonly property int rMd: Math.round(6 * round * scale)
+    readonly property int rLg: Math.round(8 * round * scale)
+    readonly property int rXl: Math.round(12 * round * scale)
 
     // Keep short controls rectangular even at maximum roundness.
     function buttonRadius(w, h) {
-        return Math.min(rMd, Math.max(0, Math.min(w, h)) * 0.3);
+        return Math.min(rMd, Math.max(0, Math.min(w, h)) * 0.22);
     }
 
     readonly property int controlHeight: Math.round(40 * scale)
@@ -312,13 +312,13 @@ Singleton {
     // springs' overshoot, smooth and minimal drop it, snappy uses quick decelerations.
     readonly property QtObject curves: QtObject {
         readonly property string m: root.motion
-        readonly property list<real> standard: [0.2, 0, 0, 1, 1, 1]
+        readonly property list<real> standard: m === "snappy" ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.2, 1, 1, 1]
         readonly property list<real> standardAccel: [0.3, 0, 1, 1, 1, 1]
-        readonly property list<real> standardDecel: [0, 0, 0, 1, 1, 1]
+        readonly property list<real> standardDecel: [0.2, 0.1, 0.25, 1, 1, 1]
         readonly property list<real> emphasized: m === "snappy" || m === "minimal" ? [0.2, 0, 0, 1, 1, 1] : [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
-        readonly property list<real> emphasizedAccel: [0.3, 0, 0.8, 0.15, 1, 1]
-        readonly property list<real> emphasizedDecel: m === "snappy" ? [0, 0, 0, 1, 1, 1] : [0.05, 0.7, 0.1, 1, 1, 1]
-        readonly property list<real> spring: m === "expressive" ? [0.2, 1 + 0.12 * root.springStrength, 0.2, 1, 1, 1] : m === "snappy" ? [0.1, 0.6, 0.2, 1, 1, 1] : [0.05, 0.7, 0.1, 1, 1, 1]
-        readonly property list<real> springFast: m === "expressive" ? [0.2, 1 + 0.23 * root.springStrength, 0.2, 1, 1, 1] : m === "snappy" ? [0.1, 0.6, 0.2, 1, 1, 1] : [0.05, 0.7, 0.1, 1, 1, 1]
+        readonly property list<real> emphasizedAccel: m === "snappy" ? [0.3, 0, 0.8, 0.15, 1, 1] : [0.36, 0, 0.62, 1, 1, 1]
+        readonly property list<real> emphasizedDecel: m === "snappy" ? [0.12, 0.45, 0.18, 1, 1, 1] : [0.24, 0.08, 0.24, 1, 1, 1]
+        readonly property list<real> spring: m === "expressive" ? [0.3, 0.12, 0.22, 1 + 0.18 * root.springStrength, 1, 1] : m === "snappy" ? [0.1, 0.6, 0.2, 1, 1, 1] : emphasizedDecel
+        readonly property list<real> springFast: m === "expressive" ? [0.24, 0.2, 0.2, 1 + 0.28 * root.springStrength, 1, 1] : m === "snappy" ? [0.1, 0.6, 0.2, 1, 1, 1] : emphasizedDecel
     }
 }

@@ -56,11 +56,7 @@ Variants {
         WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
         // animated value lives on an Item: Behaviors on the window itself crash Qt 6.12
-        Item {
-            id: pAnim
-            property real v: win.shown ? 1 : 0
-            Behavior on v { Anim { motionRole: win.shown ? "enter" : "exit"; area: "notifications" } }
-        }
+        RevealProgress { id: pAnim; shown: win.shown; area: "notifications" }
 
         // the rest of the screen, a little dimmed; a click there closes it
         Rectangle {

@@ -222,7 +222,7 @@ Item {
                     required property string modelData
                     width: addRow.implicitWidth + 20
                     height: 32
-                    radius: 16
+                    radius: Theme.rMd
                     color: Theme.alpha(Theme.accent, 0.16)
                     Row {
                         id: addRow
@@ -231,7 +231,7 @@ Item {
                         FIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.catalog[parent.parent.modelData].icon; size: 16; color: Theme.accent }
                         FText { anchors.verticalCenter: parent.verticalCenter; text: root.catalog[parent.parent.modelData].label; font.pixelSize: Theme.fsSm }
                     }
-                    StateLayer { radius: 16; onClicked: root.add(parent.modelData) }
+                    StateLayer { radius: parent.radius; onClicked: root.add(parent.modelData) }
                 }
             }
             FText { visible: root.missing.length === 0; text: I18n.tr("Everything is on the grid"); dim: true }

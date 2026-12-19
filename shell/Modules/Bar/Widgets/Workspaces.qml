@@ -40,7 +40,7 @@ Rectangle {
     readonly property real countSize: showCount ? (vertical ? count.implicitHeight : count.implicitWidth) + gap + 2 : 0
     implicitWidth: apps ? appsRow.implicitWidth + 8 : vertical ? capsuleH : row.implicitWidth + pad * 2 + countSize
     implicitHeight: vertical ? row.implicitHeight + pad * 2 + countSize : capsuleH
-    radius: height / 2
+    radius: Theme.rLg
     color: apps ? "transparent" : Theme.alpha(Theme.text, 0.06)
     property bool barVisible: list.length > 0
 
@@ -155,7 +155,7 @@ Rectangle {
                 height: empty && !active ? 7 : h
                 width: empty && !active ? 7 : content.implicitWidth + (h - iconSize)
                 anchors.verticalCenter: parent.verticalCenter
-                radius: height / 2
+                radius: Theme.rMd
                 color: active ? Theme.accent : empty ? Theme.alpha(Theme.text, hoverA.hovered ? 0.5 : 0.28) : Theme.alpha(Theme.accent2, hoverA.hovered ? 0.28 : 0.16)
                 border.width: active || empty ? 0 : 1
                 border.color: Theme.alpha(Theme.accent2, 0.5)

@@ -70,7 +70,7 @@ ShellRoot {
     VisualizerBand {}
     Bar {}
     ScreenFrame {}
-    Dock {}
+    Dock { id: docks }
     HotCorners {}
     Popups {}
     DevicePopups {}
@@ -86,8 +86,7 @@ ShellRoot {
     ControlCenter {}
     NotificationCenter {}
     NotificationShade {}
-    Launcher {}
-    StartMenu {}
+    Launcher { dockWindows: docks.instances }
     PerformancePanel {}
     VolumePanel {}
     WallpaperPicker {}

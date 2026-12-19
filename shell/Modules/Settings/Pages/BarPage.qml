@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import qs.Commons
 import qs.Services
 import qs.Widgets
@@ -313,13 +314,30 @@ CompactPage {
             placeholder: "rocket_launch"
         }
         TextRow { title: I18n.tr("Label"); subtitle: I18n.tr("Text beside the icon, e.g. Start. Empty for just the icon."); icon: "label"; target: page.b; key: "startLabel"; placeholder: I18n.tr("Start") }
-        DropdownRow {
-            title: I18n.tr("Opens")
-            subtitle: I18n.tr("The simple application menu browses apps by category. Right-click Start for the launcher.")
-            icon: "ads_click"
-            target: page.b
-            key: "startAction"
-            options: [{ value: "launcher", label: I18n.tr("Launcher") }, { value: "startmenu", label: I18n.tr("Simple application menu") }]
+        SettingRow {
+            visible: page.b.startIcon === "custom"
+            title: I18n.tr("Icon image")
+            subtitle: iconPicker.unavailable ? I18n.tr("No file chooser available. Enter the image path above.") : ""
+            icon: "folder_open"
+            FButton {
+                text: I18n.tr("Choose image")
+                enabled: !iconPicker.running
+                onClicked: iconPicker.running = true
+            }
+        }
+    }
+
+    Process {
+        id: iconPicker
+        property bool unavailable: false
+        command: [Paths.bin, "pick", "image", Paths.home + "/Pictures"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = text.trim();
+                iconPicker.unavailable = path === "@none";
+                if (path && !iconPicker.unavailable)
+                    page.b.startCustom = path;
+            }
         }
     }
 

@@ -57,7 +57,10 @@ CompactPage {
             icon: "picture_in_picture"
             target: page.d
             key: "position"
-            options: [{ value: "bottom", label: I18n.tr("Bottom") }, { value: "left", label: I18n.tr("Left") }, { value: "right", label: I18n.tr("Right") }]
+            options: [
+                { value: "top", label: I18n.tr("Top center") }, { value: "bottom", label: I18n.tr("Bottom") },
+                { value: "left", label: I18n.tr("Left") }, { value: "right", label: I18n.tr("Right") }
+            ]
         }
         DropdownRow {
             visible: Quickshell.screens.length > 1
@@ -84,6 +87,14 @@ CompactPage {
     Group {
         pane: "position"
         title: I18n.tr("Hiding")
+        SwitchRow {
+            visible: page.d.style !== "unity"
+            title: I18n.tr("Attach to frame")
+            subtitle: I18n.tr("Slide out from the screen edge like the application launcher")
+            icon: "dock_to_bottom"
+            target: page.d
+            key: "attachToFrame"
+        }
         SwitchRow { title: I18n.tr("Auto-hide"); subtitle: I18n.tr("Hidden until the pointer touches the screen edge"); icon: "visibility_off"; target: page.d; key: "autoHide" }
         SliderRow { visible: page.d.autoHide; title: I18n.tr("Reveal edge"); subtitle: I18n.tr("How close to the edge the pointer has to be"); icon: "vertical_align_bottom"; target: page.d; key: "revealSize"; from: 2; to: 24; stepSize: 1; suffix: " px" }
         SliderRow { visible: page.d.autoHide; title: I18n.tr("Hide after"); subtitle: I18n.tr("How long it stays once the pointer leaves"); icon: "timer"; target: page.d; key: "hideDelay"; from: 0; to: 2000; stepSize: 50; suffix: " ms" }
@@ -101,11 +112,11 @@ CompactPage {
     Group {
         pane: "size-style"
         title: I18n.tr("Look")
-        SliderRow { visible: page.d.style !== "unity"; title: I18n.tr("Distance from the edge"); subtitle: I18n.tr("0 sits flush against the screen edge"); icon: "border_bottom"; target: page.d; key: "margin"; from: 0; to: 48; stepSize: 1; suffix: " px" }
+        SliderRow { visible: page.d.style !== "unity" && !page.d.attachToFrame; title: I18n.tr("Distance from the edge"); subtitle: I18n.tr("0 sits flush against the screen edge"); icon: "border_bottom"; target: page.d; key: "margin"; from: 0; to: 48; stepSize: 1; suffix: " px" }
         SliderRow { title: I18n.tr("Tint icons"); subtitle: page.d.tint > 0 ? I18n.tr("Toward the accent color, so they match the theme") : I18n.tr("As the icon theme draws them"); icon: "colors"; target: page.d; key: "tint"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
         SliderRow { title: I18n.tr("Background opacity"); subtitle: I18n.tr("0% leaves only the icons"); icon: "opacity"; target: page.d; key: "opacity"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
         SliderRow { visible: page.d.style !== "unity"; title: I18n.tr("Corner roundness"); icon: "rounded_corner"; target: page.d; key: "roundness"; from: 0; to: 2; stepSize: 0.05; factor: 100; suffix: "%" }
-        SwitchRow { visible: page.d.style !== "unity"; title: I18n.tr("Border"); icon: "border_style"; target: page.d; key: "border" }
+        SwitchRow { visible: page.d.style !== "unity" && !page.d.attachToFrame; title: I18n.tr("Border"); icon: "border_style"; target: page.d; key: "border" }
     }
 
     Group {

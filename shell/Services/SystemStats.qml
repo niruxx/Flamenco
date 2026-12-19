@@ -152,8 +152,6 @@ Singleton {
         onTriggered: {
             if (!netInfo.running)
                 netInfo.running = true;
-            if (!hostInfo.running && root.kernel === "")
-                hostInfo.running = true;
         }
     }
 
@@ -178,7 +176,7 @@ Singleton {
         }
     }
     Process {
-        id: hostInfo
+        running: true
         command: ["sh", "-c", "cat /proc/sys/kernel/osrelease /proc/sys/kernel/hostname"]
         stdout: StdioCollector {
             onStreamFinished: {

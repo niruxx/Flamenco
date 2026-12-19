@@ -34,7 +34,7 @@ Variants {
                 Rectangle {
                     Layout.preferredWidth: Theme.fieldHeight
                     Layout.preferredHeight: Theme.fieldHeight
-                    radius: height / 2
+                    radius: Theme.rLg
                     color: Theme.accentContainer
                     FIcon {
                         anchors.centerIn: parent

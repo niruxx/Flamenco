@@ -32,6 +32,8 @@ ShellRoot {
         onTriggered: {
             const presets = LayoutPresets.choices();
             console.log("LAYOUTS", JSON.stringify(presets.map(p => p.id)));
+            console.log("UNITY", JSON.stringify(presets.find(p => p.id === "unity").appearance));
+            console.log("CLASSIC_FRAME", presets.find(p => p.id === "classic").appearance.screenFrame);
             console.log("BASE", JSON.stringify(LayoutPresets.flamenco));
             Qt.quit();
         }
@@ -46,13 +48,20 @@ ShellRoot {
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn('LAYOUTS ["flamenco","unity","classic"]', result.stdout)
+        self.assertIn("CLASSIC_FRAME true", result.stdout)
         self.base = json.JSONDecoder().raw_decode(result.stdout.split("BASE ", 1)[1])[0]
+        unity = json.JSONDecoder().raw_decode(result.stdout.split("UNITY ", 1)[1])[0]
+        for key in ("palette", "mode", "accentOverride"):
+            self.assertEqual(unity[key], self.base["appearance"][key])
         return json.loads(self.settings.read_text())
 
     def test_first_login_matches_flamenco(self):
         settings = self.launch()
         self.assertEqual(settings["appearance"]["layoutPreset"], "flamenco")
         self.assertFalse(settings["general"]["use24h"])
+        self.assertEqual(settings["bar"]["clockLayout"], "time")
+        self.assertEqual(settings["bar"]["startIcon"], "distro")
+        self.assertNotIn("startAction", settings["bar"])
         self.assertEqual(settings["wallpaper"]["picker"], "grid")
         self.assertEqual(settings["wallpaper"]["transition"], "ripple")
         for section, values in self.base.items():

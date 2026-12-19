@@ -45,7 +45,7 @@ Item {
         property string symbol: ""
         implicitWidth: label.implicitWidth + 16 + (symbol ? 18 : 0)
         implicitHeight: 23
-        radius: height / 2
+        radius: Theme.rMd
         color: Theme.alpha(Theme.accent, 0.13)
         FIcon {
             visible: !!parent.symbol
@@ -142,7 +142,7 @@ Item {
                 height: selected ? 294 : 220
                 x: frame.width / 2 - width / 2 + offset * 194 + Math.sign(offset) * 54
                 y: 240 - height / 2
-                radius: 16
+                radius: Theme.rLg
                 color: selected ? Theme.alpha(Theme.accent, 0.30) : hover.hovered ? Theme.alpha(Theme.accent, 0.19) : Theme.alpha(Theme.text, 0.07)
                 border.width: selected ? 2 : 1
                 border.color: selected ? Theme.accent : Theme.alpha(Theme.accent, 0.24)
@@ -151,7 +151,7 @@ Item {
                     visible: card.selected
                     anchors.fill: parent
                     anchors.margins: -5
-                    radius: 21
+                    radius: parent.radius + 5
                     color: "transparent"
                     border.width: 5
                     border.color: Theme.alpha(Theme.accent, 0.17)

@@ -125,11 +125,7 @@ Variants {
             id: peek
             interval: 1500
         }
-        Item {
-            id: hideAnim
-            property real v: win.revealed ? 1 : 0
-            Behavior on v { Anim { motionRole: win.revealed ? "enter" : "exit"; area: "bar" } }
-        }
+        RevealProgress { id: hideAnim; shown: win.revealed; area: "bar" }
         Timer {
             id: hideDelay
             interval: Math.max(0, win.cfg.hideDelay ?? 600)

@@ -90,11 +90,7 @@ Variants {
         WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         // animated value lives on an Item: Behaviors on the window itself crash Qt 6.12
-        Item {
-            id: pAnim
-            property real v: win.shown ? 1 : 0
-            Behavior on v { Anim { motionRole: win.shown ? "enter" : "exit"; area: "panels" } }
-        }
+        RevealProgress { id: pAnim; shown: win.shown; area: "panels" }
 
         // ── the selected wallpaper, blurred, behind it all; a click there closes ──
         Item {

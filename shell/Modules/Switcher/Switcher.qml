@@ -88,11 +88,7 @@ Variants {
         onShownChanged: if (shown) keys.forceActiveFocus()
 
         // animated value lives on an Item: Behaviors on the window itself crash Qt 6.12
-        Item {
-            id: pAnim
-            property real v: win.shown ? 1 : 0
-            Behavior on v { Anim { motionRole: win.shown ? "enter" : "exit"; area: "panels" } }
-        }
+        RevealProgress { id: pAnim; shown: win.shown; area: "panels" }
 
         // the scrim
         Rectangle {
@@ -176,7 +172,7 @@ Variants {
             anchors.centerIn: parent
             width: carousel ? Math.min(1152, parent.width - 16) : win.full ? parent.width : Math.min(parent.width - 80, Math.max(body.implicitWidth, slim ? 0 : header.implicitWidth) + (slim ? 20 : 48))
             height: carousel ? Math.min(482, parent.height - 16) : win.full ? parent.height : (slim ? 0 : header.height + 24) + body.implicitHeight + (slim ? 20 : 48)
-            radius: carousel ? 18 : win.full ? 0 : slim ? height / 2 : 36
+            radius: win.full && !carousel ? 0 : Theme.rXl
             // full screen: Material's surface (or Android's dim backdrop) over everything
             color: carousel ? Theme.alpha("#08080b", Theme.switcherOp) : win.layout === "android" ? Theme.alpha(Theme.shadow, 0.55) : win.full ? Theme.alpha(Theme.bg, Math.max(0.85, Theme.switcherOp)) : Theme.switcherBg
             border.width: win.full ? 0 : 1
@@ -196,7 +192,7 @@ Variants {
                 Rectangle {
                     Layout.preferredWidth: 40
                     Layout.preferredHeight: 40
-                    radius: 16
+                    radius: Theme.rLg
                     color: Theme.alpha(Theme.accent, 0.2)
                     Rectangle {
                         anchors.centerIn: parent
@@ -220,7 +216,7 @@ Variants {
                         required property var modelData
                         implicitWidth: chip.implicitWidth + 20
                         implicitHeight: 30
-                        radius: 15
+                        radius: Theme.rMd
                         color: modelData.k === "Alt" ? Theme.alpha(Theme.accent, 0.12) : Theme.alpha(Theme.surfaceHigh, 0.7)
                         border.width: 1
                         border.color: Theme.alpha(modelData.k === "Alt" ? Theme.accent : Theme.text, 0.18)
@@ -269,7 +265,7 @@ Variants {
             readonly property color tint: sw.tints[i % sw.tints.length]
             width: cw
             height: ch
-            radius: sel ? 30 : 24
+            radius: Theme.rXl
             color: sw.itemBg(sel)
             border.width: sw.itemBorderW(sel)
             border.color: sw.itemBorder(sel)
@@ -286,7 +282,7 @@ Variants {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: card.sel ? 24 : 18
+                    radius: Theme.rLg
                     gradient: Gradient {
                         GradientStop { position: 0; color: Theme.alpha(sw.look === "filled" && card.sel ? Theme.onAccent : card.tint, card.sel ? 0.42 : 0.22) }
                         GradientStop { position: 1; color: Theme.alpha(card.tint, 0.06) }
@@ -329,7 +325,7 @@ Variants {
                         anchors.centerIn: parent
                         width: card.sel ? 76 : 64
                         height: card.sel ? 66 : 58
-                        radius: card.sel ? 28 : 22
+                        radius: Theme.rLg
                         rotation: card.sel ? -7 : 5
                         color: Theme.alpha(card.tint, card.sel ? 0.2 : 0.12)
                         z: 0
@@ -448,7 +444,7 @@ Variants {
                     readonly property var ws: win.wsOf(modelData)
                     width: list.width
                     height: 56
-                    radius: index === 0 ? 18 : index === win.n - 1 ? 18 : 8
+                    radius: Theme.rLg
                     color: win.itemBg(sel)
                     border.width: win.itemBorderW(sel)
                     border.color: win.itemBorder(sel)
@@ -509,7 +505,7 @@ Variants {
                         readonly property bool sel: index === Switcher.index
                         width: 104
                         height: 104
-                        radius: 28
+                        radius: Theme.rXl
                         color: win.itemBg(sel)
                         border.width: win.itemBorderW(sel)
                         border.color: win.itemBorder(sel)
@@ -574,7 +570,7 @@ Variants {
                         i: parent.index
                         cw: fgrid.cellWidth - 28
                         ch: fgrid.cellHeight - 28
-                        radius: 28
+                        radius: Theme.rXl
                         scale: sel ? 1 : 0.95
                         // they arrive one after another
                         opacity: win.p
@@ -616,7 +612,7 @@ Variants {
                         i: fslot.index
                         cw: fcards.cw
                         ch: fcards.ch
-                        radius: 32
+                        radius: Theme.rXl
                         // depth: the further from the picked one, the smaller and dimmer
                         scale: Math.max(0.7, 1 - fslot.dist * 0.1)
                         opacity: Math.max(0.35, 1 - fslot.dist * 0.22)
@@ -676,7 +672,7 @@ Variants {
                             y: 44 + swipe.translation.y * (swipe.active ? 1 : 0)
                             width: parent.width
                             height: recents.ch
-                            radius: 28
+                            radius: Theme.rXl
                             color: Theme.surfaceHigh
                             border.width: rec.sel ? 2 : 0
                             border.color: Theme.accent
@@ -755,7 +751,7 @@ Variants {
                         readonly property bool sel: index === Switcher.index
                         width: sel ? Math.min(320, 52 + ttl.implicitWidth + 16) : 52
                         height: 52
-                        radius: 26
+                        radius: Theme.rLg
                         color: win.itemBg(sel)
                         border.width: win.look === "outlined" || sel ? win.itemBorderW(sel) : 0
                         border.color: win.itemBorder(sel)

@@ -12,6 +12,8 @@ import qs.Widgets
 // log out…) and offers a web search (Settings → Launcher). Alt+P (or a right-click) pins
 // the app under the cursor; pinned apps come first. The grid view shows apps by category until you type.
 Variants {
+    id: launchers
+    property var dockWindows: []
     model: Quickshell.screens
 
     OverlayPanel {
@@ -19,6 +21,42 @@ Variants {
         name: "launcher"
         placement: lc.placement || "bottom"
         bottomDrawer: placement === "bottom"
+
+        // Only coordinate windows on the same output and edge. Keep keyboard
+        // focus while waiting so typing immediately after Super still works.
+        readonly property var sharedDock: launchers.dockWindows.find(w =>
+            w.modelData === modelData && w.hasItems &&
+            (w.edge === card.edge || place.endsWith("-" + w.edge))) ?? null
+        entranceReady: !sharedDock || sharedDock.withdrawn
+        Binding {
+            target: panel.sharedDock
+            property: "launcherBusy"
+            value: panel.shouldShow || panel.progress > 0
+            when: !!panel.sharedDock
+        }
+
+        // Require a fresh approach to the edge. Opening from the dock itself
+        // leaves the pointer there and must not immediately undo the click.
+        HoverHandler {
+            parent: panel.contentItem
+            enabled: !!panel.sharedDock && panel.shouldShow && panel.progress >= 1
+            property bool armed: false
+            onEnabledChanged: armed = false
+            onPointChanged: {
+                const d = panel.sharedDock;
+                if (!enabled || !d || !hovered)
+                    return;
+                const pos = point.position;
+                const distance = d.atTop ? pos.y : d.edge === "bottom" ? panel.height - pos.y
+                    : d.edge === "right" ? panel.width - pos.x : pos.x;
+                if (distance > d.revealStrip + 8)
+                    armed = true;
+                else if (armed && distance <= d.revealStrip) {
+                    d.requestReveal();
+                    Panels.close();
+                }
+            }
+        }
         cardPadding: Math.round(16 * Theme.scale)
         readonly property color insetColor: Theme.dark && Theme.paletteName === "noir" ? "#111116" : Theme.surface
         readonly property int labelSize: Math.round(13 * Theme.scale)
@@ -394,7 +432,7 @@ Variants {
                 highlightResizeDuration: 0
                 visible: count > 0 && !panel.grid
                 highlight: Rectangle {
-                    radius: Math.round(16 * Theme.scale)
+                    radius: Theme.rLg
                     color: panel.insetColor
                 }
 
@@ -645,7 +683,7 @@ Variants {
                 compact: true
                 color: panel.insetColor
                 border.width: 0
-                radius: Math.round(16 * Theme.scale)
+                radius: Theme.rLg
                 icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : "search"
                 placeholder: I18n.tr("Search apps, > commands or math...")
                 fontSize: panel.labelSize

@@ -138,12 +138,19 @@ LazyLoader {
 
         // Hidden pages stay searchable and can still be opened by a direct link.
         readonly property var hiddenPages: Array.isArray(Settings.data.general.hiddenSettingsPages) ? Settings.data.general.hiddenSettingsPages : []
+        property bool sidebarActionsOpen: false
         property var sidebarDraft: null
         readonly property bool editingSidebar: sidebarDraft !== null
         readonly property var excluded: sidebarDraft ?? hiddenPages
         readonly property var firstVisible: pages.find(p => p.id !== "reset" && !excluded.includes(p.id))
 
+        function showSidebarActions() {
+            if (!editingSidebar)
+                sidebarActionsOpen = true;
+        }
+
         function editSidebar(ids = []) {
+            sidebarActionsOpen = false;
             const current = excluded;
             const restore = ids.every(id => current.includes(id));
             sidebarDraft = restore ? current.filter(id => !ids.includes(id))
@@ -183,6 +190,7 @@ LazyLoader {
         Connections {
             target: Panels
             function onSettingsPageChanged() {
+                win.sidebarActionsOpen = false;
                 win.remember(win.page.id);
                 win.listOpen = win.editingSidebar;
             }
@@ -198,6 +206,7 @@ LazyLoader {
         // ── search: every page, section and setting (`flamenco settings-index`) ──
         property var searchIndex: []
         property string query: ""
+        onQueryChanged: sidebarActionsOpen = false
         readonly property var results: {
             const q = query.trim().toLowerCase();
             if (q === "")
@@ -222,6 +231,7 @@ LazyLoader {
         function go(e) {
             if (!e)
                 return;
+            sidebarActionsOpen = false;
             if (e.kind === "page")
                 Panels.settingsPage = e.page;
             else
@@ -241,6 +251,11 @@ LazyLoader {
             }
         }
 
+        Shortcut {
+            sequence: "Escape"
+            enabled: win.sidebarActionsOpen
+            onActivated: win.sidebarActionsOpen = false
+        }
         Shortcut {
             sequences: [StandardKey.Find, "Ctrl+K"]
             enabled: !win.editingSidebar
@@ -395,9 +410,13 @@ LazyLoader {
                             Layout.fillWidth: true
                             visible: win.editingSidebar || (!win.firstVisible && !win.query.trim())
                             wrapMode: Text.Wrap
-                            text: win.editingSidebar ? I18n.tr("Select pages or groups to show or hide. Dimmed pages will be hidden.") : I18n.tr("All pages are hidden. Choose Edit sidebar to restore them.")
+                            text: win.editingSidebar ? I18n.tr("Select pages or groups to show or hide. Dimmed pages will be hidden.") : I18n.tr("All pages are hidden. Press and hold here to show sidebar controls.")
                             color: Theme.textDim
                             font.pixelSize: Theme.fsSm
+                            TapHandler {
+                                enabled: !win.editingSidebar
+                                onLongPressed: win.showSidebarActions()
+                            }
                         }
                         // search, with you at its end (your account)
                         Rectangle {
@@ -539,7 +558,7 @@ LazyLoader {
                                             Keys.onReturnPressed: win.editSidebar(category.modelData.ids)
                                             FocusRing {}
                                             TapHandler {
-                                                onLongPressed: win.editSidebar(category.modelData.ids)
+                                                onLongPressed: win.showSidebarActions()
                                                 onTapped: if (win.editingSidebar) win.editSidebar(category.modelData.ids)
                                             }
                                             dim: true
@@ -576,8 +595,7 @@ LazyLoader {
                                                         win.editSidebar([modelData.id]);
                                                         return;
                                                     }
-                                                    Panels.settingsPage = modelData.id;
-                                                    win.listOpen = false;
+                                                    win.go({ kind: "page", page: modelData.id });
                                                 }
                                                 function ensureVisible() {
                                                     if (!sel || !navScroll.visible || navScroll.height <= 0)
@@ -613,7 +631,7 @@ LazyLoader {
                                                 }
                                                 StateLayer {
                                                     onClicked: item.openPage()
-                                                    onPressAndHold: win.editSidebar([item.modelData.id])
+                                                    onPressAndHold: win.showSidebarActions()
                                                 }
                                                 FocusRing {}
                                             }
@@ -623,6 +641,7 @@ LazyLoader {
                             }
                         }
                         RowLayout {
+                            visible: win.sidebarActionsOpen || win.editingSidebar
                             Layout.fillWidth: true
                             spacing: Theme.sp1
                             FButton {

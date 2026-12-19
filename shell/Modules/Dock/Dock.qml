@@ -8,7 +8,7 @@ import qs.Widgets
 import "../Bar/Widgets"
 
 // Pinned + running apps, macOS-style magnification, auto-hide.
-// Bottom, left or right edge; everything is set in Settings → Dock.
+// Top, bottom, left or right edge; everything is set in Settings → Dock.
 //
 // The Unity style is Ubuntu Unity's launcher: a strip along the whole edge, the
 // Dash button first, each app on a tile lit in its icon's color, white pips on the
@@ -30,12 +30,14 @@ Variants {
         required property ShellScreen modelData
         readonly property var cfg: Settings.data.dock
         readonly property bool unity: (cfg.style || "classic") === "unity"
-        readonly property string edge: ["bottom", "left", "right"].includes(cfg.position) ? cfg.position : "bottom"
-        readonly property bool vertical: edge !== "bottom"
+        readonly property string edge: ["top", "bottom", "left", "right"].includes(cfg.position) ? cfg.position : "bottom"
+        readonly property bool atTop: edge === "top"
+        readonly property bool vertical: edge === "left" || edge === "right"
         readonly property int iconSize: cfg.iconSize
         readonly property real zoom: cfg.magnify && !unity ? Math.max(0, Math.min(1.5, cfg.zoom)) : 0
         readonly property int spacing: unity ? Math.max(2, Math.round(cfg.spacing * 0.6)) : cfg.spacing
-        readonly property int margin: unity ? 0 : cfg.margin
+        readonly property bool attached: !unity && cfg.attachToFrame
+        readonly property int margin: unity || attached ? 0 : cfg.margin
         readonly property int pad: unity ? 7 : 10
         // Unity's launcher: dark glass with a touch of the palette's second color
         readonly property color unityBg: Theme.alpha(Theme.mix(Theme.shadow, Theme.accent2, 0.18), 0.82 * cfg.opacity)
@@ -44,7 +46,26 @@ Variants {
         readonly property int reach: margin + thickness + Math.ceil(iconSize * zoom) + 8
         readonly property int labelRoom: cfg.labels ? (vertical ? 220 : 34) : 0
         // revealed while hovered, and for a moment after the pointer leaves
-        readonly property bool revealed: !cfg.autoHide || hover.hovered || hideDelay.running || menu.visible
+        readonly property bool hasItems: ids.length > 0
+        readonly property int revealStrip: Math.max(2, cfg.revealSize)
+        property bool launcherBusy: false
+        readonly property bool withdrawn: dock.progress <= 0
+        property bool restoreAfterLauncher: false
+        readonly property bool wantsDock: !cfg.autoHide || hover.hovered || hideDelay.running || restoreDelay.running || menu.visible
+        readonly property bool revealed: !launcherBusy && wantsDock
+        function requestReveal() {
+            restoreAfterLauncher = true;
+        }
+        onLauncherBusyChanged: {
+            if (launcherBusy) {
+                restoreAfterLauncher = wantsDock || dock.progress > 0;
+                hideDelay.stop();
+                restoreDelay.stop();
+                menu.visible = false;
+            } else if (restoreAfterLauncher && cfg.autoHide) {
+                restoreDelay.restart();
+            }
+        }
         property real mouse: -1000                                // pointer along the dock (kept after it leaves)
         // 0 → 1 while the pointer is over the dock. Only this eases in and out;
         // icon sizes follow the pointer directly, since restarting an animation
@@ -115,14 +136,14 @@ Variants {
             return out;
         }
         readonly property real restLength: ids.length ? restStarts[ids.length - 1] + itemLen(ids[ids.length - 1]) : 0
-        readonly property real restStart: unity ? pad : ((vertical ? height : width) - restLength) / 2
+        readonly property real restStart: unity && !atTop ? pad : ((vertical ? height : width) - restLength) / 2
         readonly property bool magnifying: hoverAmt > 0
 
         screen: modelData
         color: "transparent"
         anchors {
-            bottom: true
-            top: win.vertical
+            bottom: !win.atTop
+            top: win.edge !== "bottom"
             left: win.edge !== "right"
             right: win.edge !== "left"
         }
@@ -130,7 +151,7 @@ Variants {
         implicitHeight: vertical ? 0 : reach + labelRoom
         // Normal (not Ignore) so the dock sits beside a bar on the same edge instead of on it
         exclusionMode: ExclusionMode.Normal
-        exclusiveZone: cfg.autoHide ? 0 : thickness + margin * 2
+        exclusiveZone: cfg.autoHide || (launcherBusy && withdrawn) ? 0 : thickness + margin * 2
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "flamenco-dock"
 
@@ -141,7 +162,7 @@ Variants {
 
         Item {
             id: hitArea
-            readonly property real across: win.revealed ? win.reach : Math.max(2, win.cfg.revealSize)
+            readonly property real across: win.launcherBusy ? 0 : win.revealed ? win.reach : win.revealStrip
             readonly property real along: win.revealed && !win.unity ? win.restLength + win.pad * 2 + win.iconSize * 2 + 24 : (win.vertical ? win.height : win.width)
             width: win.vertical ? across : along
             height: win.vertical ? along : across
@@ -149,14 +170,14 @@ Variants {
             // briefly conflict when the dock moves to another edge, and Qt then drops one,
             // leaving things where the old edge put them
             x: win.edge === "left" ? 0 : win.edge === "right" ? parent.width - width : (parent.width - width) / 2
-            y: win.edge === "bottom" ? parent.height - height : (parent.height - height) / 2
+            y: win.atTop ? 0 : win.edge === "bottom" ? parent.height - height : (parent.height - height) / 2
         }
 
         HoverHandler {
             id: hover
             onPointChanged: win.mouse = win.vertical ? point.position.y : point.position.x
             // the last position stays, so the icons shrink back from where the pointer was
-            onHoveredChanged: if (!hovered) hideDelay.restart()
+            onHoveredChanged: if (!hovered && !win.launcherBusy) hideDelay.restart()
         }
 
         // right-click menu: the same one as the bar's window title
@@ -164,6 +185,12 @@ Variants {
             id: menu
             window: win
             side: win.edge
+        }
+
+        // Give the pointer time to enter the restored dock even at zero hide delay.
+        Timer {
+            id: restoreDelay
+            interval: Theme.motionDuration("enter", "dock") + Math.max(100, win.cfg.hideDelay)
         }
 
         Timer {
@@ -174,32 +201,47 @@ Variants {
         Rectangle {
             id: dock
 
-            property real shift: win.revealed ? 0 : win.thickness + win.margin * 2
-            Behavior on shift { Anim { motionRole: win.revealed ? "enter" : "exit"; area: "dock" } }
+            readonly property string edge: win.edge
+            readonly property bool alongTop: !win.vertical
+            readonly property int fillet: Math.min(Math.round(32 * Theme.scale * win.cfg.roundness), Math.floor(win.thickness / 2))
+            RevealProgress {
+                id: slide
+                shown: win.revealed
+                area: "dock"
+                enterOnCreation: true
+            }
+            readonly property real progress: slide.v * SessionFx.revealDock
+            readonly property real shift: Theme.spatialMotion("dock") ? (1 - progress) * (win.thickness + win.margin) : 0
 
             // x / y rather than anchors (see the hit area)
             x: win.edge === "left" ? win.margin : win.edge === "right" ? parent.width - width - win.margin : (parent.width - width) / 2
-            y: win.edge === "bottom" ? parent.height - height - win.margin : (parent.height - height) / 2
-            // after logging in it slides up from the edge (SessionFx.revealDock)
-            readonly property real loginShift: (1 - SessionFx.revealDock) * (win.thickness + win.margin * 2 + 12)
-            opacity: SessionFx.revealDock
+            y: win.atTop ? win.margin : win.edge === "bottom" ? parent.height - height - win.margin : (parent.height - height) / 2
+            opacity: Math.min(1, progress * 1.6)
             transform: Translate {
-                x: win.edge === "left" ? -(dock.shift + dock.loginShift) : win.edge === "right" ? dock.shift + dock.loginShift : 0
-                y: win.edge === "bottom" ? dock.shift + dock.loginShift : 0
+                x: win.edge === "left" ? -dock.shift : win.edge === "right" ? dock.shift : 0
+                y: win.atTop ? -dock.shift : win.edge === "bottom" ? dock.shift : 0
             }
-            visible: win.ids.length > 0
+            visible: win.ids.length > 0 && progress > 0
             // Unity: the whole edge
             width: win.vertical ? win.thickness : win.unity ? parent.width : row.width + win.pad * 2
             height: win.vertical ? (win.unity ? parent.height : row.height + win.pad * 2) : win.thickness
             radius: win.unity ? 0 : Math.min(Theme.rXl * win.cfg.roundness, win.thickness / 2)
-            color: win.unity ? win.unityBg : Qt.rgba(Theme.panelBg.r, Theme.panelBg.g, Theme.panelBg.b, Theme.panelBg.a * win.cfg.opacity)
-            border.width: win.cfg.border && !win.unity ? 1 : 0
+            topLeftRadius: win.attached && (win.atTop || edge === "left") ? 0 : radius
+            topRightRadius: win.attached && (win.atTop || edge === "right") ? 0 : radius
+            bottomLeftRadius: win.attached && (edge === "bottom" || edge === "left") ? 0 : radius
+            bottomRightRadius: win.attached && (edge === "bottom" || edge === "right") ? 0 : radius
+            readonly property color background: win.attached ? Theme.barBg : Theme.panelBg
+            color: win.unity ? win.unityBg : Theme.alpha(background, background.a * win.cfg.opacity)
+            border.width: win.cfg.border && !win.unity && !win.attached ? 1 : 0
             border.color: Theme.alpha(Theme.border, 0.6 * win.cfg.opacity)
+            FrameFillet { host: dock; visible: win.attached && dock.fillet > 0; first: true }
+            FrameFillet { host: dock; visible: win.attached && dock.fillet > 0; first: false }
+
             // Unity: a faint line where the launcher meets the desktop
             Rectangle {
                 visible: win.unity
                 x: win.edge === "left" ? parent.width - 1 : 0
-                y: 0
+                y: win.atTop ? parent.height - 1 : 0
                 width: win.vertical ? 1 : parent.width
                 height: win.vertical ? parent.height : 1
                 color: Qt.rgba(1, 1, 1, 0.12)
@@ -207,20 +249,20 @@ Variants {
 
             // eases when apps come and go; while magnifying it follows the icons
             // directly, which already animate, so it never lags behind them
-            Behavior on width { enabled: !win.vertical && !win.magnifying; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
-            Behavior on height { enabled: win.vertical && !win.magnifying; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
+            Behavior on width { enabled: !win.vertical && !win.magnifying; Anim { area: "dock"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
+            Behavior on height { enabled: win.vertical && !win.magnifying; Anim { area: "dock"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
 
             Grid {
                 id: row
                 columns: win.vertical ? 1 : Math.max(1, win.ids.length)
                 spacing: win.spacing
                 // icons grow away from the screen edge
-                verticalItemAlignment: Grid.AlignBottom
+                verticalItemAlignment: win.atTop ? Grid.AlignTop : Grid.AlignBottom
                 horizontalItemAlignment: win.edge === "right" ? Grid.AlignRight : Grid.AlignLeft
                 // x / y rather than anchors (see the hit area): the icons sit on the dock's edge side
                 // (Unity: from the start of the edge, not centered)
-                x: win.edge === "left" ? win.pad : win.edge === "right" ? parent.width - width - win.pad : win.unity ? win.pad : (parent.width - width) / 2
-                y: win.edge === "bottom" ? parent.height - height - win.pad : win.unity ? win.pad : (parent.height - height) / 2
+                x: win.edge === "left" ? win.pad : win.edge === "right" ? parent.width - width - win.pad : win.unity && !win.atTop ? win.pad : (parent.width - width) / 2
+                y: win.atTop ? win.pad : win.edge === "bottom" ? parent.height - height - win.pad : win.unity ? win.pad : (parent.height - height) / 2
 
                 Repeater {
                     // ScriptModel diffs by value, so unchanged ids keep their delegates
@@ -238,7 +280,13 @@ Variants {
                         readonly property var windows: sep || part ? [] : win.myWindows.filter(w => (w.app_id || "").toLowerCase() === modelData.toLowerCase())
                         readonly property bool focused: windows.some(w => w.id === Niri.activeWindowId)
                         readonly property real center: win.restStart + (win.restStarts[index] ?? 0) + win.iconSize / 2
-                        readonly property real mag: !sep && !part && win.magnifying ? Math.max(0, 1 - Math.abs(win.mouse - center) / (win.iconSize * 2.2)) : 0
+                        // A raised cosine flattens at the center and both ends of the zoom.
+                        readonly property real mag: {
+                            if (sep || part || !win.magnifying)
+                                return 0;
+                            const distance = Math.abs(win.mouse - center) / (win.iconSize * 2.2);
+                            return distance < 1 ? (1 + Math.cos(Math.PI * distance)) / 2 : 0;
+                        }
                         readonly property real size: win.iconSize * (1 + win.zoom * mag * win.hoverAmt)
                         property int cycle: 0
 
@@ -257,7 +305,7 @@ Variants {
                             border.width: 1
                             border.color: Qt.rgba(1, 1, 1, 0.3)
                             scale: dashArea.pressed ? 0.92 : 1
-                            Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }
+                            Behavior on scale { Anim { area: "dock"; easing.bezierCurve: Theme.curves.springFast } }
                             FIcon {
                                 anchors.centerIn: parent
                                 icon: (Settings.data.bar.startIcon || "apps") === "flamenco" ? "local_fire_department" : "apps"
@@ -280,9 +328,9 @@ Variants {
                             anchors.fill: parent
                             radius: Theme.buttonRadius(width, height)
                             color: partArea.containsMouse ? Theme.alpha(Theme.text, 0.14) : app.part === "launcher" ? "transparent" : Theme.alpha(Theme.text, 0.07)
-                            Behavior on color { CAnim {} }
+                            Behavior on color { CAnim { area: "dock" } }
                             scale: partArea.pressed && Theme.spatialMotion("dock") ? 0.97 : 1
-                            Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }
+                            Behavior on scale { Anim { area: "dock"; easing.bezierCurve: Theme.curves.springFast } }
                             FIcon {
                                 visible: app.part === "launcher" || app.part === "overview"
                                 anchors.centerIn: parent
@@ -337,6 +385,7 @@ Variants {
 
                         // Unity: the tile behind the icon, lit in the icon's own color (dimmer when it isn't running)
                         Rectangle {
+                            id: unityTile
                             visible: win.unity && !app.sep && !app.part
                             anchors.fill: parent
                             radius: Math.round(width * 0.16)
@@ -353,12 +402,12 @@ Variants {
                                 return best ? Qt.hsva(best.hsvHue < 0 ? 0 : best.hsvHue, Math.min(0.8, best.hsvSaturation), 0.62, 1) : Theme.mix(Theme.surfaceHigh, Theme.accent2, 0.3);
                             }
                             gradient: Gradient {
-                                GradientStop { position: 0; color: Theme.alpha(Qt.lighter(parent.lit, 1.25), app.windows.length ? 0.95 : 0.55) }
-                                GradientStop { position: 1; color: Theme.alpha(parent.lit, app.windows.length ? 0.9 : 0.45) }
+                                GradientStop { position: 0; color: Theme.alpha(Qt.lighter(unityTile.lit, 1.25), app.windows.length ? 0.95 : 0.55) }
+                                GradientStop { position: 1; color: Theme.alpha(unityTile.lit, app.windows.length ? 0.9 : 0.45) }
                             }
                             border.width: 1
                             border.color: Qt.rgba(1, 1, 1, area.containsMouse ? 0.5 : 0.22)
-                            Behavior on border.color { CAnim {} }
+                            Behavior on border.color { CAnim { area: "dock" } }
                         }
                         ColorQuantizer {
                             id: tint
@@ -375,7 +424,7 @@ Variants {
                             implicitSize: win.iconSize * (1 + win.zoom)
                             name: app.entry?.icon ?? app.modelData
                             scale: area.pressed ? 0.85 : 1
-                            Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }
+                            Behavior on scale { Anim { area: "dock"; easing.bezierCurve: Theme.curves.springFast } }
                             // tinted toward the accent (Settings → Dock → Tint icons)
                             layer.enabled: (win.cfg.tint ?? 0) > 0
                             layer.effect: MultiEffect {
@@ -390,13 +439,13 @@ Variants {
                             readonly property real len: dot ? (app.windows.length > 0 ? 5 : 0) : app.focused ? 16 : app.windows.length > 0 ? 6 : 0
                             visible: !app.sep && !app.part && win.cfg.indicator !== "none" && win.cfg.indicator !== "count" && !win.unity
                             x: win.edge === "left" ? -width - 2 : win.edge === "right" ? parent.width + 2 : (parent.width - width) / 2
-                            y: win.edge === "bottom" ? parent.height + 2 : (parent.height - height) / 2
+                            y: win.atTop ? -height - 2 : win.edge === "bottom" ? parent.height + 2 : (parent.height - height) / 2
                             width: win.vertical ? (dot ? len : 4) : len
                             height: win.vertical ? len : (dot ? len : 4)
                             radius: Math.min(width, height) / 2
                             color: app.focused ? Theme.accent : Theme.textDim
-                            Behavior on width { Anim { easing.bezierCurve: Theme.curves.spring } }
-                            Behavior on height { Anim { easing.bezierCurve: Theme.curves.spring } }
+                            Behavior on width { Anim { area: "dock"; easing.bezierCurve: Theme.curves.spring } }
+                            Behavior on height { Anim { area: "dock"; easing.bezierCurve: Theme.curves.spring } }
                         }
 
                         // count: a dot per window (up to four), on the screen-edge side
@@ -405,7 +454,7 @@ Variants {
                             columns: win.vertical ? 1 : 4
                             spacing: 3
                             x: win.edge === "left" ? -width - 3 : win.edge === "right" ? parent.width + 3 : (parent.width - width) / 2
-                            y: win.edge === "bottom" ? parent.height + 2 : (parent.height - height) / 2
+                            y: win.atTop ? -height - 2 : win.edge === "bottom" ? parent.height + 2 : (parent.height - height) / 2
                             Repeater {
                                 model: Math.min(4, app.windows.length)
                                 Rectangle {
@@ -431,30 +480,30 @@ Variants {
                         Row {
                             visible: win.unity && !win.vertical && app.windows.length > 0
                             x: (parent.width - width) / 2
-                            y: parent.height + win.pad - height
+                            y: win.atTop ? -win.pad : parent.height + win.pad - height
                             spacing: 0
                             Repeater {
                                 model: Math.min(3, app.windows.length)
-                                Text { text: "▴"; color: "#ffffff"; font.pixelSize: 9 }
+                                Text { text: win.atTop ? "▾" : "▴"; color: "#ffffff"; font.pixelSize: 9 }
                             }
                         }
                         Text {
                             visible: win.unity && app.focused
-                            text: win.edge === "left" ? "◂" : win.edge === "right" ? "▸" : "▾"
+                            text: win.edge === "left" ? "◂" : win.edge === "right" ? "▸" : win.atTop ? "▴" : "▾"
                             color: "#ffffff"
                             font.pixelSize: 12
                             x: win.edge === "left" ? parent.width + win.pad - width : win.edge === "right" ? -win.pad : (parent.width - width) / 2
-                            y: win.edge === "bottom" ? -win.pad : (parent.height - height) / 2
+                            y: win.atTop ? parent.height + win.pad - height : win.edge === "bottom" ? -win.pad : (parent.height - height) / 2
                         }
 
                         // the app's name, on the side away from the edge
                         Rectangle {
                             visible: win.cfg.labels && !app.sep && !app.part && area.containsMouse
                             x: win.edge === "left" ? parent.width + 8 : win.edge === "right" ? -width - 8 : (parent.width - width) / 2
-                            y: win.edge === "bottom" ? -height - 8 : (parent.height - height) / 2
+                            y: win.atTop ? parent.height + 8 : win.edge === "bottom" ? -height - 8 : (parent.height - height) / 2
                             width: label.implicitWidth + 20
                             height: label.implicitHeight + 10
-                            radius: height / 2
+                            radius: Theme.rMd
                             color: Theme.panelBg
                             border.width: 1
                             border.color: Theme.alpha(Theme.border, 0.6)

@@ -24,7 +24,7 @@ Variants {
         onTChanged: if (t) shown = t
 
         screen: modelData
-        visible: here && (t !== null || fade.running)
+        visible: here && (t !== null || fade.v > 0)
         color: "transparent"
         anchors {
             top: win.pos === "top-center"
@@ -40,20 +40,20 @@ Variants {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region {}
 
+        RevealProgress { id: fade; shown: !!win.t; area: "notifications" }
+
         Rectangle {
             id: pill
             anchors.centerIn: parent
             height: row.implicitHeight + 20
             width: row.implicitWidth + 36
-            radius: height / 2
+            radius: Theme.rLg
             color: Theme.popupBg
             border.width: 1
             border.color: Theme.alpha(Theme.border, 0.6)
-            opacity: win.t ? 1 : 0
-            scale: win.t || !Theme.spatialMotion("notifications") ? 1 : 0.96
-            Behavior on opacity { Anim { id: fade; motionRole: win.t ? "enter" : "exit"; area: "notifications" } }
-            Behavior on scale { Anim { motionRole: win.t ? "enter" : "exit"; area: "notifications" } }
-            Behavior on width { Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
+            opacity: fade.v
+            scale: Theme.spatialMotion("notifications") ? 0.96 + 0.04 * fade.v : 1
+            Behavior on width { Anim { area: "notifications"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
 
             RowLayout {
                 id: row

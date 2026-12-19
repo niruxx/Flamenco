@@ -12,7 +12,7 @@ Rectangle {
     property string barSide: ""                // start | center | end: panels opened from here open on that side
     property var registry: ({})
     property bool islands: false
-    property bool pills: false                 // framed bar: a rounder, lighter pill inside the bar, lifting on hover
+    property bool pills: false                 // framed bar: a lighter group inside the bar, lifting on hover
     property bool vertical: false
     property int level: 0                      // bar compaction level, passed to widgets
     readonly property real size: vertical ? height : width
@@ -25,8 +25,8 @@ Rectangle {
     implicitHeight: vertical ? grid.implicitHeight + pad * 2 : cross
     width: implicitWidth
     height: implicitHeight
-    // nested rounding: a pill is fully round; an island takes the bar's radius
-    radius: pills ? cross / 2 : islands ? Math.min(Theme.barRadius, cross / 2) : 0
+    // nested rounding: an island takes the bar's radius
+    radius: pills ? Theme.rLg : islands ? Math.min(Theme.barRadius, cross / 2) : 0
     color: pills ? Theme.mix(Theme.surfaceHigh, Theme.surfaceHighest, pillHover.hovered ? 0.6 : 0) : islands ? Theme.barBg : "transparent"
     border.width: pills ? 1 : islands && (Settings.data.bar.border ?? false) ? 1 : 0
     border.color: pills ? Theme.alpha(Theme.text, pillHover.hovered ? 0.1 : 0.04) : Theme.alpha(Theme.border, 0.7)
@@ -36,6 +36,15 @@ Rectangle {
 
     Behavior on implicitWidth { enabled: !sec.vertical; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
     Behavior on implicitHeight { enabled: sec.vertical; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
+    Rectangle {
+        visible: sec.barSide === "end" && Theme.barPos === "top" && !sec.islands && !sec.pills
+        anchors.centerIn: parent
+        width: grid.width
+        height: Theme.barItem - 2
+        radius: Theme.rLg
+        color: Theme.alpha(Theme.text, 0.06)
+    }
+
     GridLayout {
         id: grid
         anchors.centerIn: parent

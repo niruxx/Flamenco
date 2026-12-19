@@ -25,6 +25,7 @@ LazyLoader {
             { id: "welcome", icon: "waving_hand", label: I18n.tr("Welcome"), comp: welcomeC },
             { id: "displays", icon: "monitor", label: I18n.tr("Displays"), comp: displaysC },
             { id: "look", icon: "palette", label: I18n.tr("Look & colors"), comp: lookC },
+            { id: "desktop", icon: "desktop_windows", label: I18n.tr("Desktop preferences"), comp: desktopC },
             { id: "apps", icon: "format_paint", label: I18n.tr("Icons & cursors"), comp: appsC },
             { id: "wallpaper", icon: "wallpaper", label: I18n.tr("Wallpaper"), comp: wallpaperC },
             { id: "sound", icon: "volume_up", label: I18n.tr("Sound"), comp: soundC },
@@ -34,7 +35,7 @@ LazyLoader {
             { id: "done", icon: "celebration", label: I18n.tr("All set"), comp: doneC }
         ]
         property int index: 0
-        property int furthest: 0
+        property var visitedSteps: [0]
         property int dir: 1
         readonly property bool last: index === steps.length - 1
 
@@ -42,10 +43,12 @@ LazyLoader {
             i = Math.max(0, Math.min(steps.length - 1, i));
             dir = i >= index ? 1 : -1;
             index = i;
-            furthest = Math.max(furthest, i);
+            if (!visitedSteps.includes(i))
+                visitedSteps = visitedSteps.concat(i);
         }
         function finish(playWelcome) {
             Settings.data.general.setupDone = true;
+            Settings.flushChanges();
             Panels.setupOpen = false;
             if (playWelcome)
                 SessionFx.playIntro(true);
@@ -53,13 +56,14 @@ LazyLoader {
 
         Component { id: displaysC; DisplaysPage {} }
         Component { id: lookC; AppearancePage {} }
+        Component { id: desktopC; DesktopStep {} }
         Component { id: appsC; AppThemingPage {} }
         Component { id: wallpaperC; WallpaperPage {} }
         Component { id: soundC; SoundPage {} }
         Component { id: btC; BluetoothStep {} }
         Component { id: sharingC; ScreenSharingPage {} }
         Component { id: keyringC; KeyringPage {} }
-        Component { id: welcomeC; WelcomeStep { steps: win.steps; onStart: win.go(1) } }
+        Component { id: welcomeC; WelcomeStep { steps: win.steps; onSelectStep: i => win.go(i) } }
         Component { id: doneC; DoneStep { onFinish: win.finish(true) } }
 
         RowLayout {
@@ -71,7 +75,11 @@ LazyLoader {
                 id: railBg
                 Layout.fillHeight: true
                 Layout.preferredWidth: 250
-                color: Theme.surface
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Theme.mix(Theme.surface, Theme.accent, 0.12) }
+                    GradientStop { position: 0.6; color: Theme.surface }
+                    GradientStop { position: 1; color: Theme.bg }
+                }
 
                 DragHandler {
                     target: null
@@ -109,12 +117,13 @@ LazyLoader {
 
                     Item {
                         Layout.fillWidth: true
-                        implicitHeight: rail.implicitHeight
+                        Layout.fillHeight: true
+                        readonly property int rowHeight: Math.max(24, Math.min(40, Math.floor(height / win.steps.length)))
 
                         Rectangle {
                             width: parent.width
-                            height: 38
-                            y: win.index * 40
+                            height: rail.parent.rowHeight - 2
+                            y: win.index * rail.parent.rowHeight
                             radius: Theme.rMd
                             color: Theme.accent
                             Behavior on y { Anim { duration: Theme.durLong; easing.bezierCurve: Theme.curves.spring } }
@@ -130,9 +139,9 @@ LazyLoader {
                                     required property var modelData
                                     required property int index
                                     readonly property bool cur: win.index === index
-                                    readonly property bool visited: index <= win.furthest && !cur
+                                    readonly property bool visited: win.visitedSteps.includes(index) && !cur
                                     width: rail.width
-                                    height: 38
+                                    height: rail.parent.rowHeight - 2
 
                                     RowLayout {
                                         anchors.fill: parent
@@ -143,14 +152,14 @@ LazyLoader {
                                             icon: visited && !cur ? "check_circle" : modelData.icon
                                             fill: cur || visited ? 1 : 0
                                             size: 18
-                                            color: cur ? Theme.onAccent : visited ? Theme.success : Theme.textDim
+                                            color: cur ? Theme.onAccent : visited ? Theme.accent : Theme.textDim
                                         }
                                         FText {
                                             Layout.fillWidth: true
                                             text: modelData.label
                                             elide: Text.ElideRight
                                             font.weight: cur ? Font.Bold : Font.Normal
-                                            color: cur ? Theme.onAccent : index <= win.furthest ? Theme.text : Theme.textDim
+                                            color: cur ? Theme.onAccent : visited ? Theme.text : Theme.textDim
                                         }
                                     }
                                     StateLayer {
@@ -163,7 +172,6 @@ LazyLoader {
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
 
                     FButton {
                         Layout.fillWidth: true

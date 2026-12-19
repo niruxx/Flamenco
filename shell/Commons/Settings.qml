@@ -175,7 +175,6 @@ Singleton {
                 property string startIcon: LayoutPresets.flamenco.bar.startIcon ?? LayoutPresets.barDefaults.startIcon  // apps | distro | flamenco | custom
                 property string startCustom: ""       // custom: a Material Symbols name, or a picture file
                 property string startLabel: LayoutPresets.barDefaults.startLabel  // text beside the icon, e.g. "Start"
-                property string startAction: LayoutPresets.barDefaults.startAction  // launcher | startmenu
                 // Widget order for the default Flamenco layout
                 property var left: LayoutPresets.flamenco.bar.left.slice()
                 property var center: LayoutPresets.flamenco.bar.center.slice()
@@ -190,13 +189,14 @@ Singleton {
                 property bool autoHide: true
                 property bool magnify: true
                 property bool showRunning: true       // also show running apps that aren't pinned
-                property int revealSize: 6            // px of the bottom edge that reveals an auto-hidden dock
+                property int revealSize: 6            // px of the dock edge that reveals an auto-hidden dock
                 property int iconSize: 48
                 property var pinned: ["firefox", "org.kde.dolphin", "kitty"]
-                property string position: "bottom"   // bottom | left | right
+                property string position: "bottom"   // top | bottom | left | right
                 property string screen: ""           // output name; "" = every screen
                 property real zoom: 0.5              // magnification: how much bigger the icon under the pointer gets
                 property int spacing: 6              // px between icons
+                property bool attachToFrame: true
                 property int margin: 8               // px between the dock and the screen edge
                 property int hideDelay: 450          // ms an auto-hidden dock stays after the pointer leaves
                 property real opacity: 1.0           // background opacity (on top of the panel opacity)
@@ -907,8 +907,6 @@ Singleton {
             // The Flamenco overview was removed; retain tap-Super-to-launcher behaviour.
             adapter.launcher.superKeyAction = adapter.overview?.superKeyAction === "off" ? "off" : "launcher";
             adapter.launcher.superHold = adapter.overview?.superHold || 0.6;
-            if (["auto", "overview"].includes(adapter.bar.startAction))
-                adapter.bar.startAction = "launcher";
         }
         if (v < 17) {
             const a = adapter.appearance;

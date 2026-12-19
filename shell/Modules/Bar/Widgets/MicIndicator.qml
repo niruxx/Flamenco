@@ -131,7 +131,7 @@ Item {
         anchors.centerIn: parent
         height: Math.round(Theme.barItem * 0.78)
         width: Math.min(180, row.implicitWidth + height * 0.7)
-        radius: height / 2
+        radius: Theme.rMd
         color: root.look === "pill" ? Theme.alpha(root.tone, root.live || Audio.micMuted ? 0.2 : 0.1) : "transparent"
         border.width: root.look === "text" ? 1 : 0
         border.color: root.tone

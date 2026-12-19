@@ -52,7 +52,7 @@ FCard {
             Layout.fillWidth: true
             visible: Audio.streamGroups.length > 0
             implicitHeight: 40
-            radius: root.cards ? 20 : Theme.rMd
+            radius: root.cards ? Theme.rLg : Theme.rMd
             color: Theme.alpha(Theme.text, 0.05)
             RowLayout {
                 anchors.fill: parent

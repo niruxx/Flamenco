@@ -39,6 +39,7 @@ PanelWindow {
     default property alias content: inner.data
 
     readonly property bool shouldShow: Panels.current === name && Panels.screen === modelData.name
+    property bool entranceReady: true
     readonly property real progress: progressAnim.v
 
     function resetScroll() { scroller.contentY = scroller.originY; }
@@ -54,12 +55,12 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "flamenco-" + name
 
-        // animated value lives on an Item: Behaviors on the window itself crash Qt 6.12
-        Item {
-            id: progressAnim
-            property real v: shouldShow ? 1 : 0
-            Behavior on v { Anim { motionRole: root.shouldShow ? "enter" : "exit"; area: root.motionArea; duration: root.effect === "none" ? 0 : Theme.motionDuration(motionRole, area) } }
-        }
+    RevealProgress {
+        id: progressAnim
+        shown: root.shouldShow && root.entranceReady
+        area: root.motionArea
+        animate: root.effect !== "none"
+    }
     WlrLayershell.keyboardFocus: shouldShow ? (exclusiveKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand) : WlrKeyboardFocus.None
 
     // where it was opened from (see Panels.noteOrigin), kept while it closes
@@ -133,7 +134,7 @@ PanelWindow {
             : edge === "left" || edge === "right" ? alongY
             : edge === "bottom" ? parent.height - height - Theme.edge - root.barClearance : Theme.edge + root.barClearance
 
-        radius: root.bottomDrawer ? fillet : Theme.rXl
+        radius: Theme.rXl
         // square where it meets the bar
         topLeftRadius: blend && (edge === "top" || edge === "left") ? 0 : card.radius
         topRightRadius: blend && (edge === "top" || edge === "right") ? 0 : card.radius
@@ -159,8 +160,8 @@ PanelWindow {
         }
 
         // the concave joins on either side of a blended card
-        Fillet { host: card; visible: card.blend; first: true }
-        Fillet { host: card; visible: card.blend; first: false }
+        FrameFillet { host: card; visible: card.blend; first: true }
+        FrameFillet { host: card; visible: card.blend; first: false }
 
         layer.enabled: Settings.data.appearance.shadows && !card.blend
         layer.effect: MultiEffect {
@@ -193,55 +194,6 @@ PanelWindow {
                 height: Math.max(implicitHeight, root.minPanelHeight > 0 ? root.minPanelHeight - root.cardPadding * 2 : 0)
                 implicitHeight: children.length > 0 ? children[0].implicitHeight : 0
             }
-        }
-    }
-
-    // A square of the bar's color with a quarter circle cut out, filling the
-    // corner between the bar and one side of a blended card.
-    component Fillet: Canvas {
-        id: f
-        required property var host     // the card (inline components can't see this file's ids)
-        property bool first: true      // left (or top, on a side bar) of the card
-        readonly property int r: f.host.fillet
-        readonly property string edge: f.host.edge
-        readonly property color fill: Theme.barBg
-        width: r
-        height: r
-        x: f.host.alongTop ? (first ? -r : f.host.width) : (edge === "left" ? 0 : f.host.width - r)
-        y: f.host.alongTop ? (edge === "top" ? 0 : f.host.height - r) : (first ? -r : f.host.height)
-        // the cut-out circle's center: the corner of this square away from the bar and the card
-        readonly property point hole: f.host.alongTop
-            ? Qt.point(first ? 0 : r, edge === "top" ? r : 0)
-            : Qt.point(edge === "left" ? r : 0, first ? 0 : r)
-        onFillChanged: requestPaint()
-        onHoleChanged: requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
-        onRChanged: requestPaint()
-        // draw the curved shape itself (no erasing): from the square's corner next
-        // to the hole, across its far corner, to the other side, and back along
-        // the quarter circle around the hole
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            const r = f.r, h = f.hole;
-            const a = Qt.point(r - h.x, h.y);          // beside the hole, along x
-            const o = Qt.point(r - h.x, r - h.y);      // the far corner
-            const b = Qt.point(h.x, r - h.y);          // beside the hole, along y
-            const angA = Math.atan2(a.y - h.y, a.x - h.x);
-            const angB = Math.atan2(b.y - h.y, b.x - h.x);
-            let sweep = angA - angB;
-            while (sweep > Math.PI)
-                sweep -= 2 * Math.PI;
-            while (sweep <= -Math.PI)
-                sweep += 2 * Math.PI;
-            ctx.fillStyle = f.fill;
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(o.x, o.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.arc(h.x, h.y, r, angB, angA, sweep < 0);
-            ctx.closePath();
-            ctx.fill();
         }
     }
 }

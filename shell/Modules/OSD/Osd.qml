@@ -66,12 +66,7 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "flamenco-osd"
 
-        // animated value lives on an Item: Behaviors on the window itself crash Qt 6.12
-        Item {
-            id: pAnim
-            property real v: root.shown && here ? 1 : 0
-            Behavior on v { Anim { motionRole: root.shown && win.here ? "enter" : "exit"; area: "panels" } }
-        }
+            RevealProgress { id: pAnim; shown: root.shown && win.here; area: "panels" }
             mask: Region {}
 
             Rectangle {
@@ -80,7 +75,7 @@ Scope {
                 y: Settings.data.osd.position === "top" ? 12 : parent.height - height - 12
                 width: 300
                 height: 58
-                radius: height / 2
+                radius: Theme.rLg
                 color: Theme.popupBg
                 border.width: 1
                 border.color: Theme.alpha(Theme.border, 0.6)

@@ -1,88 +1,93 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
-import qs.Services
 import qs.Widgets
 
-Item {
+FScroll {
     id: root
-    property var steps: []
-    signal start
+    required property var steps
+    signal selectStep(int step)
+    contentHeight: body.implicitHeight + Theme.sp6 * 2
 
     ColumnLayout {
-        anchors.centerIn: parent
-        width: Math.min(560, parent.width - 80)
+        id: body
+        width: Math.min(600, root.width - root.gutter - Theme.sp5 * 2)
+        x: (root.width - root.gutter - width) / 2
+        y: Math.max(Theme.sp6, (root.height - implicitHeight) / 2)
         spacing: Theme.sp4
 
-        // animated badge
         Rectangle {
-            id: badge
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 104
-            Layout.preferredHeight: 104
-            radius: Theme.rXl * 1.3
+            Layout.fillWidth: true
+            Layout.preferredHeight: 166
+            radius: Theme.rXl
             gradient: Gradient {
-                GradientStop { position: 0; color: Theme.accent }
-                GradientStop { position: 1; color: Theme.accent2 }
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.surface }
+                GradientStop { position: 0.5; color: Theme.accentContainer }
+                GradientStop { position: 1; color: Theme.surface }
             }
-            scale: 0.6
-            Component.onCompleted: scale = 1
-            Behavior on scale { Anim { duration: Theme.durXl; easing.bezierCurve: Theme.curves.spring } }
-            FIcon { anchors.centerIn: parent; icon: "local_fire_department"; size: 60; fill: 1; color: Theme.onAccent }
-
-            SequentialAnimation on rotation {
-                running: Theme.speed > 0
-                loops: Animation.Infinite
-                NumberAnimation { to: 4; duration: 1600; easing.type: Easing.InOutSine }
-                NumberAnimation { to: -4; duration: 1600; easing.type: Easing.InOutSine }
+            Repeater {
+                model: 4
+                Rectangle {
+                    required property int index
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width - 16, 136 + index * 100)
+                    height: 90 + index * 20
+                    radius: height / 2
+                    color: "transparent"
+                    border.color: Theme.alpha(Theme.accent, 0.5 - index * 0.11)
+                }
+            }
+            Rectangle {
+                anchors.centerIn: parent
+                width: 82
+                height: width
+                radius: width / 2
+                color: Theme.accent
+                FIcon { anchors.centerIn: parent; icon: "local_fire_department"; size: 52; fill: 1; color: Theme.onAccent }
             }
         }
 
         FText {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: I18n.tr("Let's get you set up")
+            text: I18n.tr("Welcome to Flamenco")
             font.pixelSize: Theme.fsXxl
             font.weight: Font.Bold
+            wrapMode: Text.Wrap
         }
         FText {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             dim: true
-            text: I18n.tr("A few quick steps to make Flamenco yours. Every change applies right away, and you can skip anything. Running on ") + (Niri.hyprland ? I18n.tr("Hyprland") : "niri") + "."
+            text: I18n.tr("Follow the steps or jump straight to a setting. Changes apply immediately and you can adjust them later in Settings.")
         }
-
-        Flow {
-            Layout.fillWidth: true
-            Layout.topMargin: Theme.sp2
-            spacing: 8
-            Repeater {
-                model: root.steps.slice(1, -1)
-                Rectangle {
-                    required property var modelData
-                    width: chip.implicitWidth + 24
-                    height: 34
-                    radius: 17
-                    color: Theme.surfaceHigh
-                    Row {
-                        id: chip
-                        anchors.centerIn: parent
-                        spacing: 6
-                        FIcon { icon: modelData.icon; size: 16; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-                        FText { text: modelData.label; font.pixelSize: Theme.fsSm; anchors.verticalCenter: parent.verticalCenter }
-                    }
-                }
-            }
-        }
-
         FButton {
             Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: Theme.sp4
-            implicitHeight: 44
             text: I18n.tr("Get started")
             icon: "arrow_forward"
-            onClicked: root.start()
+            onClicked: root.selectStep(1)
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.sp3
+            columns: body.width >= 520 * Theme.scale ? 3 : body.width >= 360 * Theme.scale ? 2 : 1
+            rowSpacing: Theme.sp2
+            columnSpacing: Theme.sp2
+            Repeater {
+                model: root.steps.slice(1, -1)
+                FButton {
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    text: modelData.id === "desktop" ? I18n.tr("Desktop") : modelData.id === "sharing" ? I18n.tr("Sharing") : modelData.label
+                    icon: modelData.icon
+                    variant: "tonal"
+                    onClicked: root.selectStep(index + 1)
+                }
+            }
         }
     }
 }

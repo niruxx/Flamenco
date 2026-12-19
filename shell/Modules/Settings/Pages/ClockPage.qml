@@ -20,7 +20,17 @@ CompactPage {
     Group {
         pane: "clock"
         title: I18n.tr("Clock")
-        SwitchRow { title: I18n.tr("24-hour time"); icon: "schedule"; target: Settings.data.general; key: "use24h" }
+        ChoiceRow {
+            title: I18n.tr("Time format")
+            icon: "schedule"
+            target: Settings.data.general
+            key: "use24h"
+            segWidth: 155
+            options: [
+                { value: false, label: I18n.tr("12-hour (standard)") },
+                { value: true, label: I18n.tr("24-hour (military)") }
+            ]
+        }
         SwitchRow { title: I18n.tr("Show seconds"); icon: "timer"; target: Settings.data.general; key: "showSeconds" }
     }
 
