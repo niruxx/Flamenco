@@ -3,7 +3,7 @@
 # Builds from this local checkout:  cd packaging/arch && makepkg -si
 pkgname=flamenco-shell
 pkgver=0.62.0
-pkgrel=62
+pkgrel=68
 pkgdesc="Quickshell desktop shell for niri, with Qt and GTK app theming"
 arch=('any')
 url="https://github.com/niruxx/flamenco-shell"
@@ -48,7 +48,9 @@ optdepends=(
     'ufw: firewall (or firewalld)'
     'sound-theme-freedesktop: default sound theme'
     'adw-gtk-theme: libadwaita look for GTK 3 apps'
-    'power-profiles-daemon: power profile tile'
+    'power-profiles-daemon: power profiles as an alternative to TuneD'
+    'tuned: native TuneD power profiles'
+    'tuned-ppd: optional power profile bridge for TuneD'
     'upower: battery status'
     'bluez: Bluetooth'
     'bluez-utils: Bluetooth scanning and pairing (bluetoothctl)'

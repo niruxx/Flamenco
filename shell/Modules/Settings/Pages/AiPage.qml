@@ -25,15 +25,15 @@ CompactPage {
     Group {
         pane: "assistant"
         title: I18n.tr("Assistant")
-        SwitchRow { title: I18n.tr("Assistant"); subtitle: I18n.tr("Adds an Assistant button you can put in the bar, and a shortcut (Settings → Keyboard → Flamenco functions)"); icon: "auto_awesome"; target: page.a; key: "enabled" }
+        SwitchRow { title: I18n.tr("Assistant"); subtitle: I18n.tr("Shows the AI assistant at the right end of the bar unless you placed it elsewhere."); icon: "auto_awesome"; target: page.a; key: "enabled" }
         SettingRow {
             title: I18n.tr("Open the assistant")
-            subtitle: Ai.ready ? I18n.tr("Ready: ") + page.p.name + " · " + Ai.model : I18n.tr("Choose a provider in the Provider tab.")
+            subtitle: Ai.ready ? I18n.tr("Ready: ") + page.p.name + " · " + Ai.model : Ai.setupReason
             icon: Ai.ready ? "check_circle" : "info"
             FButton {
                 text: I18n.tr("Open")
                 variant: "tonal"
-                disabled: !Ai.ready
+                disabled: !page.a.enabled
                 onClicked: {
                     Panels.settingsOpen = false;
                     Panels.open("assistant", "");

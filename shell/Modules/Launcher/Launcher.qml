@@ -219,9 +219,12 @@ Variants {
                 backToApps();
                 return;
             }
-            if (item.kind === "desktopAction")
-                item.action.execute();
-            else if (item.kind === "app")
+            if (item.kind === "desktopAction") {
+                if (Paths.remoteActive && item.action.command?.length)
+                    Quickshell.execDetached(Paths.sessionCommand(item.action.command));
+                else
+                    item.action.execute();
+            } else if (item.kind === "app")
                 Apps.launch(item.entry);
             else if (item.kind === "window")
                 Niri.focusWindow(item.win.id);
@@ -232,9 +235,9 @@ Variants {
             } else if (item.kind === "qr") {
                 Panels.qr = term.slice(3).trim();
             } else if (item.kind === "file")
-                Quickshell.execDetached(["xdg-open", item.path]);
+                Paths.openUrl(item.path);
             else if (item.kind === "web")
-                Qt.openUrlExternally(webUrl.replace("%s", encodeURIComponent(term)));
+                Paths.openUrl(webUrl.replace("%s", encodeURIComponent(term)));
             else if (item.kind === "setting") {
                 if (item.entry.kind === "page")
                     Panels.settingsPage = item.entry.page;
@@ -259,7 +262,7 @@ Variants {
             else if (item.kind === "calc")
                 Quickshell.execDetached(["wl-copy", item.title]);
             else if (item.kind === "run")
-                Quickshell.execDetached(["sh", "-c", item.title]);
+                Quickshell.execDetached(Paths.sessionCommand(["sh", "-c", item.title]));
             else if (item.kind === "runterm")
                 Quickshell.execDetached(Paths.termHold(item.title));
             else if (item.kind === "clip")

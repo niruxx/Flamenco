@@ -83,11 +83,21 @@ Scope {
             WlrLayershell.namespace: "flamenco-frame"
             mask: Region {}
 
-            // the bands (not on the bar's side while it's there: it is that band)
+            // Layer-shell can reserve the side strips before sizing the bar.
+            // Carry them through both ends of a solid horizontal bar. Vertical
+            // bars already have full-width top and bottom strips. Keep the
+            // desktop insets for the curves and avoid double-blending alpha.
+            readonly property bool joinEnds: root.barHolds && Theme.barFlush && !Theme.barFit
+                && !Theme.barVertical && root.tone.a === 1 && !Panels.barHidden
+                && Settings.data.bar.hide === "never" && !(Settings.data.bar.hideOnOverview && Niri.overviewOpen)
+            readonly property real sideTop: joinEnds && root.barEdge === "top" ? 0 : iT
+            readonly property real sideBottom: joinEnds && root.barEdge === "bottom" ? 0 : iB
+            readonly property real sideHeight: height - sideTop - sideBottom
+
             Rectangle { visible: !(root.barEdge === "top" && root.barHolds); x: 0; y: 0; width: win.width; height: win.iT; color: root.tone }
             Rectangle { visible: !(root.barEdge === "bottom" && root.barHolds); x: 0; y: win.height - win.iB; width: win.width; height: win.iB; color: root.tone }
-            Rectangle { visible: !(root.barEdge === "left" && root.barHolds); x: 0; y: win.iT; width: win.iL; height: win.height - win.iT - win.iB; color: root.tone }
-            Rectangle { visible: !(root.barEdge === "right" && root.barHolds); x: win.width - win.iR; y: win.iT; width: win.iR; height: win.height - win.iT - win.iB; color: root.tone }
+            Rectangle { visible: !(root.barEdge === "left" && root.barHolds); x: 0; y: win.sideTop; width: win.iL; height: win.sideHeight; color: root.tone }
+            Rectangle { visible: !(root.barEdge === "right" && root.barHolds); x: win.width - win.iR; y: win.sideTop; width: win.iR; height: win.sideHeight; color: root.tone }
 
             // the rounded corners of the desktop, inside the frame
             Corner { c: root.tone; size: win.fr; x: win.iL; y: win.iT; rotation: 0 }

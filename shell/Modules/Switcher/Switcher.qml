@@ -69,12 +69,20 @@ Variants {
         }
 
         screen: modelData
-        visible: shown || p > 0.01
+        // Other outputs just catch dismissal while the keyboard is grabbed.
+        readonly property bool backdropOnly: Switcher.open && !shown
+        visible: Switcher.open || p > 0.01
+        mask: Region { item: hitArea }
+        Item {
+            id: hitArea
+            width: Switcher.open ? win.width : 0
+            height: Switcher.open ? win.height : 0
+        }
         color: "transparent"
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "flamenco-switcher"
+        WlrLayershell.namespace: backdropOnly ? "flamenco-dismiss" : "flamenco-switcher"
         WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         onShownChanged: if (shown) keys.forceActiveFocus()
@@ -93,14 +101,24 @@ Variants {
             opacity: win.p
             MouseArea {
                 anchors.fill: parent
-                onClicked: Switcher.cancel()
+                acceptedButtons: Qt.AllButtons
+                onPressed: mouse => {
+                    if (win.backdropOnly || mouse.button !== Qt.LeftButton || !sheet.contains(mapToItem(sheet, mouse.x, mouse.y)))
+                        Switcher.cancel();
+                }
+                // Let card TapHandlers finish before dismissing empty space.
+                onClicked: if (win.shown) Qt.callLater(Switcher.cancel)
             }
         }
 
         Item {
             id: keys
             focus: true
+            onActiveFocusChanged: if (win.shown && !activeFocus) Switcher.cancel()
             Keys.onPressed: event => {
+                if (!win.shown)
+                    return;
+                Switcher.activity();
                 const k = event.key;
                 // the grid moves a whole row with ↑ ↓
                 const rowStep = win.layout === "grid" ? Math.max(1, body.item?.cols ?? 1) : 1;
@@ -126,6 +144,8 @@ Variants {
             }
             // letting go of the switcher's modifier switches
             Keys.onReleased: event => {
+                if (!win.shown || event.isAutoRepeat)
+                    return;
                 if (event.key === Qt.Key_Alt || event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
                     Switcher.activate();
                     event.accepted = true;
@@ -149,6 +169,8 @@ Variants {
         // ── the sheet ──
         Rectangle {
             id: sheet
+            visible: !win.backdropOnly
+            HoverHandler { onPointChanged: if (win.shown) Switcher.activity() }
             readonly property bool carousel: win.layout === "cards"
             readonly property bool slim: win.layout === "compact"
             anchors.centerIn: parent

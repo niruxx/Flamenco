@@ -15,8 +15,10 @@
   flamenco theme PALETTE | dark | light | toggle | list
   flamenco ipc TARGET FUNCTION [ARGS...]
   flamenco apps-theme [--json SPEC | --restore]
+  flamenco remote-play on|off|status   shared Gamescope session for new applications
   flamenco game [--id APP_ID] -- COMMAND [ARGS...]   game resolution and controller profiles
   flamenco controllers list | run COMMAND [ARGS...]   SDL gamepad profiles
+  flamenco power profiles       active power profile backend (JSON)
   flamenco power logind get | apply --json SPEC | reset   lid / power-button handling
   flamenco keyring get | use gnome|kde|keepassxc|oo7|none|default
   flamenco firewall status [--json] | apply --json SPEC | load | load-firewalld
@@ -229,8 +231,17 @@ def sync_launch_environment() -> bool:
 def cmd_run(args: list[str]) -> int:
     for d in (CONFIG_DIR, STATE_DIR, XDG_CACHE / "flamenco"):
         d.mkdir(parents=True, exist_ok=True)
-    apply_sdl_wayland_environment()
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or os.environ.get("NIRI_SOCKET"):
+    remote = remote_state()
+    if remote.get("active"):
+        # A shell restart from inside Gamescope must stay on the host compositor.
+        for key, value in remote["host"].items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+    else:
+        apply_sdl_wayland_environment()
+    if not remote.get("active") and (os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or os.environ.get("NIRI_SOCKET")):
         sync_launch_environment()
     if compositor() == "hyprland":
         if hypr_lua():
@@ -1522,6 +1533,65 @@ def fmt_hypr_scale(o: dict) -> str:
     return str(int(v)) if v == int(v) else f"{v:.6f}".rstrip("0").rstrip(".")
 
 
+def edid_hdr_pq(data: bytes) -> bool | None:
+    """Read the PQ EOTF bit in a CTA HDR Static Metadata extended block."""
+    if len(data) < 128 or len(data) < 128 * (1 + data[126]):
+        return None
+    for index in range(1, data[126] + 1):
+        block = data[index * 128:(index + 1) * 128]
+        if block[0] != 2:
+            continue
+        end, pos = block[2], 4
+        while pos < end <= 127:
+            tag, length = divmod(block[pos], 32)
+            pos += 1
+            if pos + length > end:
+                return None
+            if tag == 7 and length >= 3 and block[pos] == 6 and block[pos + 1] & 4:
+                return True
+            pos += length
+    return False
+
+
+def display_hdr_capability(name: str) -> bool | None:
+    if re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        for path in Path("/sys/class/drm").glob(f"card*-{name}/edid"):
+            try:
+                result = edid_hdr_pq(path.read_bytes())
+                if result is not None:
+                    return result
+            except OSError:
+                pass
+    return None
+
+
+def primary_config_text(text: str, name: str) -> str:
+    """Set startup focus without changing output modes or coordinates."""
+    for a, b in reversed(kdl_blocks(text, "output")):
+        node = text[a:b]
+        # Match tokens in real KDL only. A second property may share the line.
+        for match in reversed(list(re.finditer(r"(?m)(?:^|(?<=[{;]))[ \t]*focus-at-startup(?=[;\s}])[ \t]*;?", kdl_mask(node)))):
+            start, end = match.span()
+            # The mask also blanks trailing comments. Keep those intact.
+            literal = re.match(r"[ \t]*focus-at-startup[ \t]*;?", node[start:end])
+            if literal:
+                end = start + literal.end()
+                if node[end:end + 1] == "\n" and node[start-1:start] == "\n":
+                    end += 1
+                node = node[:start] + node[end:]
+        text = text[:a] + node + text[b:]
+    block = kdl_block(text, "output", name)
+    if block is None:
+        return text.rstrip() + f"\n\noutput {kdl_quote(name)} {{\n    focus-at-startup\n}}\n"
+    pos = block[1] + 1
+    tail = text[pos:]
+    return text[:pos] + "\n" + block_indent(text, block) + "focus-at-startup" + ("" if tail.startswith("\n") else "\n") + tail
+
+
+BPC_VALUES = (6, 8, 10, 12, 14, 16)
+HYPR_COLOR_MODES = ("auto", "srgb", "wide", "edid", "hdr", "hdredid", "dcip3", "dp3", "adobe")
+
+
 def display_list(raw_json: str | None = None) -> list[dict]:
     if raw_json is None:
         if not shutil.which("niri"):
@@ -1555,6 +1625,7 @@ def display_list(raw_json: str | None = None) -> list[dict]:
             "vrrSupported": bool(o.get("vrr_supported")),
             "vrrEnabled": bool(o.get("vrr_enabled")),
             "physical": o.get("physical_size"),
+            "maxBpc": o.get("max_bpc"),
         })
     return sorted(result, key=lambda d: (d["x"], d["y"], d["name"]))
 
@@ -1575,6 +1646,8 @@ def display_commands(spec: list[dict]) -> list[list[str]]:
         cmds.append(base + ["transform", norm_transform(o.get("transform"))])
         if o.get("vrrSupported", True) and "vrr" in o:
             cmds.append(base + ["vrr", "on" if o["vrr"] else "off"])
+        if o.get("maxBpc") in BPC_VALUES:
+            cmds.append(base + ["max-bpc", str(o["maxBpc"])])
         later.append(base + ["position", "set", str(int(o.get("x", 0))), str(int(o.get("y", 0)))])
     return cmds + later
 
@@ -1598,6 +1671,8 @@ def display_config_text(text: str, spec: list[dict]) -> str:
             "transform": f"transform {kdl_quote(norm_transform(o.get('transform')))}",
             "position": f"position x={int(o.get('x', 0))} y={int(o.get('y', 0))}",
         }
+        if o.get("maxBpc") in BPC_VALUES:
+            wanted["max-bpc"] = f"max-bpc {o['maxBpc']}"
         if o.get("vrrSupported") and "vrr" in o:
             wanted["variable-refresh-rate"] = "variable-refresh-rate" if o["vrr"] else None
         if not o.get("enabled", True):
@@ -1612,7 +1687,7 @@ def display_config_text(text: str, spec: list[dict]) -> str:
     return text
 
 
-def display_save(spec: list[dict]) -> int:
+def display_save(spec: list[dict], primary: str = "") -> int:
     if not NIRI_CONFIG.is_file():
         die(f"{NIRI_CONFIG} not found")
     text = NIRI_CONFIG.read_text()
@@ -1620,7 +1695,7 @@ def display_save(spec: list[dict]) -> int:
     if not backup.exists():
         backup.parent.mkdir(parents=True, exist_ok=True)
         backup.write_text(text)
-    new = display_config_text(text, spec)
+    new = primary_config_text(text, primary) if primary else display_config_text(text, spec)
     if new == text:
         print("displays: config already up to date")
         return 0
@@ -1729,6 +1804,16 @@ def cmd_display(args: list[str]) -> int:
     sub = args[0] if args else "list"
     hypr = compositor() == "hyprland" and "--from" not in args
     niri = compositor() == "niri" and "--from" not in args
+    if sub == "primary":
+        if len(args) != 2:
+            die("usage: flamenco display primary OUTPUT")
+        name = args[1]
+        outputs = hypr_display_list() if hypr else display_list()
+        if not any(o["name"] == name and o["enabled"] for o in outputs):
+            die("Choose a connected, enabled display.")
+        if niri:
+            return display_save([], primary=name)
+        return 0
     if sub == "fallback":
         return display_fallback("--quiet" in args)
     if sub == "create-virtual":
@@ -1759,6 +1844,21 @@ def cmd_display(args: list[str]) -> int:
     if sub == "list":
         raw = Path(args[args.index("--from") + 1]).read_text() if "--from" in args else None
         outs = hypr_display_list() if hypr else display_list(raw)
+        if raw is None:
+            primary = ""
+            if niri and NIRI_CONFIG.is_file():
+                config = NIRI_CONFIG.read_text()
+                for out in outs:
+                    block = kdl_block(config, "output", out["name"])
+                    if block and block_line_values(config, block, ["focus-at-startup"]):
+                        primary = out["name"]
+                        break
+            if not primary and os.environ.get("DISPLAY") and shutil.which("xrandr"):
+                primary = next((line.split()[0] for line in run_out(["xrandr", "--query"]).splitlines()
+                                if " connected primary " in line), "")
+            for out in outs:
+                out["hdrPq"] = display_hdr_capability(out["name"])
+                out["primary"] = out["name"] == primary
         if "--json" in args:
             print(json.dumps(outs))
         else:
@@ -2679,6 +2779,10 @@ def controller_mapping(profile: dict) -> str:
 
 def controller_environment() -> dict:
     env = os.environ.copy()
+    remote = remote_state()
+    if remote.get("active"):
+        env.update(remote["env"])
+        return env
     try:
         profiles = json.loads((CONFIG_DIR / "settings.json").read_text()).get("controllerProfiles", {})
         mappings = [controller_mapping(p) for p in profiles.values()]
@@ -2731,7 +2835,7 @@ def game_command(argv: list[str], app_id: str = "") -> list[str]:
     if not isinstance(cfg, dict) or not cfg.get("nativeResolution") or not argv:
         return argv
     # Steam shortcuts contact an existing client. Wrap the actual game via %command%.
-    if (os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") or
+    if (os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") or remote_state().get("active") or
             any(Path(a).name.lower() in ("steam", "steam.sh", "com.valvesoftware.steam", "gamescope")
                 or a.startswith("steam://") for a in argv[:6])):
         return argv
@@ -2743,6 +2847,10 @@ def game_command(argv: list[str], app_id: str = "") -> list[str]:
     size = game_output_size()
     if not size:
         return argv
+    return gamescope_command(argv, size, key, choice)
+
+
+def gamescope_command(argv, size, key="", choice=None):
     w, h = size
     match = re.fullmatch(r"([1-9][0-9]{2,3})x([1-9][0-9]{2,3})", str(choice))
     gw, gh = match.groups() if match else (str(w), str(h))
@@ -2761,6 +2869,226 @@ def game_command(argv: list[str], app_id: str = "") -> list[str]:
         argv = ["env", *drivers, *argv]
     return ["gamescope", "-f", *flags, "-w", gw, "-h", gh,
             "-W", str(w), "-H", str(h), "--", *argv]
+
+
+# One shared Gamescope compositor per graphical session. Publish the sockets
+# only after the child reports them, and never put socket names in settings.
+REMOTE_STATE = RUN_DIR / "flamenco-remote-play.json"
+REMOTE_KEYS = ("DISPLAY", "WAYLAND_DISPLAY", "GAMESCOPE_WAYLAND_DISPLAY",
+               *SDL_WAYLAND_ENV, "SDL_GAMECONTROLLERCONFIG")
+
+
+def remote_state() -> dict:
+    try:
+        return json.loads(REMOTE_STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def remote_write(path, data):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data))
+    tmp.replace(path)
+
+
+def remote_niri(include: Path, env: dict) -> None:
+    # A runtime include avoids stale display assignments after a reboot.
+    # Re-read before removing our own line so unrelated edits survive.
+    directive = f'include optional=true {kdl_quote(str(include))} // flamenco-remote-play'
+    if env:
+        def quote(value):
+            return kdl_quote(value).replace("\n", r"\n").replace("\r", r"\r")
+        include.write_text("environment {\n" + "".join(
+            f"    {k} {quote(v)}\n" for k, v in env.items()) + "}\n")
+    else:
+        include.unlink(missing_ok=True)
+        if not NIRI_CONFIG.is_file():
+            return
+    text = NIRI_CONFIG.read_text()
+    marker = "\n" + directive + "\n"
+    new = text + marker if env else text.replace(marker, "")
+    if new == text:
+        niri_reload()
+        return
+    tmp = niri_tmp()
+    tmp.write_text(new)
+    tmp.chmod(stat.S_IMODE(NIRI_CONFIG.stat().st_mode))
+    try:
+        if not niri_validate(tmp) or NIRI_CONFIG.read_text() != text:
+            raise RuntimeError("Niri could not safely reload the temporary display environment.")
+        niri_commit(tmp)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def remote_publish(values: dict, previous: dict | None = None):
+    # D-Bus activation has no unset API. Only change its two display addresses.
+    restoring = previous is not None
+    assignments = [f"{k}={v}" for k, v in values.items() if v is not None]
+    unset = [k for k, v in values.items() if v is None]
+    def run(cmd):
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        if proc.returncode:
+            raise RuntimeError(proc.stderr.strip() or "Could not update the session environment.")
+    if assignments:
+        run(["systemctl", "--user", "set-environment", *assignments])
+    if unset:
+        run(["systemctl", "--user", "unset-environment", *unset])
+    if shutil.which("dbus-update-activation-environment"):
+        display = previous if restoring else values
+        run(["dbus-update-activation-environment", *[f"{k}={display.get(k) or ''}"
+                                                   for k in ("DISPLAY", "WAYLAND_DISPLAY")]])
+
+
+def remote_clients(env):
+    # Gamescope itself holds one X connection. Don't disconnect running
+    # clients when switching future launches back to the desktop.
+    x = "/tmp/.X11-unix/X" + env["DISPLAY"].lstrip(":")
+    wl = str(RUN_DIR / env["WAYLAND_DISPLAY"])
+    try:
+        paths = [f[7].lstrip("@") for line in Path("/proc/net/unix").read_text().splitlines()
+                 if len(f := line.split(maxsplit=7)) == 8 and f[5] == "03"]
+        return wl in paths or paths.count(x) > 1
+    except OSError:
+        return True
+
+
+def remote_child(folder: Path):
+    env = {k: os.environ[k] for k in ("DISPLAY", "WAYLAND_DISPLAY", "GAMESCOPE_WAYLAND_DISPLAY")}
+    remote_write(folder / "child.json", env)
+    while (folder / "keep").exists():
+        time.sleep(0.4)
+    # Only the private keepalive exits. Gamescope exits with its last client.
+    idle = 0
+    while idle < 4:
+        idle = 0 if remote_clients(env) else idle + 1
+        time.sleep(0.5)
+    return 0
+
+
+def remote_restore(state):
+    errors = []
+    for action in (lambda: remote_niri(Path(state["folder"]) / "session.kdl", {}),
+                   lambda: remote_publish(state["previous"], state["host"])):
+        try:
+            action()
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+            errors.append(str(exc))
+    if errors:
+        raise RuntimeError("; ".join(errors))
+    remote_write(REMOTE_STATE, {})
+    (Path(state["folder"]) / "keep").unlink(missing_ok=True)
+
+
+def remote_supervise(folder: Path):
+    os.umask(0o077)
+    lock = (RUN_DIR / "flamenco-remote-play.lock").open("a")
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if remote_state():
+        raise RuntimeError("Turn off the previous Remote Play session first.")
+    size = game_output_size()
+    if not size:
+        raise RuntimeError("Could not determine the focused display resolution.")
+    if not shutil.which("gamescope"):
+        raise RuntimeError("Install gamescope to use Remote Play.")
+    if not os.environ.get("NIRI_SOCKET") or compositor() != "niri":
+        raise RuntimeError("Session-wide Remote Play requires Niri with configuration includes.")
+    if not NIRI_CONFIG.is_file():
+        raise RuntimeError(f"Missing Niri configuration at {NIRI_CONFIG}.")
+    result = subprocess.run(["systemctl", "--user", "show-environment", "--output=json"],
+                            capture_output=True, text=True, timeout=5, check=True)
+    old = json.loads(result.stdout)
+    host = {k: os.environ.get(k) for k in REMOTE_KEYS}
+    stop = folder / "stop"
+    signal.signal(signal.SIGTERM, lambda *_: stop.touch())
+    signal.signal(signal.SIGINT, lambda *_: stop.touch())
+    (folder / "keep").touch()
+    command = gamescope_command([self_path(), "remote-play", "_child", str(folder)], size)
+    proc = subprocess.Popen(command, env=controller_environment())
+    state = {}
+    try:
+        for _ in range(150):
+            if proc.poll() is not None or stop.exists():
+                raise RuntimeError("Gamescope stopped before it was ready.")
+            if (folder / "child.json").exists():
+                break
+            time.sleep(0.1)
+        else:
+            proc.terminate()
+            raise RuntimeError("Gamescope did not start in time.")
+        env = json.loads((folder / "child.json").read_text())
+        if env["WAYLAND_DISPLAY"] != env["GAMESCOPE_WAYLAND_DISPLAY"] or env["WAYLAND_DISPLAY"] == host["WAYLAND_DISPLAY"]:
+            raise RuntimeError("Gamescope did not provide its own Wayland socket.")
+        env.update({k: os.getenv(k) or v for k, v in SDL_WAYLAND_ENV.items()})
+        mapping = controller_environment().get("SDL_GAMECONTROLLERCONFIG")
+        if mapping:
+            env["SDL_GAMECONTROLLERCONFIG"] = mapping
+        state = dict(folder=str(folder), host=host, previous={k: old.get(k) for k in env},
+                     env=env, size=size, pid=os.getpid())
+        remote_write(REMOTE_STATE, dict(state, active=False))
+        remote_niri(folder / "session.kdl", env)
+        remote_publish(env)
+        remote_write(REMOTE_STATE, dict(state, active=True))
+        (folder / "ready").touch()
+        while proc.poll() is None and not stop.exists():
+            time.sleep(0.25)
+    finally:
+        if state:
+            remote_restore(state)
+        else:
+            (folder / "keep").unlink(missing_ok=True)
+    # Keep Gamescope's parent alive while existing clients finish.
+    lock.close()
+    proc.wait()
+    return 0
+
+
+def cmd_remote_play(args):
+    import tempfile
+    action = args[0] if args else "status"
+    if action == "_child":
+        return remote_child(Path(args[1]))
+    if action == "_run":
+        folder = Path(args[1])
+        try:
+            return remote_supervise(folder)
+        except Exception as exc:
+            (folder / "error").write_text(str(exc))
+            return 1
+    state = remote_state()
+    if action == "status":
+        print(json.dumps({"active": bool(state.get("active")), "size": state.get("size")}))
+        return 0
+    if action == "off":
+        if not state:
+            return 0
+        folder = Path(state["folder"])
+        (folder / "stop").touch()
+        for _ in range(150):
+            if not remote_state():
+                return 0
+            if not Path(f"/proc/{state['pid']}").exists():
+                remote_restore(state)
+                return 0
+            time.sleep(0.1)
+        die("Remote Play is still shutting down. Retry off.")
+    if action != "on":
+        die("usage: flamenco remote-play on|off|status")
+    if state.get("active"):
+        return 0
+    folder = Path(tempfile.mkdtemp(prefix="flamenco-gamescope-", dir=RUN_DIR))
+    with (folder / "log").open("w") as log:
+        proc = subprocess.Popen([self_path(), "remote-play", "_run", str(folder)],
+                                start_new_session=True, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+    for _ in range(300):
+        if (folder / "ready").exists():
+            return 0
+        if proc.poll() is not None:
+            error = folder / "error"
+            die(error.read_text() if error.exists() else f"Gamescope stopped. See {folder}/log")
+        time.sleep(0.1)
+    (folder / "stop").touch()
+    die("Timed out starting Remote Play.")
 
 
 def cmd_game(args: list[str]) -> int:
@@ -5907,7 +6235,7 @@ def cmd_browser(args: list[str], cmd: str) -> int:
         f = next((d / "applications" / did for d in data_dirs() if (d / "applications" / did).is_file()), None)
         if not f or did == PICKER_DESKTOP.name:
             die(f"no app {did}")
-        subprocess.Popen(exec_args(f, url), start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(exec_args(f, url), env={**os.environ, **(remote_state().get("env") or {})}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return 0
     if cmd == "browser-picker":
         on = (args[0] if args else "") == "on"
@@ -9805,7 +10133,56 @@ def logind_settings() -> dict:
     return vals
 
 
+PPD_NAMES = {"org.freedesktop.UPower.PowerProfiles", "net.hadess.PowerProfiles"}
+TUNED_PROFILES = {"power-saver": "powersave", "balanced": "balanced", "performance": "throughput-performance"}
+
+
+def power_backend(names) -> str:
+    # tuned-ppd owns the same profile interface as power-profiles-daemon.
+    # Always let the bridge handle its own mappings when it is running.
+    if PPD_NAMES.intersection(names):
+        return "ppd"
+    return "tuned" if "com.redhat.tuned" in names else ""
+
+
+def power_profiles(requested="") -> dict:
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+
+    def call(name, path, interface, method, params=None):
+        return bus.call_sync(name, path, interface, method, params, None,
+                             Gio.DBusCallFlags.NO_AUTO_START, 5000, None).unpack()[0]
+
+    names = call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames")
+    backend = power_backend(names)
+    if backend != "tuned":
+        return {"backend": backend}
+
+    def tuned(method, params=None):
+        return call("com.redhat.tuned", "/Tuned", "com.redhat.tuned.control", method, params)
+
+    profiles = tuned("profiles")
+    choices = {key: name for key, name in TUNED_PROFILES.items() if name in profiles}
+    if requested:
+        if requested not in choices:
+            raise ValueError("TuneD does not offer that profile.")
+        ok, message = tuned("switch_profile", GLib.Variant("(s)", (choices[requested],)))
+        if not ok:
+            raise RuntimeError(message or "TuneD declined the profile change.")
+    active = tuned("active_profile")
+    current = next((key for key, name in choices.items() if name == active), "")
+    return {"backend": backend, "choices": list(choices), "current": current, "name": active}
+
+
 def cmd_power(args: list[str]) -> int:
+    if args[:1] == ["profiles"]:
+        try:
+            result = power_profiles(args[1] if len(args) > 1 else "")
+        except Exception as exc:
+            print(json.dumps({"error": str(exc)}))
+            return 1
+        print(json.dumps(result))
+        return 0
     if args[:2] == ["logind", "get"]:
         out = logind_settings()
         out["hasLid"] = any(Path("/proc/acpi/button/lid").glob("*")) if Path("/proc/acpi/button/lid").is_dir() else False
@@ -10196,6 +10573,10 @@ def hypr_monitor_line(o: dict) -> str:
     line += f", transform, {HYPR_TRANSFORMS.get(norm_transform(o.get('transform')), 0)}"
     if o.get("vrrSupported") and "vrr" in o:
         line += f", vrr, {1 if o['vrr'] else 0}"
+    if o.get("colorMode") in HYPR_COLOR_MODES:
+        line += f", cm, {o['colorMode']}"
+        if o.get("bitDepth") in (8, 10):
+            line += f", bitdepth, {o['bitDepth']}"
     return line
 
 
@@ -10223,6 +10604,8 @@ def hypr_display_list() -> list[dict]:
                     "current": cur if enabled else None, "enabled": enabled, "x": mo.get("x", 0), "y": mo.get("y", 0),
                     "logicalW": round((mo["height"] if rot else mo["width"]) / scale),
                     "logicalH": round((mo["width"] if rot else mo["height"]) / scale),
+                    "colorMode": str(mo.get("colorManagementPreset") or mo.get("cm") or "auto").lower(),
+                    "bitDepth": 10 if "101010" in str(mo.get("currentFormat", "")) else 8,
                     "scale": scale, "transform": tf, "vrrSupported": True, "vrrEnabled": bool(mo.get("vrr")), "physical": None})
     return sorted(out, key=lambda d: (d["x"], d["y"], d["name"]))
 
@@ -10617,6 +11000,10 @@ def lua_monitor(o: dict) -> str:
         parts.append(f"transform = {tf}")   # same name as hyprlang's monitor option
     if o.get("vrrSupported") and "vrr" in o:
         parts.append(f"vrr = {1 if o['vrr'] else 0}")
+    if o.get("colorMode") in HYPR_COLOR_MODES:
+        parts.append(f"cm = {lua_str(o['colorMode'])}")
+        if o.get("bitDepth") in (8, 10):
+            parts.append(f"bitdepth = {o['bitDepth']}")
     return "hl.monitor({ " + ", ".join(parts) + " })"
 
 
@@ -11307,6 +11694,31 @@ def font_installed(name: str) -> bool:
     return name.lower() in r.stdout.lower()
 
 
+def installed_power_provider() -> str:
+    # Check unit files too: daemon executables can live outside PATH, and
+    # replacing an installed but stopped provider would cause package conflicts.
+    for name, command in (("tuned-ppd", "tuned-ppd"), ("tuned", "tuned-adm"),
+                          ("power-profiles-daemon", "powerprofilesctl")):
+        if shutil.which(command) or shutil.which(name) or any(
+                (Path(folder) / (name + ".service")).exists()
+                for folder in ("/usr/lib/systemd/system", "/lib/systemd/system", "/etc/systemd/system")):
+            return name
+    # Some distributions ship a D-Bus provider without the usual CLI or units.
+    if shutil.which("busctl"):
+        owners = run_out(["busctl", "--system", "--acquired", "--no-legend", "list"])
+        backend = power_backend({line.split()[0] for line in owners.splitlines() if line.strip()})
+        return "Power Profiles D-Bus service" if backend == "ppd" else backend
+    return ""
+
+
+def kvantum_selected() -> bool:
+    try:
+        apps = json.loads((CONFIG_DIR / "settings.json").read_text()).get("apps") or {}
+        return apps.get("qt", True) and str(apps.get("qtStyle", "")).lower().startswith("kvantum")
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def doctor_checks() -> list[dict]:
     """Everything Flamenco uses, grouped, with the Arch package that provides it."""
     checks = []
@@ -11411,7 +11823,9 @@ def doctor_checks() -> list[dict]:
     add("Features", "App mixer outputs", "move an app to another speaker or headset (pactl)", have("pactl"), "libpulse")
     add("Features", "brightnessctl", "screen brightness", have("brightnessctl"), "brightnessctl")
     add("Features", "playerctl", "media keys without the shell", have("playerctl"), "playerctl")
-    add("Features", "Power profiles", "Power saver / Balanced / Performance", have("powerprofilesctl"), "power-profiles-daemon")
+    provider = installed_power_provider()
+    add("Features", "Power profiles", provider or "TuneD, tuned-ppd or power-profiles-daemon",
+        bool(provider), "" if provider else "power-profiles-daemon")
     add("Features", "UPower", "battery status", have("upower"), "upower")
     add("Features", "Bluetooth", "Bluetooth devices", have("bluetoothctl"), "bluez-utils")
     add("Features", "CUPS", "printing", have("lpstat"), "cups")
@@ -11486,11 +11900,9 @@ def doctor_checks() -> list[dict]:
     add("AI", "Keyring tool", "keeps AI API keys in your keyring (secret-tool)", have("secret-tool"), "libsecret")
 
     # ── theming ──
-    add("Theming", "qt6ct", "theme Qt 6 apps", have("qt6ct"), "qt6ct")
-    add("Theming", "qt5ct", "theme Qt 5 apps", have("qt5ct"), "qt5ct")
-    qpa = os.environ.get("QT_QPA_PLATFORMTHEME", "")
-    add("Theming", "QT_QPA_PLATFORMTHEME", f"currently '{qpa or 'unset'}'; Qt apps need qt6ct", qpa in ("qt5ct", "qt6ct", "qt6ct-kde"),
-        hint="set by the niri config's environment block; log in again after `flamenco niri-config`")
+    # Native Qt styles can work without either qtct configuration utility.
+    if kvantum_selected():
+        add("Theming", "Kvantum", "selected Qt style", "kvantum" in qt_styles(), "kvantum")
     add("Theming", "gsettings", "GTK dark/light preference", have("gsettings"), "glib2")
     add("Theming", "adw-gtk3", "GTK 3 apps that match libadwaita", exists("/usr/share/themes/adw-gtk3", str(XDG_DATA / "themes/adw-gtk3")), "adw-gtk-theme")
     add("Theming", "WebP wallpapers", "qt6-imageformats", exists("/usr/lib/qt6/plugins/imageformats/libqwebp.so", "/usr/lib64/qt6/plugins/imageformats/libqwebp.so", *(str(x) for x in Path("/usr/lib").glob("*-linux-gnu/qt6/plugins/imageformats/libqwebp.so"))), "qt6-imageformats")
@@ -11500,7 +11912,6 @@ def doctor_checks() -> list[dict]:
         "qt6-multimedia qt6-multimedia-ffmpeg")
     add("Theming", "ffmpeg", "stills of live wallpapers (thumbnails, transitions, colors)", have("ffmpeg"), "ffmpeg")
     add("Theming", "matugen", "colors from your wallpaper", have("matugen"), "matugen-bin", aur=True)
-    add("Theming", "Kvantum", "the Kvantum Qt style (App Theming)", have("kvantummanager"), "kvantum")
     # only for apps you have
     if have("firefox", "librewolf", "floorp"):
         add("Theming", "pywalfox", "Firefox in your palette (App Theming → Other apps)", have("pywalfox"), "python-pywalfox", aur=True)
@@ -13156,7 +13567,7 @@ def main(argv: list[str]) -> int:
         if len(rest) < 2:
             die("usage: flamenco ipc TARGET FUNCTION [ARGS...]")
         return ipc(*rest)
-    if cmd == "power" and rest[:1] == ["logind"]:
+    if cmd == "power" and rest and rest[0] in ("logind", "profiles"):
         return cmd_power(rest)          # `flamenco power` alone still opens the power menu
     if cmd == "calendar" and rest[:1] == ["events"]:
         return cmd_calendar(rest)
@@ -13297,6 +13708,8 @@ def main(argv: list[str]) -> int:
         return cmd_emoji(rest)
     if cmd == "pick-color":
         return cmd_pick_color(rest)
+    if cmd == "remote-play":
+        return cmd_remote_play(rest)
     if cmd == "game":
         return cmd_game(rest)
     if cmd == "controllers":

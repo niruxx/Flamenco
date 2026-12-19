@@ -15,9 +15,28 @@ Singleton {
     property var status: ({ providers: [], keyring: false, anthropicSdk: false })
     readonly property var providers: status.providers ?? []
     readonly property var current: providers.find(p => p.id === cfg.provider) ?? null
-    readonly property string model: current ? (current.model || "") : ""
-    readonly property bool ready: !!current && model !== "" && (current.key !== "required" || current.keyFrom !== "")
-        && (current.kind !== "anthropic" || status.anthropicSdk)
+    readonly property string model: (current?.model ?? "").trim()
+    property bool checkedProviders: false
+    property bool providerCheckFailed: false
+    readonly property bool checking: !checkedProviders || lister.running
+    readonly property string setupReason: {
+        if (checking)
+            return I18n.tr("Checking AI providers…");
+        if (providerCheckFailed)
+            return I18n.tr("Flamenco could not read the provider list. Reopen the assistant to retry.");
+        if (!current)
+            return I18n.tr("No AI provider is selected. Choose one in Settings → AI → Provider.");
+        if (current.kind === "anthropic" && !status.anthropicSdk)
+            return I18n.tr("Claude requires python-anthropic. Install it or choose another provider.");
+        if (current.kind !== "anthropic" && !(current.baseUrl ?? "").trim())
+            return I18n.tr("Enter a server address for ") + current.name + ".";
+        if (current.key === "required" && !current.keyFrom)
+            return I18n.tr("Add an API key for ") + current.name + ".";
+        if (!model)
+            return I18n.tr("Choose a model for ") + current.name + ".";
+        return "";
+    }
+    readonly property bool ready: setupReason === ""
 
     // the conversation: { role: user | assistant, content, error }
     property ListModel messages: ListModel {}
@@ -68,7 +87,7 @@ Singleton {
 
     function send(text) {
         text = String(text).trim();
-        if (text === "" || busy)
+        if (!ready || text === "" || busy)
             return;
         error = "";
         messages.append({ role: "user", content: text, error: false });
@@ -108,8 +127,14 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.status = JSON.parse(text);
-                } catch (e) {}
+                    const result = JSON.parse(text);
+                    root.providerCheckFailed = !Array.isArray(result?.providers);
+                    if (!root.providerCheckFailed)
+                        root.status = result;
+                } catch (e) {
+                    root.providerCheckFailed = true;
+                }
+                root.checkedProviders = true;
             }
         }
     }

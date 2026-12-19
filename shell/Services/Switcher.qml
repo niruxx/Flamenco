@@ -15,6 +15,23 @@ Singleton {
     readonly property bool open: Panels.current === "switcher"
     readonly property var selected: list[index] ?? null
 
+    // A fast chord can finish before the layer receives keyboard focus.
+    // Abandon a stranded switcher without focusing a stale selection.
+    Timer {
+        id: idle
+        interval: 8000
+        onTriggered: root.cancel()
+    }
+    onOpenChanged: {
+        if (open)
+            idle.restart();
+        else
+            idle.stop();
+    }
+    function activity() {
+        if (open)
+            idle.restart();
+    }
     function step(dir) {
         if (!open) {
             list = Niri.mru;
@@ -25,21 +42,44 @@ Singleton {
             Panels.open("switcher", "");
             return;
         }
+        activity();
         if (list.length)
             index = (index + dir + list.length) % list.length;
     }
     function activate() {
+        if (!open)
+            return;
         const w = selected;
         Panels.close();
         if (w)
             Niri.focusWindow(w.id);
     }
     function cancel() {
-        Panels.close();
+        if (open)
+            Panels.close();
     }
-    // a window closed while it's open
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (root.open && !Quickshell.screens.some(s => s.name === Panels.screen))
+                root.cancel();
+        }
+    }
     Connections {
         target: Niri
+        function onFocusedOutputChanged() {
+            if (root.open && Niri.focusedOutput && Niri.focusedOutput !== Panels.screen)
+                root.cancel();
+        }
+        function onFocusedWindowIdChanged() {
+            // Niri reports null while an exclusive layer holds focus.
+            if (root.open && Niri.focusedWindowId !== null)
+                root.cancel();
+        }
+        function onOverviewOpenChanged() {
+            if (Niri.overviewOpen)
+                root.cancel();
+        }
         function onWindowsChanged() {
             if (!root.open)
                 return;

@@ -17,6 +17,11 @@ Variants {
         cardWidth: 460
         exclusiveKeyboard: true
 
+        function openProviderSettings() {
+            Panels.findSetting("ai", "Provider");
+            Panels.openSettings("ai");
+        }
+
         onOpened: {
             Ai.refresh();
             field.input.forceActiveFocus();
@@ -53,7 +58,7 @@ Variants {
                 FIconButton {
                     icon: "tune"
                     size: 34
-                    onClicked: Panels.openSettings("ai")
+                    onClicked: panel.openProviderSettings()
                 }
             }
 
@@ -63,25 +68,29 @@ Variants {
                 Layout.fillWidth: true
                 implicitHeight: setup.implicitHeight + Theme.sp4 * 2
                 radius: Theme.rLg
-                color: Theme.alpha(Theme.accent, 0.1)
+                color: Theme.alpha(Ai.checking ? Theme.accent : Theme.error, 0.10)
                 ColumnLayout {
                     id: setup
                     anchors.fill: parent
                     anchors.margins: Theme.sp4
                     spacing: Theme.sp2
                     FText {
+                        visible: !Ai.checking
+                        text: I18n.tr("Assistant setup required")
+                        font.weight: Font.DemiBold
+                        color: Theme.error
+                    }
+                    FText {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: !Ai.current ? I18n.tr("Choose a provider in Settings → AI.")
-                            : Ai.current.kind === "anthropic" && !Ai.status.anthropicSdk ? "Claude needs the Anthropic SDK: install python-anthropic, or pick another provider."
-                            : Ai.current.key === "required" && !Ai.current.keyFrom ? "Add your " + Ai.current.name + " API key in Settings → AI."
-                            : "Choose a model for " + Ai.current.name + " in Settings → AI."
+                        text: Ai.setupReason
                     }
                     FButton {
-                        text: I18n.tr("Open AI settings")
+                        visible: !Ai.checking
+                        text: I18n.tr("Configure provider")
                         icon: "tune"
                         variant: "tonal"
-                        onClicked: Panels.openSettings("ai")
+                        onClicked: panel.openProviderSettings()
                     }
                 }
             }
@@ -167,7 +176,7 @@ Variants {
             }
 
             FText {
-                visible: Ai.error !== ""
+                visible: Ai.ready && Ai.error !== ""
                 Layout.fillWidth: true
                 text: Ai.error
                 color: Theme.error

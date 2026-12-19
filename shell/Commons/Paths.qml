@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 Singleton {
     id: root
@@ -17,6 +18,36 @@ Singleton {
 
     // Path to the `flamenco` CLI, exported by `flamenco run`.
     readonly property string bin: Quickshell.env("FLAMENCO_BIN") || "flamenco"
+
+    // Keep the shell and its layer surfaces on the host. Only new GUI
+    // launches inherit the shared compositor's client environment.
+    property var remotePlay: ({})
+    readonly property bool remoteActive: remotePlay.active === true
+    function refreshRemotePlay() { remoteFile.reload(); }
+    FileView {
+        id: remoteFile
+        path: root.runDir + "/flamenco-remote-play.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try { root.remotePlay = JSON.parse(text()); }
+            catch (e) { root.remotePlay = {}; }
+        }
+        onLoadFailed: root.remotePlay = {}
+    }
+    function sessionCommand(argv) {
+        if (!remoteActive)
+            return argv;
+        const env = remotePlay.env;
+        return ["env", "--"].concat(Object.keys(env).map(k => k + "=" + env[k]), Array.from(argv));
+    }
+    function openUrl(url) {
+        if (remoteActive)
+            Quickshell.execDetached(sessionCommand(["xdg-open", String(url)]));
+        else
+            Qt.openUrlExternally(url);
+    }
 
     function expand(path) {
         if (!path)
@@ -76,15 +107,16 @@ Singleton {
     function term(args) {
         const t = (Settings.data.general.terminal || "kitty").trim().split(/\s+/);
         const name = t[0].split("/").pop();
+        const terminal = sessionCommand(t);
         if (!args || args.length === 0)
-            return t;
+            return terminal;
         if (name === "kitty" || name === "foot")
-            return t.concat(args);
+            return terminal.concat(args);
         if (name === "wezterm")
-            return t.concat(["start", "--"], args);
+            return terminal.concat(["start", "--"], args);
         if (name === "gnome-terminal" || name === "kgx" || name === "ptyxis")
-            return t.concat(["--"], args);
-        return t.concat(["-e"], args);
+            return terminal.concat(["--"], args);
+        return terminal.concat(["-e"], args);
     }
 
     // Run a shell command in a terminal and keep the window open afterwards,

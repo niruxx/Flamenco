@@ -11,7 +11,7 @@ Singleton {
 
     property var outputs: []            // see `flamenco display list --json`
     property bool loading: lister.running
-    property bool busy: applier.running || saver.running
+    property bool busy: applier.running || saver.running || primaryWriter.running
     property string status: ""
     property bool identifying: false
 
@@ -21,6 +21,47 @@ Singleton {
     function refresh() {
         if (!lister.running)
             lister.running = true;
+    }
+
+    readonly property string primary: {
+        const saved = Settings.data.displays.primary;
+        return outputs.find(o => o.enabled && o.name === saved)?.name
+            || outputs.find(o => o.enabled && o.primary)?.name || "";
+    }
+    readonly property string preferredScreen: Settings.ready
+        ? Quickshell.screens.find(s => s.name === Settings.data.displays.primary)?.name ?? "" : ""
+    onPreferredScreenChanged: if (preferredScreen) xwaylandDelay.restart()
+    Timer {
+        id: xwaylandDelay
+        interval: 750
+        onTriggered: if (root.preferredScreen && Quickshell.env("DISPLAY")) {
+            xwayland.command = ["xrandr", "--output", root.preferredScreen, "--primary"];
+            xwayland.running = true;
+        }
+    }
+    Process {
+        id: xwayland
+        onExited: code => {
+            if (code !== 0)
+                root.status = I18n.tr("Primary saved, but XWayland could not set its primary display.");
+        }
+    }
+    function setPrimary(name) {
+        if (busy || confirming || !outputs.some(o => o.enabled && o.name === name))
+            return;
+        primaryWriter.command = [Paths.bin, "display", "primary", name];
+        primaryWriter.running = true;
+    }
+    Process {
+        id: primaryWriter
+        onExited: code => {
+            if (code === 0) {
+                Settings.data.displays.primary = command[3];
+                root.status = I18n.tr("Primary display saved.");
+            } else {
+                root.status = I18n.tr("Could not save the primary display. Check the compositor configuration.");
+            }
+        }
     }
 
     // Editable layout derived from the current state.
@@ -33,6 +74,9 @@ Singleton {
                     transform: o.transform,
                     x: o.x,
                     y: o.y,
+                    maxBpc: o.maxBpc,
+                    colorMode: o.colorMode,
+                    bitDepth: o.bitDepth,
                     vrr: o.vrrEnabled,
                     vrrSupported: o.vrrSupported
                 }));
@@ -56,8 +100,16 @@ Singleton {
 
     function tryApply(spec) {
         revertSpec = specFrom(outputs);
-        pendingSpec = spec;
-        apply(spec);
+        // Leave the driver's automatic bit depth alone on unrelated edits.
+        pendingSpec = spec.map(o => Object.assign({}, o));
+        for (const output of pendingSpec) {
+            const old = revertSpec.find(o => o.name === output.name);
+            if (old && old.maxBpc === output.maxBpc) {
+                delete old.maxBpc;
+                delete output.maxBpc;
+            }
+        }
+        apply(pendingSpec);
         countdown = 15;
         tick.restart();
     }

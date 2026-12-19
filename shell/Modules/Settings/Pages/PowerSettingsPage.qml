@@ -70,6 +70,7 @@ CompactPage {
     Component.onCompleted: {
         load();
         Keyboard.load();
+        Power.refreshProfiles();
     }
 
     Process {
@@ -105,9 +106,9 @@ CompactPage {
             }
         }
         SettingRow {
-            visible: !Power.hasPerformance
-            title: I18n.tr("Performance unavailable")
-            subtitle: I18n.tr("This machine's power-profiles-daemon doesn't offer a performance profile.")
+            visible: !!Power.profileError || !Power.hasPerformance
+            title: Power.profileError ? I18n.tr("Power profiles") : I18n.tr("Performance unavailable")
+            subtitle: Power.profileError || I18n.tr("The active power service does not offer a performance profile.")
             icon: "info"
         }
     }

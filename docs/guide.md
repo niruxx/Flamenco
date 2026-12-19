@@ -22,11 +22,12 @@
 | `cliphist` + `wl-clipboard` | clipboard history in the launcher, copying calculator results |
 | `gammastep` | night light |
 | `mako` | optional notification daemon, themed by Flamenco from Settings |
-| `qt5ct`, `qt6ct` | theming Qt apps |
+| `qt5ct`, `qt6ct` | optional palette and stylesheet integration for the corresponding Qt version |
 | `adw-gtk-theme` | GTK 3 apps that look like libadwaita apps |
 | `qt6-imageformats` | `.webp` wallpapers |
 | `qt6-multimedia`, `qt6-multimedia-ffmpeg`, `ffmpeg` | live (video) wallpapers: playing them, and their stills for thumbnails and colors |
-| `power-profiles-daemon`, `upower`, `bluez`, `bluez-utils` | power profile tile, battery, Bluetooth (bluetoothctl: scanning and pairing) |
+| `tuned` (optionally with `tuned-ppd`) or `power-profiles-daemon` | power profiles. Keep your existing provider. |
+| `upower`, `bluez`, `bluez-utils` | battery and Bluetooth |
 | `python-gobject` + `xdg-desktop-portal-gtk` (or `-gnome` / `-kde`) | the **Browse** folder picker (falls back to kdialog, zenity or yad) |
 | `fprintd` | fingerprints: enrolling, and unlocking the lock screen |
 
@@ -35,7 +36,7 @@ On Arch:
 ```sh
 paru -S quickshell niri \
         networkmanager brightnessctl matugen-bin cliphist wl-clipboard gammastep \
-        qt5ct qt6ct adw-gtk-theme qt6-imageformats power-profiles-daemon
+        adw-gtk-theme qt6-imageformats
 ```
 
 ### 2. Install Flamenco
@@ -421,7 +422,7 @@ What Settings writes for the greeter is described in [docs/greeter.md](greeter.m
 
 niri has no AI features of its own; this is Flamenco's. **Settings → AI** connects a language model, and the **Assistant** panel chats with it.
 
-**Turning it on:** open it from the bar's ✨ button (add **AI assistant** in **Settings → Bar**), from a shortcut (**Settings → Keyboard**, Flamenco function *AI assistant*), or with `flamenco assistant`.
+**Turning it on:** enable **Settings → AI → Assistant**. The ✨ button appears on the right unless you already placed it elsewhere. Click it to chat or see which setup step is missing. **Configure provider** opens the Provider tab. You can also open the panel from a shortcut (**Settings → Keyboard**, Flamenco function *AI assistant*), or with `flamenco assistant`.
 
 **Providers:**
 
@@ -599,7 +600,7 @@ From a terminal: `flamenco firewall status`, `flamenco firewall apply --json '{"
 The same actions are available as `flamenco printers …`.
 
 **Settings → Power**
-- **Power profile:** Power saver, Balanced, or Performance (if your hardware offers it), plus battery status. The control center's Power tile does the same.
+- **Power profile:** Power saver, Balanced, or Performance (if your hardware offers it), plus battery status. The control center's Power tile does the same. Flamenco uses the standard D-Bus interface provided by tuned-ppd or power-profiles-daemon. With standalone TuneD it offers the available powersave, balanced and throughput-performance profiles.
 - **Sleep** (applies immediately):
   - **Allow the computer to sleep:** turning this off holds a systemd sleep inhibitor, so nothing can suspend the machine while Flamenco runs: not the lid, idle, the power menu or a sleep key.
   - **Lock before sleeping:** Flamenco watches logind's sleep signal, so closing the lid or a `systemctl suspend` from anywhere locks the screen first. `loginctl lock-session` locks it too.
@@ -642,7 +643,7 @@ The settings page only offers the matching screen-sharing backend for the active
 - **Core:** Quickshell, niri, the icon font, a terminal.
 - **Session:** the niri config is valid, Flamenco starts with niri, no other shell is started, the screen-sharing portal, XWayland, and the GPU. In a virtual machine, it also checks for 3D acceleration.
 - **Features:** NetworkManager and VPN plugins, PipeWire, brightness, power profiles, Bluetooth, CUPS, clipboard, and so on.
-- **Theming:** qt5ct/qt6ct, the Qt environment variable, adw-gtk3, WebP support, matugen.
+- **Theming:** adw-gtk3, WebP support, matugen and Kvantum when selected.
 
 Anything missing shows the package that provides it. The page builds one command for all of it, which you can **Install in terminal** or **Copy**. From a terminal:
 
@@ -737,7 +738,7 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
 
 **Settings → Displays** (or `flamenco settings displays`) configures your monitors through niri or Hyprland.
 
-1. **Arrange:** drag screens on the canvas to position them. They snap to each other's edges. Click a screen to select it. Displays that are switched off are listed below the canvas.
+1. **Arrange:** drag screens on the canvas to position them. They snap to each other's edges. Click a screen to select it. The list below the canvas includes disabled outputs. **Sort primary display first** changes the list order without moving any screens.
 2. **Configure the selected display:**
    - turn it on or off
    - resolution (the native one is marked)
@@ -745,7 +746,10 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
    - scale, with the effective size shown
    - orientation (normal, 90°, 180°, 270°) and the flip button
    - variable refresh rate, on displays that support it
+   - HDR capability from the display’s CTA metadata. Hyprland offers automatic, SDR, HDR and HDR with EDID primaries. Niri exposes a maximum bits-per-channel limit on supported versions. Raising that limit alone cannot enable HDR.
 3. **Apply:** changes take effect immediately. A **Keep these display settings?** prompt appears on every screen. Press **Keep changes** (or `Enter`) to save them, or **Revert** (or `Esc`). If you do nothing for 15 seconds, the previous settings come back on their own, so a mode your monitor can't show won't strand you.
+
+**Set primary** saves the selected enabled display immediately. It becomes the fallback screen for Flamenco panels and the preferred XWayland output where supported. Niri also focuses it at the next login. Finish any pending layout edits before setting the primary.
 
 **Identify** shows each display's name on its screen.
 
@@ -779,6 +783,14 @@ flamenco display apply --json '[{"name":"DP-1","mode":{"w":2560,"h":1440,"r":143
 flamenco display save  --json '…'    # same format; writes niri's config
 flamenco display fallback      # turn a screen on if none is on
 ```
+
+#### Remote Play for all apps
+
+On Niri, install Gamescope, fully exit Steam, enable **Settings → Gaming → Remote Play for all apps**, then reopen Steam from the launcher. Start streaming in Steam as usual. This session-only switch starts one fullscreen Gamescope at the focused monitor’s physical resolution. Per-game resolution overrides pause and you can leave existing Flamenco launch options in place.
+
+**Viewers may see terminals, dialogs and desktop tools.** New launches through Flamenco, Niri and user services share the nested displays. Flamenco temporarily adds an optional environment include to Niri and updates systemd user and D-Bus activation environments. Already running processes, including terminals and background instances, can keep launching apps on their original display.
+
+Turn the switch off or run `flamenco remote-play off` to restore normal launches. Existing windows stay on their current display. Quit and reopen Steam to return it to the desktop. Use `flamenco remote-play status` to check routing or `flamenco remote-play on` to enable it.
 
 #### Gaming on scaled displays
 
@@ -999,8 +1011,8 @@ Dark mode can also be toggled from a control-center tile.
 
 With app theming on, which is the default, the shell re-themes your apps every time the palette or an app-theming option changes. One-time setup:
 
-1. Install `qt6ct`, `qt5ct` and the Breeze widget style for your Qt versions. Flamenco defaults to Breeze for Qt and Adwaita for GTK/GNOME. The optional Automatic GTK setting uses `adw-gtk-theme` when installed.
-2. Make sure `QT_QPA_PLATFORMTHEME=qt6ct` is set. The niri snippet does this, but it only takes effect after you log in again. `flamenco doctor` shows whether it's set.
+1. For optional qtct integration, install `qt6ct` for Qt 6 or `qt5ct` for Qt 5. Skip these steps if your apps already use Breeze and you want to keep their current appearance. Flamenco defaults to Breeze for Qt and Adwaita for GTK/GNOME. The optional Automatic GTK setting uses `adw-gtk-theme` when installed.
+2. Make sure `QT_QPA_PLATFORMTHEME=qt6ct` is set. The niri snippet does this, but it only takes effect after you log in again.
 3. Open **Settings → App Theming** and press **Apply now** once.
 
 Options on that page:

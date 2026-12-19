@@ -279,7 +279,7 @@ CompactPage {
     Group {
         pane: "qt"
         title: I18n.tr("Qt applications")
-        SwitchRow { title: I18n.tr("Theme Qt apps"); subtitle: I18n.tr("Writes qt5ct + qt6ct configs. Requires QT_QPA_PLATFORMTHEME=qt6ct (see `flamenco doctor`)."); icon: "widgets"; target: page.o; key: "qt" }
+        SwitchRow { title: I18n.tr("Theme Qt apps"); subtitle: I18n.tr("Writes optional qt5ct and qt6ct palettes and stylesheets. Native Breeze apps can use their own settings."); icon: "widgets"; target: page.o; key: "qt" }
         DropdownRow {
             visible: page.o.qt
             title: I18n.tr("Widget style")

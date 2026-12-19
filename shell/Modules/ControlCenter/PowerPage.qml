@@ -6,6 +6,7 @@ import qs.Widgets
 
 DetailPage {
     title: I18n.tr("Power")
+    Component.onCompleted: Power.refreshProfiles()
 
     FText { text: I18n.tr("Power profile"); font.weight: Font.Bold; Layout.topMargin: 4 }
 
@@ -27,9 +28,9 @@ DetailPage {
     }
 
     FText {
-        visible: !Power.hasPerformance
+        visible: !!Power.profileError || !Power.hasPerformance
         Layout.fillWidth: true
-        text: I18n.tr("Performance isn't offered by this machine's power-profiles-daemon.")
+        text: Power.profileError || I18n.tr("The active power service does not offer a performance profile.")
         dim: true
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fsSm

@@ -45,6 +45,17 @@ Variants {
         // this screen's own widgets (Settings → Bar → Layout for), else the shared layout
         readonly property var layout: (cfg.perScreen || {})[modelData.name] ?? cfg
 
+        // Supply the shortcut without rewriting the user's per-screen layouts.
+        readonly property var rightWidgets: {
+            const right = layout.right ?? cfg.right;
+            if (!Settings.data.ai.enabled || right.includes("assistant")
+                || (layout.left ?? cfg.left).includes("assistant")
+                || (layout.center ?? cfg.center).includes("assistant"))
+                return right;
+            return right.concat(["assistant"]);
+        }
+        onRightWidgetsChanged: refit()
+
         screen: modelData
         color: "transparent"
         readonly property bool vertical: Theme.barVertical
@@ -217,7 +228,19 @@ Variants {
         Component { id: notifC; NotifBell { screenName: win.modelData.name } }
         Component { id: weatherC; WeatherChip { screenName: win.modelData.name } }
         Component { id: quickC; FIconButton { id: qsBtn; icon: "menu"; size: Theme.barItem; iconSize: Theme.barIcon; active: Panels.current === "control" && Panels.controlDetail === ""; onClicked: Panels.toggle("control", win.modelData.name, qsBtn) } }
-        Component { id: assistantC; FIconButton { id: aiBtn; property bool barVisible: Settings.data.ai.enabled; icon: "auto_awesome"; size: Theme.barItem; iconSize: Theme.barIcon; active: Panels.current === "assistant"; onClicked: Panels.toggle("assistant", win.modelData.name, aiBtn) } }
+        Component {
+            id: assistantC
+            FIconButton {
+                id: aiBtn
+                property bool barVisible: Settings.data.ai.enabled
+                accessibleName: I18n.tr("AI assistant")
+                icon: "auto_awesome"
+                size: Theme.barItem
+                iconSize: Theme.barIcon
+                active: Panels.current === "assistant" && Panels.screen === win.modelData.name
+                onClicked: Panels.toggle("assistant", win.modelData.name, aiBtn)
+            }
+        }
         Component { id: lockKeysC; LockKeysIndicator { screenName: win.modelData.name } }
         Component { id: netSpeedC; NetSpeed { screenName: win.modelData.name } }
         Component { id: diskC; DiskUsage { screenName: win.modelData.name } }
@@ -432,7 +455,7 @@ Variants {
                 pills: win.framed
                 vertical: win.vertical
                 level: win.level
-                ids: win.layout.right ?? win.cfg.right
+                ids: win.rightWidgets
                 readonly property real along: win.packed ? centerSec.pos + (centerSec.visible ? centerSec.size + win.sectionGap : 0)
                     : (win.vertical ? parent.height : parent.width) - size - win.edgePad
                 x: win.vertical ? (parent.width - width) / 2 : along

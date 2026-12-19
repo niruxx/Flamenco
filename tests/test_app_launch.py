@@ -17,6 +17,35 @@ loader.exec_module(flamenco)
 
 
 class AppLaunchTests(unittest.TestCase):
+    def test_shared_gamescope_avoids_double_wrapping(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(flamenco, "CONFIG_DIR", Path(folder)), \
+                patch.object(flamenco, "REMOTE_STATE", Path(folder) / "state.json"), \
+                patch.object(flamenco, "game_output_size", return_value=(1920, 1080)), \
+                patch.object(flamenco.shutil, "which", return_value="gamescope"), \
+                patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-0"}, clear=True):
+            (Path(folder) / "settings.json").write_text('{"gaming":{"nativeResolution":true}}')
+            nested = {"WAYLAND_DISPLAY": "gamescope-1", "DISPLAY": ":4"}
+            flamenco.remote_write(flamenco.REMOTE_STATE, {"active": True, "env": nested})
+            self.assertEqual(flamenco.controller_environment()["WAYLAND_DISPLAY"], "gamescope-1")
+            self.assertEqual(flamenco.game_command(["game"]), ["game"])
+            flamenco.remote_write(flamenco.REMOTE_STATE, {})
+            self.assertEqual(flamenco.controller_environment()["WAYLAND_DISPLAY"], "wayland-0")
+            self.assertEqual(flamenco.game_command(["game"])[0], "gamescope")
+
+    def test_remote_niri_preserves_other_edits(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(flamenco, "NIRI_CONFIG", Path(folder) / "config.kdl"), \
+                patch.object(flamenco, "niri_validate", return_value=True), patch.object(flamenco, "niri_reload"):
+            config = flamenco.NIRI_CONFIG
+            config.write_text("// original\n")
+            include = Path(folder) / "session.kdl"
+            flamenco.remote_niri(include, {"SDL_GAMECONTROLLERCONFIG": "a\nb"})
+            self.assertIn(r'a\nb', include.read_text())
+            self.assertIn(str(include), config.read_text())
+            config.write_text(config.read_text() + "// edit\n")
+            flamenco.remote_niri(include, {})
+            self.assertEqual(config.read_text(), "// original\n// edit\n")
+            self.assertFalse(include.exists())
+
     def test_physical_game_resolution(self):
         monitors = [{"focused": False}, {"focused": True, "width": 3840, "height": 2160, "scale": 1.67}]
         with patch.object(flamenco, "compositor", return_value="hyprland"), \

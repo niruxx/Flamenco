@@ -50,6 +50,55 @@ Group {
         command: ["sh", "-c", "command -v gamescope"]
         onExited: code => root.available = code === 0
     }
+    property string sessionError: ""
+    Process {
+        id: session
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim()) root.sessionError = text.trim()
+        }
+        onExited: code => {
+            Paths.refreshRemotePlay();
+            if (code && !root.sessionError)
+                root.sessionError = I18n.tr("Could not change the Remote Play session.");
+        }
+    }
+    SettingRow {
+        title: I18n.tr("Remote Play for all apps")
+        subtitle: {
+            if (session.running)
+                return I18n.tr("Updating the session…");
+            if (Paths.remoteActive)
+                return Paths.remotePlay.size.join(" × ") + " · " + I18n.tr("New apps share Gamescope. Turn off to restore normal launches. Existing windows stay in their session.");
+            if (Niri.hyprland)
+                return I18n.tr("Session-wide routing requires Niri. Individual games can still use Gamescope.");
+            if (!root.available)
+                return I18n.tr("Install Gamescope to use Remote Play.");
+            return I18n.tr("Send new apps, terminals and games to one fullscreen Gamescope session on the focused display. Quit and reopen Steam after switching. Remote viewers may see any app you open.");
+        }
+        icon: "cast"
+        FSwitch {
+            accessibleName: I18n.tr("Remote Play for all apps")
+            checked: Paths.remoteActive
+            enabled: !session.running && (checked || (root.available && !Niri.hyprland))
+            onToggled: on => {
+                root.sessionError = "";
+                session.command = [Paths.bin, "remote-play", on ? "on" : "off"];
+                session.running = true;
+            }
+        }
+    }
+    SettingRow {
+        visible: !!root.sessionError
+        title: I18n.tr("Remote Play")
+        subtitle: root.sessionError
+        icon: "warning"
+    }
+    SettingRow {
+        visible: Paths.remoteActive
+        title: I18n.tr("Shared display active")
+        subtitle: I18n.tr("Per-game resolution overrides are paused. To switch back from a terminal, run flamenco remote-play off.")
+        icon: "info"
+    }
     SwitchRow {
         title: I18n.tr("Preserve native game resolution")
         subtitle: I18n.tr("Launch games through Gamescope at the focused display’s physical resolution. Desktop scaling stays unchanged.")

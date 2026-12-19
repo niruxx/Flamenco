@@ -51,7 +51,8 @@ Singleton {
     }
 
     function targetScreen(s) {
-        return s || Niri.focusedOutput || (Quickshell.screens[0]?.name ?? "");
+        return s || Niri.focusedOutput || Quickshell.screens.find(screen => screen.name === Settings.data.displays.primary)?.name
+            || (Quickshell.screens[0]?.name ?? "");
     }
 
     // Where the open panel came from: the bar section of the widget that opened

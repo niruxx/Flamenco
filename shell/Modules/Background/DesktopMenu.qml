@@ -59,7 +59,7 @@ PopupWindow {
             }
             Rectangle { Layout.fillWidth: true; Layout.margins: 4; implicitHeight: 1; color: Theme.alpha(Theme.text, 0.08) }
             MenuItemRow { label: I18n.tr("Open a terminal"); leadIcon: "terminal"; onActivated: root.run(() => Quickshell.execDetached(Paths.term([]))) }
-            MenuItemRow { label: I18n.tr("Files"); leadIcon: "folder_open"; onActivated: root.run(() => Quickshell.execDetached(["xdg-open", Paths.home])) }
+            MenuItemRow { label: I18n.tr("Files"); leadIcon: "folder_open"; onActivated: root.run(() => Paths.openUrl(Paths.home)) }
             Rectangle { Layout.fillWidth: true; Layout.margins: 4; implicitHeight: 1; color: Theme.alpha(Theme.text, 0.08) }
             MenuItemRow { label: I18n.tr("Display settings"); leadIcon: "monitor"; onActivated: root.run(() => Panels.openSettings("displays")) }
             MenuItemRow { label: I18n.tr("Appearance"); leadIcon: "palette"; onActivated: root.run(() => Panels.openSettings("appearance")) }

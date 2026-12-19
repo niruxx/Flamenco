@@ -18,6 +18,9 @@ CompactPage {
 
     property var draft: []
     property string selected: ""
+    readonly property var ordered: Settings.data.displays.primaryFirst
+        ? draft.slice().sort((a, b) => Number(b.name === Displays.primary) - Number(a.name === Displays.primary))
+        : draft
     property string virtualStatus: ""
     property bool virtualSupported: Niri.hyprland
     property bool virtualSupportChecked: Niri.hyprland
@@ -52,7 +55,7 @@ CompactPage {
     function reset() {
         draft = Displays.specFrom(Displays.outputs);
         if (!draft.some(o => o.name === selected))
-            selected = draft.find(o => o.enabled)?.name ?? draft[0]?.name ?? "";
+            selected = ordered.find(o => o.enabled)?.name ?? ordered[0]?.name ?? "";
     }
 
     function update(name, patch) {
@@ -165,6 +168,14 @@ CompactPage {
         pane: "displays"
         title: I18n.tr("Arrangement")
 
+        SwitchRow {
+            title: I18n.tr("Sort primary display first")
+            subtitle: I18n.tr("Changes the list order only. Screen positions stay the same.")
+            icon: "sort"
+            target: Settings.data.displays
+            key: "primaryFirst"
+        }
+
         Item {
             id: canvas
             Layout.fillWidth: true
@@ -230,7 +241,7 @@ CompactPage {
                         spacing: 2
                         FText {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: mon.modelData.name
+                            text: (mon.modelData.name === Displays.primary ? "★ " : "") + mon.modelData.name
                             font.weight: Font.Bold
                             color: mon.isSel ? Theme.accent : Theme.text
                         }
@@ -270,19 +281,18 @@ CompactPage {
             }
         }
 
-        // disabled displays aren't on the canvas; list them so they can be selected
+        // The ordered picker also includes disabled outputs.
         Flow {
             Layout.fillWidth: true
             Layout.leftMargin: 12
             Layout.bottomMargin: 8
             spacing: 6
-            visible: page.draft.some(o => !o.enabled)
             Repeater {
-                model: page.draft.filter(o => !o.enabled)
+                model: page.ordered
                 FButton {
                     required property var modelData
-                    text: modelData.name + " (off)"
-                    icon: "desktop_access_disabled"
+                    text: modelData.name + (!modelData.enabled ? " (off)" : modelData.name === Displays.primary ? " · " + I18n.tr("Primary") : "")
+                    icon: !modelData.enabled ? "desktop_access_disabled" : modelData.name === Displays.primary ? "star" : "monitor"
                     variant: page.selected === modelData.name ? "filled" : "tonal"
                     implicitHeight: 30
                     onClicked: page.selected = modelData.name
@@ -308,6 +318,19 @@ CompactPage {
                         return;
                     page.update(page.selected, { enabled: c });
                 }
+            }
+        }
+
+        SettingRow {
+            visible: page.sel?.enabled ?? false
+            title: I18n.tr("Primary display")
+            subtitle: Niri.hyprland ? I18n.tr("Sets the preferred Flamenco and XWayland screen immediately.")
+                : I18n.tr("Sets the XWayland primary now and the focused screen at the next Niri login.")
+            icon: "star"
+            FButton {
+                text: page.selected === Settings.data.displays.primary ? I18n.tr("Primary") : I18n.tr("Set primary")
+                disabled: page.selected === Settings.data.displays.primary || page.dirty || Displays.busy || Displays.confirming
+                onClicked: Displays.setPrimary(page.selected)
             }
         }
 
@@ -405,6 +428,37 @@ CompactPage {
                     active: orient.flipped
                     onClicked: orient.setTf(orient.rot, !orient.flipped)
                 }
+            }
+        }
+
+        SettingRow {
+            visible: page.sel?.enabled ?? false
+            title: I18n.tr("High dynamic range (HDR)")
+            subtitle: (page.selInfo?.hdrPq === true ? I18n.tr("Display advertises HDR10 (PQ).")
+                : page.selInfo?.hdrPq === false ? I18n.tr("Display does not advertise HDR10 (PQ).")
+                : I18n.tr("Display HDR capability unknown."))
+                + (Niri.hyprland ? "" : " " + I18n.tr("Niri has no HDR output control."))
+            icon: "hdr_on"
+            FDropdown {
+                visible: Niri.hyprland
+                implicitWidth: 180
+                current: page.sel?.colorMode ?? "auto"
+                options: [{value: "auto", label: I18n.tr("Automatic")}, {value: "srgb", label: "SDR (sRGB)"}]
+                    .concat(page.selInfo?.hdrPq === false ? [] : [{value: "hdr", label: "HDR"}, {value: "hdredid", label: "HDR (EDID)"}])
+                onSelected: v => page.update(page.selected, {colorMode: v, bitDepth: v.startsWith("hdr") ? 10 : 8})
+            }
+        }
+
+        SettingRow {
+            visible: !!page.sel?.enabled && !!page.sel?.maxBpc
+            title: I18n.tr("Maximum color depth")
+            subtitle: I18n.tr("Bits per channel limit. Increasing it does not enable HDR.")
+            icon: "palette"
+            FDropdown {
+                implicitWidth: 150
+                current: page.sel?.maxBpc ?? 0
+                options: [6, 8, 10, 12, 14, 16].map(b => ({value: b, label: b + " bpc"}))
+                onSelected: v => page.update(page.selected, {maxBpc: v})
             }
         }
 

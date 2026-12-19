@@ -38,29 +38,80 @@ Singleton {
         command: ["systemd-inhibit", "--what=sleep:idle:handle-lid-switch:handle-suspend-key:handle-hibernate-key", "--who=Flamenco", "--why=Sleep is turned off in Flamenco Settings", "--mode=block", "sleep", "infinity"]
     }
 
-    readonly property int profile: PowerProfiles.profile
-    readonly property string profileName: profile === PowerProfile.Performance ? "Performance" : profile === PowerProfile.PowerSaver ? "Power saver" : "Balanced"
-    readonly property string profileIcon: profile === PowerProfile.Performance ? "rocket_launch" : profile === PowerProfile.PowerSaver ? "eco" : "balance"
-
-    // "power-saver" | "balanced" | "performance"
-    readonly property string profileId: profile === PowerProfile.Performance ? "performance" : profile === PowerProfile.PowerSaver ? "power-saver" : "balanced"
-    readonly property bool hasPerformance: PowerProfiles.hasPerformanceProfile
+    // Both PPD implementations publish the same D-Bus API. Only use native
+    // TuneD calls when the bridge is absent, preserving tuned-ppd mappings.
+    property var profileState: ({})
+    property string profileError: ""
+    readonly property bool nativeTuned: profileState.backend === "tuned"
+    readonly property string profileId: nativeTuned ? profileState.current
+        : PowerProfiles.profile === PowerProfile.Performance ? "performance"
+        : PowerProfiles.profile === PowerProfile.PowerSaver ? "power-saver" : "balanced"
+    readonly property string profileName: profileId === "performance" ? "Performance"
+        : profileId === "power-saver" ? "Power saver" : profileId === "balanced" ? "Balanced"
+        : (profileState.name || "TuneD")
+    readonly property string profileIcon: profileId === "performance" ? "rocket_launch" : profileId === "power-saver" ? "eco" : "balance"
+    readonly property bool hasPerformance: nativeTuned ? profileState.choices.includes("performance") : PowerProfiles.hasPerformanceProfile
     readonly property var profileOptions: [
         { value: "power-saver", label: I18n.tr("Power saver"), icon: "eco" },
-        { value: "balanced", label: I18n.tr("Balanced"), icon: "balance" }
-    ].concat(hasPerformance ? [{ value: "performance", label: I18n.tr("Performance"), icon: "rocket_launch" }] : [])
+        { value: "balanced", label: I18n.tr("Balanced"), icon: "balance" },
+        { value: "performance", label: I18n.tr("Performance"), icon: "rocket_launch" }
+    ].filter(p => nativeTuned ? profileState.choices.includes(p.value) : p.value !== "performance" || hasPerformance)
+
+    property string pendingProfile: ""
+    function refreshProfiles(requested = "") {
+        if (profileQuery.running) {
+            if (requested)
+                pendingProfile = requested;
+            return;
+        }
+        profileQuery.command = [Paths.bin, "power", "profiles"].concat(requested ? [requested] : []);
+        profileQuery.running = true;
+    }
+
+    Component.onCompleted: refreshProfiles()
+    Timer {
+        interval: 30000
+        repeat: true
+        running: root.nativeTuned
+        onTriggered: root.refreshProfiles()
+    }
+    Process {
+        id: profileQuery
+        onExited: {
+            if (root.pendingProfile) {
+                const requested = root.pendingProfile;
+                root.pendingProfile = "";
+                Qt.callLater(() => root.setProfile(requested));
+            }
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const result = JSON.parse(text);
+                    root.profileError = result.error || "";
+                    if (!result.error)
+                        root.profileState = result;
+                } catch (e) {
+                    root.profileError = I18n.tr("Could not read power profiles.");
+                }
+            }
+        }
+    }
 
     function setProfile(id) {
-        PowerProfiles.profile = id === "performance" ? PowerProfile.Performance : id === "power-saver" ? PowerProfile.PowerSaver : PowerProfile.Balanced;
+        if (!profileOptions.some(p => p.value === id))
+            return;
+        if (nativeTuned)
+            refreshProfiles(id);
+        else
+            PowerProfiles.profile = id === "performance" ? PowerProfile.Performance : id === "power-saver" ? PowerProfile.PowerSaver : PowerProfile.Balanced;
     }
 
     function cycleProfile() {
-        if (profile === PowerProfile.Balanced)
-            PowerProfiles.profile = PowerProfiles.hasPerformanceProfile ? PowerProfile.Performance : PowerProfile.PowerSaver;
-        else if (profile === PowerProfile.Performance)
-            PowerProfiles.profile = PowerProfile.PowerSaver;
-        else
-            PowerProfiles.profile = PowerProfile.Balanced;
+        if (!profileOptions.length)
+            return;
+        const i = profileOptions.findIndex(p => p.value === profileId);
+        setProfile(profileOptions[(i + 1) % profileOptions.length].value);
     }
 
     function hibernate() {
