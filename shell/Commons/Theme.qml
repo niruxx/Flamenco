@@ -128,6 +128,7 @@ Singleton {
     readonly property real popupOp: opacityOf(a.popupOpacity)
     readonly property real switcherOp: opacityOf(a.switcherOpacity)
     readonly property real settingsOp: opacityOf(a.settingsOpacity ?? 1)
+    readonly property color unitySurface: mix(dark ? shadow : surface, accent2, 0.18)
     readonly property color panelBg: alpha(surface, panelOp)
     readonly property color barBg: alpha(bg, barOp)
     readonly property color popupBg: alpha(surface, popupOp)

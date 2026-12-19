@@ -82,6 +82,7 @@ ShellRoot {
     QrPanel {}
     TaskManager {}
     Osd { id: osd }
+    ScreenshotCountdown {}
 
     ControlCenter {}
     NotificationCenter {}

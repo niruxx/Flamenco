@@ -40,7 +40,7 @@ Variants {
         readonly property int margin: unity || attached ? 0 : cfg.margin
         readonly property int pad: unity ? 7 : 10
         // Unity's launcher: dark glass with a touch of the palette's second color
-        readonly property color unityBg: Theme.alpha(Theme.mix(Theme.shadow, Theme.accent2, 0.18), 0.82 * cfg.opacity)
+        readonly property color unityBg: Theme.alpha(Theme.unitySurface, 0.82 * cfg.opacity)
         readonly property int sepSize: 9
         readonly property int thickness: iconSize + pad * 2       // the dock body, across the edge
         readonly property int reach: margin + thickness + Math.ceil(iconSize * zoom) + 8

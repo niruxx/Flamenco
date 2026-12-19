@@ -32,8 +32,12 @@ ShellRoot {
         onTriggered: {
             const presets = LayoutPresets.choices();
             console.log("LAYOUTS", JSON.stringify(presets.map(p => p.id)));
-            console.log("UNITY", JSON.stringify(presets.find(p => p.id === "unity").appearance));
-            console.log("CLASSIC_FRAME", presets.find(p => p.id === "classic").appearance.screenFrame);
+            const unity = presets.find(p => p.id === "unity");
+            console.log("UNITY", JSON.stringify(unity.appearance));
+            console.log("UNITY_LAUNCHER", unity.launcher.placement, unity.launcher.view);
+            const classic = presets.find(p => p.id === "classic");
+            console.log("CLASSIC_FRAME", classic.appearance.screenFrame);
+            console.log("CLASSIC_LAUNCHER", classic.launcher.placement, classic.launcher.view);
             console.log("BASE", JSON.stringify(LayoutPresets.flamenco));
             Qt.quit();
         }
@@ -48,7 +52,9 @@ ShellRoot {
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn('LAYOUTS ["flamenco","unity","classic"]', result.stdout)
+        self.assertIn("UNITY_LAUNCHER top-left grid", result.stdout)
         self.assertIn("CLASSIC_FRAME true", result.stdout)
+        self.assertIn("CLASSIC_LAUNCHER bottom-left grid", result.stdout)
         self.base = json.JSONDecoder().raw_decode(result.stdout.split("BASE ", 1)[1])[0]
         unity = json.JSONDecoder().raw_decode(result.stdout.split("UNITY ", 1)[1])[0]
         for key in ("palette", "mode", "accentOverride"):

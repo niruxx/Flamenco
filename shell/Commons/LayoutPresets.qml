@@ -39,10 +39,11 @@ Singleton {
                      batteryStyle: "icon", statsStyle: "text", statsTemp: false, clockLayout: "inline", clockAlign: "right",
                      left: ["window"], center: [],
                      right: ["recording", "privacy", "updates", "tray", "keyboard", "network", "bluetooth", "audio", "mic", "battery", "notifications", "clock", "power"] },
-              // the launcher: down the whole left edge, always there
+              launcher: { placement: "top-left", view: "grid" },
+              // the dock: down the whole left edge, always there
               dock: { enabled: true, style: "unity", position: "left", autoHide: false, magnify: false, iconSize: 44, spacing: 6, opacity: 1, labels: true, showRunning: true,
                       parts: { launcher: true, overview: true, clock: true, weather: true } },
-              // Flamenco Launcher opens from the bottom; notifications (NotifyOSD) at the top right
+              // Notifications (NotifyOSD) at the top right
               notifications: { position: "top-right" } },
             { id: "classic", label: I18n.tr("Classic"), icon: "desktop_windows", hint: I18n.tr("Taskbar at the bottom, Windows-style"),
               appearance: { screenFrame: true, blendPanels: false, roundness: 0.5 },
@@ -51,6 +52,7 @@ Singleton {
                      startIcon: "flamenco", startLabel: I18n.tr("Start"),
                      left: ["launcher", "separator", "taskbar"], center: [],
                      right: ["recording", "privacy", "tray", "keyboard", "network", "audio", "battery", "notifications", "quicksettings", "clock"] },
+              launcher: { placement: "bottom-left", view: "grid" },
               dock: { enabled: false }, notifications: { position: "bottom-right" } },
         ];
     }

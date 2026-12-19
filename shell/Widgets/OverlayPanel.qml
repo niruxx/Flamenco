@@ -24,6 +24,8 @@ PanelWindow {
     property bool avoidBar: false
     // The bottom drawer meets the reserved edge of the screen frame.
     property bool bottomDrawer: false
+    property bool topLeftDrawer: false
+    property color drawerColor: Theme.panelBg
     readonly property int barClearance: avoidBar && place === "bar" ? Theme.barHeight + Theme.barMargin : 0
     property bool exclusiveKeyboard: false
     // how it opens (Settings → Appearance → Motion): rise | fade | slide | zoom | none
@@ -120,7 +122,7 @@ PanelWindow {
         width: Math.max(0, Math.min(root.cardWidth, parent.width - Theme.edge * 2 - (Theme.barVertical ? root.barClearance : 0)))
         // never taller than the screen (minus a gap); the content scrolls instead
         height: Math.max(0, Math.min(Math.max(inner.implicitHeight + root.cardPadding * 2, root.minPanelHeight), parent.height - Theme.edge * 2 - (root.place === "bar" && !Theme.barVertical ? root.barClearance : 0)))
-        x: blend && edge === "left" ? 0 : blend && edge === "right" ? parent.width - width
+        x: root.topLeftDrawer ? 0 : blend && edge === "left" ? 0 : blend && edge === "right" ? parent.width - width
             : edge === "left" ? Theme.edge + root.barClearance : edge === "right" ? parent.width - width - Theme.edge - root.barClearance
             : hPos === "left" ? side : hPos === "right" ? parent.width - width - side
             : hPos === "anchor" && root.openedAt >= 0 ? clampTo(root.openedAt - width / 2, width, parent.width)
@@ -129,30 +131,30 @@ PanelWindow {
         readonly property real alongY: from === "end" ? parent.height - height - side
             : from === "center" && root.openedAt >= 0 ? clampTo(root.openedAt - height / 2, height, parent.height)
             : side
-        y: root.place === "center" || root.place.startsWith("center-") ? (parent.height - height) / 2
+        y: root.topLeftDrawer ? 0 : root.place === "center" || root.place.startsWith("center-") ? (parent.height - height) / 2
             : blend && edge === "top" ? 0 : blend && edge === "bottom" ? parent.height - height
             : edge === "left" || edge === "right" ? alongY
             : edge === "bottom" ? parent.height - height - Theme.edge - root.barClearance : Theme.edge + root.barClearance
 
         radius: Theme.rXl
         // square where it meets the bar
-        topLeftRadius: blend && (edge === "top" || edge === "left") ? 0 : card.radius
-        topRightRadius: blend && (edge === "top" || edge === "right") ? 0 : card.radius
-        bottomLeftRadius: blend && (edge === "bottom" || edge === "left") ? 0 : card.radius
+        topLeftRadius: root.topLeftDrawer || blend && (edge === "top" || edge === "left") ? 0 : card.radius
+        topRightRadius: root.topLeftDrawer || blend && (edge === "top" || edge === "right") ? 0 : card.radius
+        bottomLeftRadius: root.topLeftDrawer || blend && (edge === "bottom" || edge === "left") ? 0 : card.radius
         bottomRightRadius: blend && (edge === "bottom" || edge === "right") ? 0 : card.radius
-        color: blend ? Theme.barBg : Theme.panelBg
-        border.width: blend ? 0 : 1
+        color: root.topLeftDrawer ? root.drawerColor : blend ? Theme.barBg : Theme.panelBg
+        border.width: blend || root.topLeftDrawer ? 0 : 1
         border.color: Theme.surfaceStroke
 
         opacity: root.effect === "slide" ? Math.min(1, root.progress * 1.6) : root.progress
         // blended cards slide out from under the bar instead of zooming
-        scale: card.blend ? 1 : root.effect === "zoom" ? 0.9 + 0.1 * root.progress : root.effect === "rise" || root.effect === "bloom" ? 0.94 + 0.06 * root.progress : 1
+        scale: card.blend || root.topLeftDrawer ? 1 : root.effect === "zoom" ? 0.9 + 0.1 * root.progress : root.effect === "rise" || root.effect === "bloom" ? 0.94 + 0.06 * root.progress : 1
         transformOrigin: card.edge === "top" ? Item.Top : card.edge === "bottom" ? Item.Bottom : card.edge === "left" ? Item.TopLeft : card.edge === "right" ? Item.TopRight : Item.Center
         transform: Translate {
-            readonly property bool sideways: card.edge === "left" || card.edge === "right"
+            readonly property bool sideways: root.topLeftDrawer || card.edge === "left" || card.edge === "right"
             // Keep attached panels close to their origin, regardless of content height.
-            readonly property real dist: root.bottomDrawer && root.effect !== "fade" && root.effect !== "none"
-                ? card.height : card.blend && root.effect === "zoom"
+            readonly property real dist: (root.bottomDrawer || root.topLeftDrawer) && root.effect !== "fade" && root.effect !== "none"
+                ? (root.topLeftDrawer ? card.width : card.height) : card.blend && root.effect === "zoom"
                 ? Theme.travel(18, root.motionArea) : Math.abs(card.travel)
             readonly property real sign: card.edge === "top" || card.edge === "left" ? -1 : 1
             x: sideways ? (1 - root.progress) * dist * sign : 0

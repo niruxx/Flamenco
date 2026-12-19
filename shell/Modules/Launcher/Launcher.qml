@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC
 import Quickshell
 import Quickshell.Io
 import qs.Commons
@@ -20,12 +21,17 @@ Variants {
         id: panel
         name: "launcher"
         placement: lc.placement || "bottom"
-        bottomDrawer: placement === "bottom"
+        bottomDrawer: placement === "bottom" || placement === "bottom-left"
 
+        topLeftDrawer: placement === "top-left" && Settings.data.appearance.layoutPreset === "unity"
+        drawerColor: Theme.alpha(Theme.unitySurface, Theme.panelOp)
+
+        // A fixed Unity dock reserves its own column beside the drawer.
         // Only coordinate windows on the same output and edge. Keep keyboard
         // focus while waiting so typing immediately after Super still works.
         readonly property var sharedDock: launchers.dockWindows.find(w =>
             w.modelData === modelData && w.hasItems &&
+            !(topLeftDrawer && w.unity && w.edge === "left" && !w.cfg.autoHide) &&
             (w.edge === card.edge || place.endsWith("-" + w.edge))) ?? null
         entranceReady: !sharedDock || sharedDock.withdrawn
         Binding {
@@ -58,11 +64,13 @@ Variants {
             }
         }
         cardPadding: Math.round(16 * Theme.scale)
-        readonly property color insetColor: Theme.dark && Theme.paletteName === "noir" ? "#111116" : Theme.surface
+        readonly property color insetColor: topLeftDrawer ? Theme.alpha(Theme.text, 0.065) : Theme.dark && Theme.paletteName === "noir" ? "#111116" : Theme.surface
         readonly property int labelSize: Math.round(13 * Theme.scale)
         hAlign: "center"
         exclusiveKeyboard: true
-        cardWidth: Math.round(Settings.data.launcher.width * Theme.scale)
+        cardWidth: placement === "bottom-left"
+            ? Math.min(Math.round(lc.width * Theme.scale), Math.max(0, width - 2 * card.inset))
+            : Math.round(lc.width * Theme.scale)
 
         property string query: ""
         readonly property var lc: Settings.data.launcher
@@ -80,6 +88,19 @@ Variants {
         property var mux: ({ sessions: [], tools: [] })
         property var settingsIndex: []
         property string category: "all"
+        property bool pinnedOnly: false
+        function resetGrid() {
+            gridWheel.halt();
+            appGrid.currentIndex = appGrid.count ? 0 : -1;
+            appGrid.positionViewAtBeginning();
+        }
+        // Ignore hover caused by the drawer moving under a stationary pointer.
+        function pointerMoved(area, mouse) {
+            const pos = area.mapToItem(panel.contentItem, mouse.x, mouse.y);
+            const prev = lastPointer;
+            lastPointer = pos;
+            return area.containsMouse && prev.x >= 0 && (Math.abs(pos.x - prev.x) >= 1 || Math.abs(pos.y - prev.y) >= 1);
+        }
         readonly property bool grid: (lc.view || "list") === "grid" && mode === "apps" && query === ""
         readonly property var pinned: lc.pinned || []
 
@@ -116,7 +137,10 @@ Variants {
         readonly property var gridApps: {
             const all = grid ? Apps.search("") : Apps.all;
             const pins = pinned.map(id => all.find(e => e.id === id)).filter(Boolean);
-            return pins.concat(all.filter(e => !pinned.includes(e.id))).filter(e => inCategory(e, category));
+            if (grid && pinnedOnly)
+                return pins;
+            const ordered = pins.concat(all.filter(e => !pinned.includes(e.id)));
+            return grid && category !== "all" ? ordered.filter(e => inCategory(e, category)) : ordered;
         }
         function togglePin(e) {
             if (!e)
@@ -337,8 +361,9 @@ Variants {
             Panels.launcherQuery = "";
             list.currentIndex = 0;
             list.positionViewAtBeginning();
-            appGrid.currentIndex = 0;
             category = "all";
+            pinnedOnly = false;
+            resetGrid();
             field.focusInput();
             if ((lc.searchSettings ?? true) && settingsIndex.length === 0 && !indexProc.running)
                 indexProc.running = true;
@@ -415,12 +440,19 @@ Variants {
             width: parent.width
             spacing: Math.round(12 * Theme.scale)
 
+            Item {
+                id: topSearch
+                visible: panel.topLeftDrawer
+                Layout.fillWidth: true
+                implicitHeight: field.implicitHeight
+            }
+
             ListView {
                 id: list
                 Layout.fillWidth: true
                 readonly property int rowHeight: Math.round(44 * Theme.scale)
                 spacing: Math.round(8 * Theme.scale)
-                // Keep the input at the bottom and shrink the list on short screens.
+                // Keep the search field visible on short screens.
                 readonly property int available: Math.max(rowHeight, panel.height - 2 * (Theme.edge + panel.cardPadding) - field.implicitHeight - Math.round(12 * Theme.scale))
                 implicitHeight: count ? Math.min(available, Math.min(count, panel.lc.maxResults) * (rowHeight + spacing) - spacing) : 0
                 clip: true
@@ -524,17 +556,14 @@ Variants {
                     }
 
                     MouseArea {
+                        id: listMouse
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        // Sliding under a stationary pointer must not change the Enter target.
                         onPositionChanged: mouse => {
-                            const pos = mapToItem(panel.contentItem, mouse.x, mouse.y);
-                            const prev = panel.lastPointer;
-                            if (containsMouse && prev.x >= 0 && (Math.abs(pos.x - prev.x) >= 1 || Math.abs(pos.y - prev.y) >= 1))
+                            if (panel.pointerMoved(listMouse, mouse))
                                 list.currentIndex = row.index;
-                            panel.lastPointer = pos;
                         }
                         // right-click pins or unpins an app
                         onClicked: mouse => {
@@ -552,117 +581,160 @@ Variants {
                 }
             }
 
-            // ── the grid: apps by category, until you type ──
-            Flow {
+            Item {
+                id: gridHeader
                 visible: panel.grid
                 Layout.fillWidth: true
-                spacing: 6
-                Repeater {
-                    model: panel.categories.filter(c => c.id === "all" || Apps.all.some(e => panel.inCategory(e, c.id)))
-                    Rectangle {
-                        id: chip
-                        required property var modelData
-                        readonly property bool on: panel.category === modelData.id
-                        implicitWidth: chipText.implicitWidth + 24
-                        implicitHeight: 34
-                        radius: Theme.rXl
-                        color: on ? Theme.accentContainer : Theme.alpha(Theme.text, 0.06)
-                        border.width: on ? 1 : 0
-                        border.color: Theme.alpha(Theme.accent, 0.28)
-                        FText {
-                            id: chipText
-                            anchors.centerIn: parent
-                            text: chip.modelData.label
-                            font.pixelSize: Theme.fsSm
-                            font.weight: Font.DemiBold
-                            color: chip.on ? Theme.accent : Theme.text
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                panel.category = chip.modelData.id;
-                                appGrid.currentIndex = 0;
-                            }
-                        }
+                implicitHeight: Theme.controlHeight
+                FSegmented {
+                    width: Math.min(parent.width * 0.55, 240 * Theme.scale)
+                    current: panel.pinnedOnly
+                    options: [
+                        { value: false, label: I18n.tr("All apps"), icon: "apps" },
+                        { value: true, label: I18n.tr("Pinned"), icon: "keep" }
+                    ]
+                    onSelected: value => {
+                        panel.pinnedOnly = value;
+                        panel.category = "all";
+                        panel.resetGrid();
+                        Qt.callLater(field.focusInput);
+                    }
+                }
+                FDropdown {
+                    anchors.right: parent.right
+                    visible: !panel.pinnedOnly
+                    width: Math.min(parent.width * 0.42, 190 * Theme.scale)
+                    implicitHeight: Theme.controlHeight
+                    current: panel.category
+                    searchable: false
+                    options: panel.categories.filter(c => c.id === "all" || Apps.all.some(e => panel.inCategory(e, c.id)))
+                        .map(c => ({ value: c.id, label: c.id === "all" ? I18n.tr("All categories") : c.label }))
+                    onSelected: value => {
+                        panel.category = value;
+                        panel.resetGrid();
+                        Qt.callLater(field.focusInput);
                     }
                 }
             }
+
             GridView {
                 id: appGrid
                 visible: panel.grid
                 Layout.fillWidth: true
-                readonly property int cols: Math.max(3, Math.floor(width / 112))
-                cellWidth: Math.floor(width / cols)
-                cellHeight: 116
-                Layout.preferredHeight: Math.min(Math.ceil(count / cols), 4) * cellHeight
+                readonly property int cols: Math.max(2, Math.floor((width - Theme.sp2) / (104 * Theme.scale)))
+                readonly property int rows: Math.max(1, Math.min(4, Math.floor((list.available - gridHeader.implicitHeight - 12 * Theme.scale) / cellHeight)))
+                cellWidth: Math.max(1, Math.floor((width - Theme.sp2) / cols))
+                cellHeight: Math.round(110 * Theme.scale)
+                Layout.preferredHeight: rows * cellHeight
                 clip: true
                 model: panel.grid ? panel.gridApps : []
                 keyNavigationWraps: true
-                boundsBehavior: Flickable.OvershootBounds
-                highlightMoveDuration: Theme.durShort
-                highlight: Rectangle {
-                    radius: Theme.rLg
-                    color: Theme.alpha(Theme.accent, 0.16)
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.accent, 0.4)
+                boundsBehavior: Flickable.StopAtBounds
+                highlightMoveDuration: Theme.motionDuration("feedback", "launcher")
+                QQC.ScrollBar.vertical: QQC.ScrollBar {
+                    policy: appGrid.contentHeight > appGrid.height ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
+                    width: Theme.sp2
+                    padding: 2
+                    contentItem: Rectangle {
+                        color: Theme.alpha(Theme.accent, parent.pressed ? 1 : 0.55)
+                        radius: 2
+                    }
                 }
-                SmoothWheel { view: appGrid }
+                SmoothWheel { id: gridWheel; view: appGrid; step: appGrid.cellHeight }
+                FText {
+                    anchors.centerIn: parent
+                    width: parent.width - Theme.sp4
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    visible: appGrid.count === 0
+                    dim: true
+                    text: panel.pinnedOnly ? I18n.tr("Right-click an app in All apps to pin it here.") : I18n.tr("No results")
+                }
                 delegate: Item {
                     id: cell
                     required property var modelData
                     required property int index
                     readonly property bool pin: panel.pinned.includes(modelData.id)
+                    readonly property bool selected: GridView.isCurrentItem
                     width: appGrid.cellWidth
                     height: appGrid.cellHeight
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.name
+                    Accessible.onPressAction: panel.activate(panel.appItem(modelData))
                     Rectangle {
                         anchors.fill: parent
-                        anchors.margins: 3
-                        radius: Theme.rXl
-                        color: appGrid.currentIndex === cell.index ? Theme.accentContainer : "transparent"
-                        border.width: appGrid.currentIndex === cell.index ? 1 : 0
-                        border.color: Theme.alpha(Theme.accent, 0.28)
-                    }
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: Theme.sp2
-                        spacing: Theme.sp1
-                        AppIcon {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.preferredWidth: 56
-                            Layout.preferredHeight: 56
-                            implicitSize: 48
-                            name: cell.modelData.icon
-                            scale: appGrid.currentIndex === cell.index && Theme.hoverZoom ? 1.08 : 1
-                            Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }
-                            FIcon {
-                                visible: cell.pin
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.margins: -4
-                                icon: "keep"
-                                size: 14
-                                fill: 1
-                                color: Theme.accent
+                        anchors.margins: Theme.sp1
+                        radius: Theme.rLg
+                        color: cell.selected ? Theme.accentContainer : panel.insetColor
+                        border.width: 1
+                        border.color: cell.selected ? Theme.accent : Theme.alpha(Theme.text, 0.05)
+                        Behavior on color { CAnim { area: "launcher" } }
+                        Item {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.top: parent.top
+                            anchors.topMargin: Theme.sp3
+                            width: Math.round(46 * Theme.scale)
+                            height: width
+                            scale: cell.selected && Theme.hoverZoom ? 1.06 : 1
+                            Behavior on scale { Anim { area: "launcher"; motionRole: "feedback" } }
+                            AppIcon {
+                                id: gridIcon
+                                anchors.fill: parent
+                                implicitSize: parent.width
+                                name: cell.modelData.icon || ""
+                                fallback: ""
+                                visible: !missing
+                            }
+                            Rectangle {
+                                visible: gridIcon.missing
+                                anchors.fill: parent
+                                radius: Theme.rXl
+                                readonly property color tint: Qt.hsla(((cell.modelData.id || "a").split("")
+                                    .reduce((hash, ch) => (hash * 31 + ch.charCodeAt(0)) % 360, 0)) / 360, 0.65, Theme.dark ? 0.74 : 0.35, 1)
+                                color: Theme.mix(Theme.surfaceHigh, tint, 0.18)
+                                FText {
+                                    anchors.centerIn: parent
+                                    text: cell.modelData.name.charAt(0).toUpperCase()
+                                    color: parent.tint
+                                    font.pixelSize: Math.round(23 * Theme.scale)
+                                    font.weight: Font.Bold
+                                }
                             }
                         }
                         FText {
-                            Layout.fillWidth: true
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.top: parent.top
+                            anchors.topMargin: Math.round(64 * Theme.scale)
+                            width: parent.width - Theme.sp2
                             text: cell.modelData.name
                             horizontalAlignment: Text.AlignHCenter
-                            font.pixelSize: Theme.fsSm
+                            font.pixelSize: panel.labelSize
+                            font.weight: Font.Medium
                             elide: Text.ElideRight
                             maximumLineCount: 2
-                            wrapMode: Text.Wrap
+                            wrapMode: Text.WordWrap
+                        }
+                        FIcon {
+                            visible: cell.pin
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: Theme.sp1
+                            icon: "keep"
+                            size: Math.round(15 * Theme.scale)
+                            fill: 1
+                            color: Theme.accent
                         }
                     }
                     MouseArea {
+                        id: gridMouse
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        onEntered: appGrid.currentIndex = cell.index
-                        // right-click pins or unpins it
+                        onPositionChanged: mouse => {
+                            if (panel.pointerMoved(gridMouse, mouse))
+                                appGrid.currentIndex = cell.index;
+                        }
                         onClicked: mouse => mouse.button === Qt.RightButton ? panel.togglePin(cell.modelData) : panel.activate(panel.appItem(cell.modelData))
                     }
                 }
@@ -676,13 +748,20 @@ Variants {
                 dim: true
             }
 
+            Item {
+                id: bottomSearch
+                visible: !panel.topLeftDrawer
+                Layout.fillWidth: true
+                implicitHeight: field.implicitHeight
+            }
             FTextField {
                 id: field
-                Layout.fillWidth: true
+                parent: panel.topLeftDrawer ? topSearch : bottomSearch
+                anchors.fill: parent
                 implicitHeight: Math.round(40 * Theme.scale)
                 compact: true
-                color: panel.insetColor
-                border.width: 0
+                color: panel.topLeftDrawer ? Theme.surface : panel.insetColor
+                border.width: panel.topLeftDrawer ? 1 : 0
                 radius: Theme.rLg
                 icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : "search"
                 placeholder: I18n.tr("Search apps, > commands or math...")
