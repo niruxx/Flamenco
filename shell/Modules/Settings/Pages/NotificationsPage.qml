@@ -16,16 +16,17 @@ CompactPage {
     ]
     title: I18n.tr("Notifications")
     readonly property var n: Settings.data.notifications
+    Component.onCompleted: Mako.checkAvailability()
 
     Group {
         pane: "general"
+        eligible: Mako.found
         title: I18n.tr("Shown by")
         ChoiceRow {
             title: I18n.tr("Notification daemon")
-            subtitle: page.n.backend === "mako"
-                ? (Mako.found ? "mako, in your theme's colors, fonts and corners, with the position and timeout from Pop-ups. Do Not Disturb follows Flamenco's switch. There's no history panel with mako: the bell brings the last notification back (middle-click clears them)"
-                    : "mako isn't installed, so Flamenco keeps showing notifications (Settings → System check)")
-                : "Flamenco's own: popups, a history panel or shade, actions and images"
+            subtitle: Mako.on
+                ? I18n.tr("Mako uses your theme and Do Not Disturb settings. Click the bell to recall the last notification or middle-click to clear notifications.")
+                : I18n.tr("Flamenco shows popups, history, actions and images.")
             icon: "notifications"
             target: page.n
             key: "backend"
@@ -33,7 +34,7 @@ CompactPage {
             options: [{ value: "flamenco", label: I18n.tr("Flamenco"), icon: "local_fire_department" }, { value: "mako", label: I18n.tr("mako"), icon: "chat_bubble" }]
         }
         SettingRow {
-            visible: page.n.backend === "mako" && Mako.found
+            visible: Mako.on
             title: I18n.tr("Send a test")
             subtitle: I18n.tr("Its config is ") + Mako.path + "; your own ~/.config/mako is left alone"
             icon: "send"

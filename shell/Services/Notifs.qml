@@ -108,7 +108,7 @@ Singleton {
 
     // the notification service is the shell's unless mako shows them (Settings →
     // Notifications → Shown by): then it's let go, for mako (Mako) to take
-    readonly property bool own: (Settings.data.notifications.backend || "flamenco") !== "mako" || !Mako.found
+    readonly property bool own: !Mako.on
     LazyLoader {
         active: root.own
         NotificationServer {

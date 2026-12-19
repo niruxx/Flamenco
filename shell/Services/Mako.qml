@@ -13,9 +13,13 @@ import qs.Commons
 Singleton {
     id: root
 
-    readonly property bool on: (Settings.data.notifications.backend || "flamenco") === "mako"
+    readonly property bool on: found && n.backend === "mako"
     readonly property string path: Paths.configDir + "/mako.conf"
     property bool found: false
+    property bool checked: false
+    // A saved selection is valid until the first availability check completes.
+    readonly property bool unavailableSelection: Settings.ready && checked && !found && n.backend === "mako"
+    onUnavailableSelectionChanged: if (unavailableSelection) n.backend = "flamenco"
     readonly property var n: Settings.data.notifications
 
     // values from settings go in one line each: no line breaks (they'd add config lines)
@@ -152,13 +156,17 @@ Singleton {
         Quickshell.execDetached(["makoctl", "dismiss", "--all"]);
     }
 
+    function checkAvailability() {
+        if (!probe.running)
+            probe.running = true;
+    }
     Process {
+        id: probe
         running: true
         command: ["sh", "-c", "command -v mako && command -v makoctl"]
         onExited: code => {
             root.found = code === 0;
-            if (root.on)
-                root.start();
+            root.checked = true;
         }
     }
 }

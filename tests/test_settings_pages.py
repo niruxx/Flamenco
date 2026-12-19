@@ -14,6 +14,64 @@ QS = shutil.which("qs") or shutil.which("quickshell")
 
 @unittest.skipUnless(QS, "Quickshell is needed for the settings navigation test")
 class SettingsPageTests(unittest.TestCase):
+    def test_notification_backend_availability(self):
+        for tools, selected, expected in [
+            ([], "mako", "flamenco"),
+            (["mako"], "mako", "flamenco"),
+            (["mako", "makoctl"], "flamenco", "flamenco"),
+            (["mako", "makoctl"], "mako", "mako"),
+        ]:
+            with self.subTest(tools=tools, selected=selected), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                shell = root / "shell"
+                shutil.copytree(ROOT / "shell", shell)
+                for tool in ["sh", *tools]:
+                    (root / tool).symlink_to("/bin/sh" if tool == "sh" else "/usr/bin/true")
+                config = root / "config/flamenco/settings.json"
+                config.parent.mkdir(parents=True)
+                config.write_text(json.dumps({"notifications": {"backend": selected}}))
+                (shell / "shell.qml").write_text("""
+import QtQuick
+import Quickshell
+import qs.Commons
+import qs.Services
+import qs.Modules.Settings.Pages
+
+ShellRoot {
+    FloatingWindow {
+        visible: true
+        NotificationsPage { id: page; anchors.fill: parent }
+        Timer {
+            running: Settings.ready && Mako.checked
+            interval: 800
+            function chooser(item) {
+                if (item.key === "backend")
+                    return item;
+                for (const child of item.children) {
+                    const row = chooser(child);
+                    if (row) return row;
+                }
+                return null;
+            }
+            onTriggered: {
+                console.log("BACKEND", chooser(page).visible, Settings.data.notifications.backend);
+                Qt.quit();
+            }
+        }
+    }
+}
+""")
+                env = dict(os.environ, PATH=str(root), QT_QPA_PLATFORM="offscreen",
+                           QT_QUICK_BACKEND="software", FLAMENCO_BIN="/usr/bin/true",
+                           XDG_CONFIG_HOME=str(root / "config"), XDG_CACHE_HOME=str(root / "cache"),
+                           XDG_STATE_HOME=str(root / "state"))
+                result = subprocess.run([QS, "-p", str(shell / "shell.qml")], env=env,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                        text=True, timeout=10, check=True)
+                visible = "true" if len(tools) == 2 else "false"
+                self.assertIn(f"BACKEND {visible} {expected}", result.stdout)
+                self.assertEqual(json.loads(config.read_text())["notifications"]["backend"], expected)
+
     def test_search_and_conditional_tabs(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
