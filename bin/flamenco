@@ -44,7 +44,7 @@
   flamenco widgets [edit|done|toggle]   arrange desktop widgets (same as quick settings → Desktop widgets)
   flamenco net list | get UUID | set UUID --json SPEC | up|down|delete UUID | add-ethernet | add-wifi --json SPEC
                                Wi-Fi and wired connections (NetworkManager)
-  flamenco portals get | restart | apply --json SPEC   screen sharing / file chooser backends
+  flamenco portals get | shares | revoke-share APP_ID | restart | apply --json SPEC   screen sharing / file chooser backends
   flamenco keyboard get | defaults | functions | layouts | apply --json SPEC
   flamenco launch APP_ID       start a desktop app (used by app shortcuts)
   flamenco printers [--json] | default NAME | test NAME | cancel ID|all | service ACTION | add
@@ -9296,8 +9296,45 @@ def portals_restart(conf: dict) -> bool:
     return False
 
 
+def screencast_store(method: str, *keys: str):
+    service = "org.freedesktop.impl.portal.PermissionStore"
+    result = subprocess.run([
+        "busctl", "--user", "--json=short", "call", service,
+        "/org/freedesktop/impl/portal/PermissionStore", service, method,
+        "s" * (1 + len(keys)), "screencast", *keys
+    ], capture_output=True, text=True, check=True, timeout=5)
+    if method != "Delete":
+        return json.loads(result.stdout)["data"][0]
+
+
+def saved_screencasts() -> dict[str, list[str]]:
+    # Each persistent restore token belongs to one app. Native apps may
+    # share the empty app ID. Never expose restore tokens to the UI.
+    apps = {}
+    for token in screencast_store("List"):
+        if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", token):
+            continue
+        owners = screencast_store("Lookup", token)
+        if isinstance(owners, dict) and len(owners) == 1:
+            apps.setdefault(next(iter(owners)), []).append(token)
+    return apps
+
+
 def cmd_portals(args: list[str]) -> int:
     sub = args[0] if args else "get"
+    if sub in ("shares", "revoke-share"):
+        if len(args) != (2 if sub == "revoke-share" else 1):
+            die("usage: flamenco portals shares | revoke-share APP_ID")
+        try:
+            apps = saved_screencasts()
+            if sub == "revoke-share":
+                for token in apps.get(args[1], []):
+                    screencast_store("Delete", token)
+            else:
+                print(json.dumps(sorted(apps)))
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError, TypeError):
+            die("could not access saved screen selections in the XDG permission store")
+        return 0
     if sub == "restart":
         if not sync_launch_environment():
             die("could not publish the Wayland session environment")
@@ -9378,7 +9415,7 @@ def cmd_portals(args: list[str]) -> int:
         return 0
     if sub == "diagnose":
         return portals_diagnose()
-    die("usage: flamenco portals get | restart | apply --json SPEC | diagnose")
+    die("usage: flamenco portals get | shares | revoke-share APP_ID | restart | apply --json SPEC | diagnose")
 
 
 # ─────────────────────────────── fonts & sounds ──────────────────────────────

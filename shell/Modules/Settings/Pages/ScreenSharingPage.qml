@@ -46,7 +46,15 @@ CompactPage {
     readonly property string requiredSharer: hypr ? "hyprland" : "gnome"
     readonly property bool ready: screenCast === requiredSharer && names.includes(requiredSharer) && (!fileChooser || names.includes(fileChooser))
 
+    property var savedApps: []
+    property string shareStatus: ""
+    property bool sharesLoaded: false
+
     function load() {
+        if (!shares.running && !revoker.running) {
+            shareStatus = "";
+            shares.running = true;
+        }
         if (!getter.running)
             getter.running = true;
     }
@@ -145,6 +153,75 @@ CompactPage {
                     }
                 }
             }
+        }
+    }
+
+    Process {
+        id: shares
+        command: [Paths.bin, "portals", "shares"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    page.savedApps = JSON.parse(text);
+                    page.sharesLoaded = true;
+                } catch (e) {
+                    page.savedApps = [];
+                    page.sharesLoaded = false;
+                    page.shareStatus = I18n.tr("Couldn’t load saved screen choices. Try refreshing.");
+                }
+            }
+        }
+    }
+
+    Process {
+        id: revoker
+        onExited: code => {
+            page.shareStatus = code === 0 ? I18n.tr("Saved choices cleared. Quit and reopen the app before sharing again.")
+                                         : I18n.tr("Couldn’t clear all saved choices. Try again.");
+            shares.running = true;
+        }
+    }
+
+    Group {
+        pane: "screen-sharing"
+        title: I18n.tr("Saved screen choices")
+        SettingRow {
+            title: I18n.tr("Ask again when sharing")
+            subtitle: I18n.tr("Revoke an app’s saved screens and windows so the portal asks again next time. Active shares continue.")
+            icon: "screen_share"
+            FIconButton {
+                icon: "refresh"
+                disabled: shares.running || revoker.running
+                onClicked: {
+                    page.shareStatus = "";
+                    shares.running = true;
+                }
+            }
+        }
+        Repeater {
+            model: page.savedApps
+            SettingRow {
+                id: appRow
+                required property string modelData
+                title: modelData || I18n.tr("Unidentified apps")
+                subtitle: modelData ? "" : I18n.tr("Revoking clears choices for all apps without an ID.")
+                FButton {
+                    text: I18n.tr("Revoke")
+                    variant: "outlined"
+                    disabled: shares.running || revoker.running
+                    onClicked: {
+                        revoker.command = [Paths.bin, "portals", "revoke-share", appRow.modelData];
+                        revoker.running = true;
+                    }
+                }
+            }
+        }
+        FText {
+            Layout.fillWidth: true
+            text: page.shareStatus || (page.sharesLoaded && !page.savedApps.length ? I18n.tr("No saved screen choices.") : "")
+            visible: text !== ""
+            dim: true
+            wrapMode: Text.Wrap
         }
     }
 
