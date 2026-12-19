@@ -13,7 +13,8 @@ Variants {
         // the drop-down; the shade (Settings → Notifications → Style) is NotificationShade
         name: Settings.data.notifications.style === "shade" ? "notifications-panel" : "notifications"
         hAlign: "right"
-        placement: Settings.data.notifications.panelPlacement || "bar"
+        // Follow the bell in both horizontal presets despite legacy side placement.
+        placement: ["classic", "flamenco"].includes(Settings.data.appearance.layoutPreset) ? "bar" : (Settings.data.notifications.panelPlacement || "bar")
         cardWidth: Math.round(440 * Theme.scale)
         minPanelHeight: placement.startsWith("center-") ? Math.round(460 * Theme.scale) : 0
         onOpened: Notifs.markRead()

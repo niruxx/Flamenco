@@ -106,7 +106,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "0.62.0"
+VERSION = "1.0.0-RC1"
 MARKER = "flamenco-generated"
 
 HOME = Path.home()
@@ -2881,6 +2881,14 @@ def game_command(argv: list[str], app_id: str = "") -> list[str]:
     choice = overrides.get(key) if isinstance(overrides, dict) else None
     if choice == "off" or not shutil.which("gamescope"):
         return argv
+    # Game utilities such as ProtonUp-Qt need normal desktop window frames.
+    # Explicit resolution overrides still opt them into Gamescope.
+    if app_id and not choice:
+        entry = find_desktop_entry(app_id)
+        if entry:
+            categories = ini_read(entry).get("Desktop Entry", "Categories", fallback="").split(";")
+            if "Game" in categories and "Utility" in categories:
+                return argv
     size = game_output_size()
     if not size:
         return argv

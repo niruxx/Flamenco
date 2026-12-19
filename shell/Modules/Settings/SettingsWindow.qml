@@ -378,6 +378,11 @@ LazyLoader {
             // ── the title bar: back / forward, "Settings" centered, maximize and close; drag it to move ──
             Item {
                 id: titleBar
+                // Only Settings draws a custom title bar. Keep Qt decorations for other windows.
+                Window.onWindowChanged: {
+                    if (Window.window)
+                        Window.window.flags |= Qt.FramelessWindowHint;
+                }
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(44, Theme.controlHeight + Theme.sp1)
                 DragHandler {

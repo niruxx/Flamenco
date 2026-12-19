@@ -9,6 +9,7 @@ Singleton {
     id: root
 
     property string current: ""
+    property var activeWindowMenu: null
     property string screen: ""
     property bool settingsOpen: false
     property bool setupOpen: false

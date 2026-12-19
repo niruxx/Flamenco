@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.0-RC1",
+    "items": [
+      "Reloading the shell keeps notification history without repeating alerts or marking old notifications unread.",
+      "The notification tray follows the bar in Flamenco and Classic.",
+      "Classic taskbar buttons show window previews and share a single context menu with hover submenus.",
+      "Quick Settings can graph CPU, memory or GPU utilization and temperature."
+    ]
+  },
+  {
     "version": "0.62.0",
     "items": [
       "Flamenco in Spanish: Settings \u2192 Region & Language \u2192 Flamenco's language (the system's language by default)",

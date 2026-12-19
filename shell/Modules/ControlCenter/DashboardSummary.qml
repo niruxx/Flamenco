@@ -5,6 +5,27 @@ import qs.Services
 import qs.Widgets
 
 ColumnLayout {
+    id: summary
+    readonly property string device: Settings.data.control.monitorDevice
+    readonly property bool thermal: Settings.data.control.monitorMetric === "temperature"
+    readonly property string deviceLabel: device === "gpu" ? I18n.tr("GPU") : device === "memory" ? I18n.tr("Memory") : I18n.tr("CPU")
+    readonly property real reading: device === "gpu" ? (thermal ? SystemStats.gpuTemp : SystemStats.gpuBusy)
+        : device === "memory" ? (thermal ? SystemStats.memTemp : SystemStats.mem)
+        : (thermal ? SystemStats.temp : SystemStats.cpu)
+    readonly property bool available: thermal ? reading > 0 : reading >= 0
+    readonly property var history: !available ? [] : device === "gpu" ? (thermal ? SystemStats.gpuTempHistory : SystemStats.gpuHistory)
+        : device === "memory" ? (thermal ? SystemStats.memTempHistory : SystemStats.memHistory)
+        : (thermal ? SystemStats.tempHistory : SystemStats.cpuHistory)
+
+    Loader {
+        active: summary.visible && summary.device === "gpu"
+        visible: false
+        sourceComponent: QtObject {
+            Component.onCompleted: SystemStats.gpuUsers++
+            Component.onDestruction: SystemStats.gpuUsers--
+        }
+    }
+
     spacing: Theme.sp2
 
     RowLayout {
@@ -33,6 +54,8 @@ ColumnLayout {
         required property string title
         required property string value
         required property string symbol
+        property var samples: []
+        property real graphMax: 1
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         implicitHeight: Math.round(90 * Theme.scale)
@@ -61,7 +84,8 @@ ColumnLayout {
                 FLineGraph {
                     anchors.fill: parent
                     visible: tile.section === "system"
-                    values: visible ? SystemStats.cpuHistory : []
+                    values: visible ? tile.samples : []
+                    max: tile.graphMax
                 }
                 FIcon {
                     anchors.centerIn: parent
@@ -88,7 +112,15 @@ ColumnLayout {
                 elide: Text.ElideRight
             }
         }
-        StateLayer { onClicked: tile.activate() }
+        StateLayer {
+            acceptedButtons: tile.section === "system" ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton)
+                    Panels.openSettings("quicksettings");
+                else
+                    tile.activate();
+            }
+        }
     }
 
     RowLayout {
@@ -96,9 +128,12 @@ ColumnLayout {
         spacing: Theme.sp2
         Summary {
             section: "system"
+            samples: summary.history
+            graphMax: summary.thermal ? 120 : 1
             title: I18n.tr("System")
             symbol: "monitoring"
-            value: "CPU " + Math.round(SystemStats.cpu * 100) + "%"
+            value: summary.deviceLabel + " " + (!summary.available ? "—" : summary.thermal
+                ? Math.round(summary.reading) + " °C" : Math.round(summary.reading * 100) + "%")
         }
         Summary {
             section: "weather"

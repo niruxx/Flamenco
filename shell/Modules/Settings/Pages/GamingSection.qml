@@ -21,9 +21,10 @@ Group {
             const steam = command.match(/steam:\/\/(?:rungameid|run)\/(\d+)/i);
             if (!steam && /(?:^|[ /])(?:com\.valvesoftware\.)?steam(?:\.sh)?(?: |$)/i.test(command))
                 return null;
-            return { value: steam ? steam[1] : e.id.replace(/\.desktop$/, ""), label: e.name };
+            return { value: steam ? steam[1] : e.id.replace(/\.desktop$/, ""), label: e.name, utility: !steam && e.categories.includes("Utility") };
         }).filter(g => g !== null)
     readonly property string gameId: selected === "" ? custom.text.trim().replace(/\.desktop$/, "") : selected
+    readonly property bool utility: games.some(g => g.value === gameId && g.utility)
     readonly property var resolutions: {
         const sizes = ["1280x720", "1920x1080", "2560x1440", "3840x2160"];
         for (const o of Displays.outputs)
@@ -32,7 +33,7 @@ Group {
                 if (!sizes.includes(size))
                     sizes.push(size);
             }
-        return [{ value: "", label: I18n.tr("Use native resolution") },
+        return [{ value: "", label: root.utility ? I18n.tr("Desktop window") : I18n.tr("Use native resolution") },
                 { value: "off", label: I18n.tr("Bypass Gamescope") }]
             .concat(sizes.map(s => ({ value: s, label: s.replace("x", " × ") })));
     }
@@ -158,7 +159,8 @@ Group {
         id: resolution
         visible: root.cfg.nativeResolution && !!root.gameId
         title: I18n.tr("Game resolution")
-        subtitle: I18n.tr("Gamescope scales the game to fill the display. Select native to remove an override.")
+        subtitle: root.utility ? I18n.tr("Game utilities open in a desktop window unless you choose a Gamescope resolution.")
+            : I18n.tr("Gamescope scales the game to fill the display. Select native to remove an override.")
         FDropdown {
             implicitWidth: Math.min(resolution.controlWidth, 260)
             options: root.resolutions

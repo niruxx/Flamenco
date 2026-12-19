@@ -234,6 +234,8 @@ Singleton {
 
             // Quick settings (the control center): where it opens and what's in it
             property JsonObject control: JsonObject {
+                property string monitorDevice: "cpu"
+                property string monitorMetric: "usage"
                 property string placement: LayoutPresets.flamenco.control.placement  // bar | center | top/bottom and their corners
                 property real panelSpacing: LayoutPresets.flamenco.control.panelSpacing
                 property string align: LayoutPresets.flamenco.control.align  // auto (next to its bar button) | left | center | right

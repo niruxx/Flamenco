@@ -121,9 +121,14 @@ Singleton {
 
             onNotification: n => {
                 n.tracked = true;
-                const e = root.entryFor(n);
                 root.live[n.id] = n;
                 n.closed.connect(() => delete root.live[n.id]);
+                // Quickshell re-emits tracked notifications on a live reload.
+                // History comes from the cache, so only reconnect the live handle.
+                if (n.lastGeneration)
+                    return;
+
+                const e = root.entryFor(n);
 
                 // App rules (Settings → Notifications): urgency, how long, pop-up, sound, history
                 const r = root.ruleFor(e);

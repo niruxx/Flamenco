@@ -75,6 +75,10 @@ Singleton {
     property real gpuMemUsed: 0  // GiB
     property real gpuMemTotal: 0
     property real gpuTemp: 0
+    property var gpuHistory: []
+    property var gpuTempHistory: []
+    property real memTemp: 0
+    property var memTempHistory: []
     property var _prevCores: []
     property var _netStart: null
 
@@ -209,8 +213,11 @@ Singleton {
                     root.gpuName = f[5] || "NVIDIA";
                 } else {
                     root.gpuBusy = -1;
+                    root.gpuTemp = 0;
                     root.gpuName = text.trim() === "nvidia-off" ? "NVIDIA" : "";
                 }
+                root.gpuHistory = root.gpuBusy >= 0 ? root.push(root.gpuHistory, root.gpuBusy) : [];
+                root.gpuTempHistory = root.gpuTemp > 0 ? root.push(root.gpuTempHistory, root.gpuTemp) : [];
             }
         }
     }
@@ -399,6 +406,10 @@ Singleton {
                     list.push({ chip: s.chip, label: s.label, temp: t });
             }
             root.sensors = list;
+            // DIMM sensors include DDR4 JC42 and DDR5 SPD hubs.
+            const dimms = list.filter(s => /jc42|spd5118|dimm|dram/i.test(s.chip + " " + s.label));
+            root.memTemp = dimms.length ? Math.max(...dimms.map(s => s.temp)) : 0;
+            root.memTempHistory = root.memTemp > 0 ? root.push(root.memTempHistory, root.memTemp) : [];
             // prefer CPU package sensors for the headline number
             const cpuish = list.filter(s => /k10temp|coretemp|zenpower|cpu|acpitz/i.test(s.chip) || /package|tctl|tdie/i.test(s.label));
             const pool = cpuish.length ? cpuish : list;

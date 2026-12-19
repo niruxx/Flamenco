@@ -78,11 +78,15 @@ ShellRoot {
         settings = self.launch()
         settings["general"]["use24h"] = True
         settings["control"]["style"] = "cards"
+        settings["control"]["monitorDevice"] = "gpu"
+        settings["control"]["monitorMetric"] = "temperature"
         settings["bar"]["left"] = ["clock"]
         self.settings.write_text(json.dumps(settings))
         loaded = self.launch()
         self.assertTrue(loaded["general"]["use24h"])
         self.assertEqual(loaded["control"]["style"], "cards")
+        self.assertEqual(loaded["control"]["monitorDevice"], "gpu")
+        self.assertEqual(loaded["control"]["monitorMetric"], "temperature")
         self.assertEqual(loaded["bar"]["left"], ["clock"])
 
     def test_retired_layout_preserves_current_appearance(self):

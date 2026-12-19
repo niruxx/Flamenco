@@ -38,6 +38,13 @@ BarFlow {
     }
     property bool barVisible: apps.length > 0
 
+    WindowMenu {
+        id: menu
+        window: root.window
+    }
+
+    TaskbarPreview { id: preview }
+
     Repeater {
         // ScriptModel diffs by value: a window's title changing doesn't rebuild every icon
         model: ScriptModel { values: root.apps }
@@ -49,21 +56,47 @@ BarFlow {
             readonly property var focusedWin: wins.find(w => w.id === Niri.activeWindowId) ?? null
             readonly property var entry: Apps.lookup(modelData)
             property int cycle: 0
-            highlighted: focusedWin !== null || menu.visible
+            highlighted: focusedWin !== null || (menu.visible && menu.appId === modelData)
             padding: root.titles ? 10 : 7
             radius: Settings.data.appearance.layoutPreset === "classic" ? Math.round(3 * Theme.scale) : Theme.buttonRadius(width, height)
             border.width: Settings.data.appearance.layoutPreset === "classic" ? 1 : 0
             border.color: highlighted ? Theme.accent : Theme.border
 
+            HoverHandler {
+                id: hover
+                parent: chip
+                onHoveredChanged: {
+                    previewDelay.stop();
+                    if (hovered && !Panels.activeWindowMenu)
+                        previewDelay.start();
+                }
+            }
+            readonly property bool hovered: hover.hovered
+            Timer {
+                interval: 280
+                id: previewDelay
+                onTriggered: if (!Panels.activeWindowMenu) preview.target = chip
+            }
+
             onClicked: {
+                previewDelay.stop();
+                preview.target = null;
+                menu.close();
                 if (wins.length === 0)
                     return;
                 cycle = (cycle + (focusedWin ? 1 : 0)) % wins.length;
                 Niri.focusWindow(wins[cycle].id);
             }
-            onMiddleClicked: Apps.launch(entry)
+            onMiddleClicked: {
+                previewDelay.stop();
+                preview.target = null;
+                menu.close();
+                Apps.launch(entry);
+            }
             onRightClicked: {
-                if (menu.visible) {
+                previewDelay.stop();
+                preview.target = null;
+                if (menu.visible && menu.appId === modelData) {
                     menu.close();
                     return;
                 }
@@ -99,11 +132,6 @@ BarFlow {
                 color: chip.focusedWin ? Theme.accent : Theme.textDim
                 Behavior on width { Anim { easing.bezierCurve: Theme.curves.spring } }
                 Behavior on height { Anim { easing.bezierCurve: Theme.curves.spring } }
-            }
-
-            WindowMenu {
-                id: menu
-                window: root.window
             }
         }
     }

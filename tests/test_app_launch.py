@@ -104,6 +104,32 @@ class AppLaunchTests(unittest.TestCase):
             which.return_value = None
             self.assertEqual(flamenco.game_command(argv), argv)
 
+    def test_game_utilities_keep_desktop_frames_unless_overridden(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(flamenco, "CONFIG_DIR", Path(tmp)), \
+                patch.object(flamenco, "data_dirs", return_value=[Path(tmp)]), \
+                patch.object(flamenco, "remote_state", return_value={}), \
+                patch.object(flamenco, "game_output_size", return_value=(1920, 1080)), \
+                patch.object(flamenco.shutil, "which", return_value="gamescope"), \
+                patch.dict(os.environ, {}, clear=True):
+            app = "net.davidotek.pupgui2"
+            argv = ["flatpak", "run", app]
+            entry = Path(tmp) / "applications" / (app + ".desktop")
+            entry.parent.mkdir()
+            entry.write_text("[Desktop Entry]\nCategories=Game;Utility;\nExec=flatpak run " + app + "\n")
+            settings = Path(tmp) / "settings.json"
+            settings.write_text('{"gaming":{"nativeResolution":true}}')
+            self.assertEqual(flamenco.game_command(argv, app), argv)
+            with patch.object(flamenco.subprocess, "Popen") as launch, \
+                    patch.object(flamenco, "controller_environment", return_value={}):
+                flamenco.cmd_launch([app])
+                self.assertEqual(launch.call_args.args[0], argv)
+            settings.write_text(json.dumps({"gaming": {"nativeResolution": True,
+                                                       "overrides": {app: "1280x720"}}}))
+            self.assertEqual(flamenco.game_command(argv, entry.name)[0], "gamescope")
+            settings.write_text('{"gaming":{"nativeResolution":true}}')
+            entry.write_text("[Desktop Entry]\nCategories=Game;ActionGame;\n")
+            self.assertEqual(flamenco.game_command(argv, app)[0], "gamescope")
+
     def test_cs2_uses_nested_x11_and_relative_capture(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(flamenco, "CONFIG_DIR", Path(tmp)), \
                 patch.object(flamenco, "game_output_size", return_value=(3840, 2160)), \

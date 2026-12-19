@@ -19,7 +19,8 @@ PopupWindow {
     // the edge it opens away from: the bar's, or the dock's
     property string side: Theme.barPos
     readonly property bool sideVertical: side === "left" || side === "right"
-    property string page: "main"               // main | workspaces | monitors | windows
+    property Item submenuRow: null
+    readonly property string page: submenuRow?.submenu ?? ""
     property bool armed: false                 // force quit asks for a second click
     property real closedAt: 0
     property rect at: Qt.rect(0, 0, 1, 1)
@@ -42,13 +43,17 @@ PopupWindow {
     // w: a window, or null with appId for an app that isn't running
     function open(w, rect, appId) {
         // the click that closed the menu (focus grab) shouldn't reopen it
-        if (Date.now() - closedAt < 250)
+        if (root.appId === (appId ?? "") && Date.now() - closedAt < 250)
             return;
+        if (Panels.activeWindowMenu && Panels.activeWindowMenu !== root)
+            Panels.activeWindowMenu.close();
+        Panels.activeWindowMenu = root;
         win = w;
         root.appId = appId ?? "";
-        page = "main";
+        submenuRow = null;
         armed = false;
         at = rect;
+        scroller.contentY = 0;
         visible = true;
         openAnim.restart();
     }
@@ -77,6 +82,9 @@ PopupWindow {
     // closes itself if its window goes away
     onLiveChanged: if (visible && win && !live) close()
     onVisibleChanged: if (!visible) {
+        submenuRow = null;
+        if (Panels.activeWindowMenu === root)
+            Panels.activeWindowMenu = null;
         closedAt = Date.now();
         armed = false;
     }
@@ -131,7 +139,6 @@ PopupWindow {
 
                 // ── header: the app and its title ──
                 RowLayout {
-                    visible: root.page === "main"
                     Layout.fillWidth: true
                     Layout.margins: 8
                     spacing: 12
@@ -159,85 +166,80 @@ PopupWindow {
                     }
                 }
 
-                // back row on the sub-pages
-                MenuRow {
-                    visible: root.page !== "main"
-                    label: root.page === "workspaces" ? I18n.tr("Move to workspace") : root.page === "monitors" ? I18n.tr("Move to monitor") : I18n.tr("Open windows")
-                    leadIcon: "arrow_back"
-                    bold: true
-                    onActivated: root.page = "main"
-                }
-
                 Sep { visible: true }
 
                 // ── main page ──
                 MenuRow {
-                    visible: root.page === "main" && !!root.live
+                    visible: !!root.live
                     label: I18n.tr("Move to workspace")
                     leadIcon: "move_group"
-                    submenu: true
-                    onActivated: root.page = "workspaces"
+                    id: workspacesRow
+                    submenu: "workspaces"
+                    selected: root.submenuRow === workspacesRow
+                    onActivated: root.submenuRow = workspacesRow
                 }
                 MenuRow {
-                    visible: root.page === "main" && !!root.live && root.outputs.length > 1
+                    visible: !!root.live && root.outputs.length > 1
                     label: I18n.tr("Move to monitor")
                     leadIcon: "monitor"
-                    submenu: true
-                    onActivated: root.page = "monitors"
+                    id: monitorsRow
+                    submenu: "monitors"
+                    selected: root.submenuRow === monitorsRow
+                    onActivated: root.submenuRow = monitorsRow
                 }
                 MenuRow {
-                    visible: root.page === "main" && !!root.live
+                    visible: !!root.live
                     label: root.live?.is_floating ? I18n.tr("Tile window") : I18n.tr("Float window")
                     leadIcon: root.live?.is_floating ? "view_column" : "picture_in_picture"
                     onActivated: root.run(w => Niri.toggleFloating(w))
                 }
                 MenuRow {
-                    visible: root.page === "main" && Biri.available && !!root.live?.is_floating
+                    visible: Biri.available && !!root.live?.is_floating
                     label: root.live?.is_sticky ? I18n.tr("Only this workspace") : I18n.tr("Keep on all workspaces")
                     leadIcon: "push_pin"
                     onActivated: root.run(w => Niri.action("toggle-window-sticky", "--id", String(w.id)))
                 }
                 MenuRow {
-                    visible: root.page === "main" && Biri.profile && !!root.app
+                    visible: Biri.profile && !!root.app
                     label: I18n.tr("Biri effects and rules")
                     leadIcon: "auto_awesome"
                     onActivated: root.runApp(() => Biri.open("apps", root.app))
                 }
                 MenuRow {
-                    visible: root.page === "main" && !!root.live
+                    visible: !!root.live
                     label: I18n.tr("Resize…")
                     leadIcon: "open_in_full"
                     onActivated: root.run(w => Resize.open(w.id, ""))
                 }
                 MenuRow {
-                    visible: root.page === "main" && !!root.live
+                    visible: !!root.live
                     label: I18n.tr("Fullscreen")
                     leadIcon: "fullscreen"
                     onActivated: root.run(w => Niri.toggleFullscreen(w))
                 }
                 MenuRow {
-                    visible: root.page === "main" && !!root.live && !Niri.hyprland && !root.live?.is_floating
+                    visible: !!root.live && !Niri.hyprland && !root.live?.is_floating
                     label: I18n.tr("Maximize column")
                     leadIcon: "width_full"
                     onActivated: root.run(w => Niri.action("maximize-column"))
                 }
                 MenuRow {
-                    visible: root.page === "main" && !!root.live && !Niri.hyprland && !root.live?.is_floating
+                    visible: !!root.live && !Niri.hyprland && !root.live?.is_floating
                     label: I18n.tr("Center column")
                     leadIcon: "align_horizontal_center"
                     onActivated: root.run(w => Niri.action("center-column"))
                 }
 
-                Sep { visible: root.page === "main" && !!root.live }
+                Sep { visible: !!root.live }
 
                 MenuRow {
-                    visible: root.page === "main" && root.entry !== null
+                    visible: root.entry !== null
                     label: root.appWindows > 0 ? I18n.tr("New window") : I18n.tr("Open")
                     leadIcon: root.appWindows > 0 ? "add" : "open_in_new"
                     onActivated: root.runApp(() => Apps.launch(root.entry))
                 }
                 MenuRow {
-                    visible: root.page === "main" && root.app !== ""
+                    visible: root.app !== ""
                     label: root.pinned ? I18n.tr("Unpin from dock") : I18n.tr("Pin to dock")
                     leadIcon: root.pinned ? "keep_off" : "keep"
                     onActivated: root.runApp(() => {
@@ -251,23 +253,25 @@ PopupWindow {
                     })
                 }
                 MenuRow {
-                    visible: root.page === "main" && Niri.windows.length > 1
+                    visible: Niri.windows.length > 1
                     label: I18n.tr("Open windows")
                     leadIcon: "select_window"
-                    submenu: true
-                    onActivated: root.page = "windows"
+                    id: windowsRow
+                    submenu: "windows"
+                    selected: root.submenuRow === windowsRow
+                    onActivated: root.submenuRow = windowsRow
                 }
 
-                Sep { visible: root.page === "main" && !!root.live }
+                Sep { visible: !!root.live }
 
                 MenuRow {
-                    visible: root.page === "main" && !!root.live
+                    visible: !!root.live
                     label: I18n.tr("Close window")
                     leadIcon: "close"
                     onActivated: root.run(w => Niri.closeWindow(w.id))
                 }
                 MenuRow {
-                    visible: root.page === "main" && root.appWindows > 1
+                    visible: root.appWindows > 1
                     label: I18n.tr("Close all ") + root.appWindows + " windows"
                     leadIcon: "close_fullscreen"
                     onActivated: root.runApp(() => {
@@ -276,7 +280,7 @@ PopupWindow {
                     })
                 }
                 MenuRow {
-                    visible: root.page === "main" && !!root.live && (root.live?.pid ?? 0) > 0
+                    visible: !!root.live && (root.live?.pid ?? 0) > 0
                     label: root.armed ? I18n.tr("Click again to force quit") : I18n.tr("Force quit")
                     leadIcon: "dangerous"
                     danger: true
@@ -291,59 +295,98 @@ PopupWindow {
                     }
                 }
 
-                Repeater {
-                    model: root.page === "workspaces" ? Biri.pads.filter(n => !Niri.workspaces.some(w => w.name === n)) : []
-                    delegate: MenuRow {
-                        required property string modelData
-                        label: I18n.tr("Scratchpad") + " · " + modelData
-                        leadIcon: "inventory_2"
-                        onActivated: root.run(w => Niri.action("move-window-to-workspace", "--window-id", String(w.id), "--focus", "false", modelData))
-                    }
-                }
-                // ── workspaces page ──
-                Repeater {
-                    model: root.page === "workspaces" ? Niri.workspaces : []
-                    delegate: MenuRow {
-                        required property var modelData
-                        readonly property bool here: modelData.id === root.live?.workspace_id
-                        label: root.wsLabel(modelData)
-                        leadIcon: here ? "radio_button_checked" : "radio_button_unchecked"
-                        accent: here
-                        enabled: !here
-                        onActivated: root.run(w => Niri.moveWindowToWorkspace(w, modelData))
-                    }
-                }
+            }
+        }
+    }
 
-                // ── monitors page ──
-                Repeater {
-                    model: root.page === "monitors" ? root.outputs : []
-                    delegate: MenuRow {
-                        required property string modelData
-                        readonly property bool here: modelData === root.winOutput
-                        label: modelData
-                        leadIcon: here ? "radio_button_checked" : "radio_button_unchecked"
-                        accent: here
-                        enabled: !here
-                        onActivated: root.run(w => Niri.moveWindowToMonitor(w, modelData))
-                    }
-                }
+    // Allow the pointer to cross the padding between the row and its flyout.
+    Timer {
+        interval: 300
+        running: root.submenuRow !== null && !root.submenuRow.hovered && !overFlyout.hovered
+        onTriggered: root.submenuRow = null
+    }
 
-                // ── open windows page: switch to any of them ──
-                Repeater {
-                    model: root.page === "windows" ? Niri.windows : []
-                    delegate: MenuRow {
-                        required property var modelData
-                        label: modelData.title || modelData.app_id
-                        appIcon: Apps.iconFor(modelData.app_id)
-                        accent: modelData.id === root.live?.id
-                        onActivated: {
-                            Niri.focusWindow(modelData.id);
-                            root.close();
+    PopupWindow {
+        id: flyout
+        anchor.item: root.submenuRow
+        anchor.edges: Edges.Right | Edges.Top
+        anchor.gravity: Edges.Right | Edges.Bottom
+        visible: root.visible && !!root.submenuRow?.visible
+        color: "transparent"
+        implicitWidth: root.implicitWidth
+        implicitHeight: Math.min(choices.implicitHeight + 12, (root.window?.screen?.height ?? 900) * 0.7)
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.rLg
+            color: Theme.popupBg
+            border.color: Theme.border
+            HoverHandler { id: overFlyout }
+            FScroll {
+                id: choiceScroll
+                anchors.fill: parent
+                anchors.margins: 6
+                contentHeight: choices.implicitHeight
+                ColumnLayout {
+                    id: choices
+                    width: choiceScroll.width - choiceScroll.gutter
+                    spacing: 0
+
+                    Repeater {
+                        model: root.page === "workspaces" ? Biri.pads.filter(n => !Niri.workspaces.some(w => w.name === n)) : []
+                        delegate: MenuRow {
+                            required property string modelData
+                            label: I18n.tr("Scratchpad") + " · " + modelData
+                            leadIcon: "inventory_2"
+                            onActivated: root.run(w => Niri.action("move-window-to-workspace", "--window-id", String(w.id), "--focus", "false", modelData))
+                        }
+                    }
+                    // ── workspaces page ──
+                    Repeater {
+                        model: root.page === "workspaces" ? Niri.workspaces : []
+                        delegate: MenuRow {
+                            required property var modelData
+                            readonly property bool here: modelData.id === root.live?.workspace_id
+                            label: root.wsLabel(modelData)
+                            leadIcon: here ? "radio_button_checked" : "radio_button_unchecked"
+                            accent: here
+                            enabled: !here
+                            onActivated: root.run(w => Niri.moveWindowToWorkspace(w, modelData))
+                        }
+                    }
+
+                    // ── monitors page ──
+                    Repeater {
+                        model: root.page === "monitors" ? root.outputs : []
+                        delegate: MenuRow {
+                            required property string modelData
+                            readonly property bool here: modelData === root.winOutput
+                            label: modelData
+                            leadIcon: here ? "radio_button_checked" : "radio_button_unchecked"
+                            accent: here
+                            enabled: !here
+                            onActivated: root.run(w => Niri.moveWindowToMonitor(w, modelData))
+                        }
+                    }
+
+                    // ── open windows page: switch to any of them ──
+                    Repeater {
+                        model: root.page === "windows" ? Niri.windows : []
+                        delegate: MenuRow {
+                            required property var modelData
+                            label: modelData.title || modelData.app_id
+                            appIcon: Apps.iconFor(modelData.app_id)
+                            accent: modelData.id === root.live?.id
+                            onActivated: {
+                                Niri.focusWindow(modelData.id);
+                                root.close();
+                            }
                         }
                     }
                 }
             }
         }
+
     }
 
     Timer {
@@ -366,7 +409,14 @@ PopupWindow {
         property string label
         property string leadIcon: ""
         property string appIcon: ""
-        property bool submenu: false
+        property string submenu: ""
+        property bool selected: false
+        readonly property bool hovered: layer.containsMouse
+        Timer {
+            interval: 170
+            running: mr.submenu !== "" && mr.hovered && !mr.selected
+            onTriggered: mr.activated()
+        }
         property bool bold: false
         property bool danger: false
         property bool accent: false
@@ -375,7 +425,7 @@ PopupWindow {
         Layout.fillWidth: true
         implicitHeight: 34
         radius: Theme.rSm
-        color: "transparent"
+        color: selected ? Theme.alpha(Theme.accent, 0.16) : "transparent"
         opacity: enabled || accent ? 1 : 0.45
 
         RowLayout {
@@ -404,7 +454,7 @@ PopupWindow {
                 elide: Text.ElideRight
             }
             FIcon {
-                visible: mr.submenu
+                visible: mr.submenu !== ""
                 icon: "chevron_right"
                 size: 18
                 color: Theme.textDim
@@ -412,6 +462,7 @@ PopupWindow {
         }
 
         StateLayer {
+            id: layer
             disabled: !mr.enabled
             onClicked: mr.activated()
         }

@@ -58,6 +58,27 @@ CompactPage {
 
     Group {
         pane: "layout"
+        title: I18n.tr("System monitor")
+        ChoiceRow {
+            title: I18n.tr("Hardware")
+            icon: "memory"
+            target: page.q
+            key: "monitorDevice"
+            options: [{ value: "cpu", label: I18n.tr("CPU") }, { value: "memory", label: I18n.tr("Memory") }, { value: "gpu", label: I18n.tr("GPU") }]
+        }
+        ChoiceRow {
+            title: I18n.tr("Metric")
+            subtitle: I18n.tr("A dash means the selected reading is unavailable.")
+            icon: "monitoring"
+            target: page.q
+            key: "monitorMetric"
+            segWidth: 128
+            options: [{ value: "usage", label: I18n.tr("Utilization") }, { value: "temperature", label: I18n.tr("Temperature") }]
+        }
+    }
+
+    Group {
+        pane: "layout"
         title: I18n.tr("Panel position")
         DropdownRow {
             title: I18n.tr("Placement")
