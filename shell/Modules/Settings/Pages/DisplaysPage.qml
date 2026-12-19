@@ -335,6 +335,28 @@ CompactPage {
         }
 
         SettingRow {
+            visible: !Niri.hyprland && (page.sel?.enabled ?? false)
+            title: I18n.tr("Open new apps on")
+            subtitle: I18n.tr("Choose a display for new windows or let Niri decide. App-specific rules take priority.")
+            icon: "open_in_new"
+            FDropdown {
+                implicitWidth: 260
+                enabled: !page.dirty && !Displays.busy && !Displays.confirming
+                current: Settings.data.displays.appOutput
+                options: {
+                    const choices = [{ value: "", label: I18n.tr("Niri default") }];
+                    for (const output of Displays.outputs) {
+                        if (output.enabled)
+                            choices.push({ value: output.name, label: output.name });
+                    }
+                    return choices;
+                }
+                placeholder: current + " " + I18n.tr("(unavailable)")
+                onSelected: v => Displays.setAppOutput(v)
+            }
+        }
+
+        SettingRow {
             visible: page.sel?.enabled ?? false
             title: I18n.tr("Resolution")
             icon: "aspect_ratio"

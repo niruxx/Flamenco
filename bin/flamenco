@@ -1687,7 +1687,16 @@ def display_config_text(text: str, spec: list[dict]) -> str:
     return text
 
 
-def display_save(spec: list[dict], primary: str = "") -> int:
+def app_output_config_text(text: str, name: str) -> str:
+    # Put the default before more specific user and Flamenco window rules.
+    marker = "// Flamenco: default display for new windows"
+    text = re.sub(r"(?m)^" + re.escape(marker) + r'\nwindow-rule \{ open-on-output "(?:[^"\\\n]|\\.)*"; \}\n?', "", text)
+    if not name:
+        return text
+    return f"{marker}\nwindow-rule {{ open-on-output {kdl_quote(name)}; }}\n" + text
+
+
+def display_save(spec: list[dict], primary: str = "", *, app_output: str | None = None) -> int:
     if not NIRI_CONFIG.is_file():
         die(f"{NIRI_CONFIG} not found")
     text = NIRI_CONFIG.read_text()
@@ -1695,7 +1704,10 @@ def display_save(spec: list[dict], primary: str = "") -> int:
     if not backup.exists():
         backup.parent.mkdir(parents=True, exist_ok=True)
         backup.write_text(text)
-    new = primary_config_text(text, primary) if primary else display_config_text(text, spec)
+    if app_output is not None:
+        new = app_output_config_text(text, app_output)
+    else:
+        new = primary_config_text(text, primary) if primary else display_config_text(text, spec)
     if new == text:
         print("displays: config already up to date")
         return 0
@@ -1804,6 +1816,15 @@ def cmd_display(args: list[str]) -> int:
     sub = args[0] if args else "list"
     hypr = compositor() == "hyprland" and "--from" not in args
     niri = compositor() == "niri" and "--from" not in args
+    if sub == "app-output":
+        if not niri or len(args) != 2:
+            die("usage on niri: flamenco display app-output OUTPUT|--default")
+        name = args[1]
+        if name == "--default":
+            return display_save([], app_output="")
+        if not any(o["name"] == name and o["enabled"] for o in display_list()):
+            die("Choose a connected, enabled display.")
+        return display_save([], app_output=name)
     if sub == "primary":
         if len(args) != 2:
             die("usage: flamenco display primary OUTPUT")

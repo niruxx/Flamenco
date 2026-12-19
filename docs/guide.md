@@ -741,6 +741,7 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
 1. **Arrange:** drag screens on the canvas to position them. They snap to each other's edges. Click a screen to select it. The list below the canvas includes disabled outputs. **Sort primary display first** changes the list order without moving any screens.
 2. **Configure the selected display:**
    - turn it on or off
+   - On Niri, **Open new apps on** sets the default screen for new windows independently of the primary display. Choose **Niri default** to restore normal placement. App-specific display rules take priority.
    - resolution (the native one is marked)
    - refresh rate, from the rates available at that resolution
    - scale, with the effective size shown

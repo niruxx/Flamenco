@@ -11,7 +11,7 @@ Singleton {
 
     property var outputs: []            // see `flamenco display list --json`
     property bool loading: lister.running
-    property bool busy: applier.running || saver.running || primaryWriter.running
+    property bool busy: applier.running || saver.running || preferenceWriter.running
     property string status: ""
     property bool identifying: false
 
@@ -49,13 +49,24 @@ Singleton {
     function setPrimary(name) {
         if (busy || confirming || !outputs.some(o => o.enabled && o.name === name))
             return;
-        primaryWriter.command = [Paths.bin, "display", "primary", name];
-        primaryWriter.running = true;
+        preferenceWriter.command = [Paths.bin, "display", "primary", name];
+        preferenceWriter.running = true;
+    }
+    function setAppOutput(name) {
+        if (busy || confirming || Niri.hyprland)
+            return;
+        preferenceWriter.command = [Paths.bin, "display", "app-output", name || "--default"];
+        preferenceWriter.running = true;
     }
     Process {
-        id: primaryWriter
+        id: preferenceWriter
         onExited: code => {
-            if (code === 0) {
+            if (command[2] === "app-output") {
+                if (code === 0)
+                    Settings.data.displays.appOutput = command[3] === "--default" ? "" : command[3];
+                root.status = code === 0 ? I18n.tr("New app display saved.")
+                    : I18n.tr("Could not save the display for new apps. Check the Niri configuration.");
+            } else if (code === 0) {
                 Settings.data.displays.primary = command[3];
                 root.status = I18n.tr("Primary display saved.");
             } else {

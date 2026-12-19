@@ -591,6 +591,7 @@ Singleton {
 
             property JsonObject displays: JsonObject {
                 property string primary: ""
+                property string appOutput: ""
                 property bool primaryFirst: true
                 property bool fallback: true          // turn the laptop screen on when no other screen is on
             }

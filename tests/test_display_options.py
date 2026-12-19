@@ -35,3 +35,15 @@ class DisplayOptionsTests(unittest.TestCase):
         output["maxBpc"] = 10
         self.assertIn(["niri", "msg", "output", "DP-2", "max-bpc", "10"], cli["display_commands"]([output]))
         self.assertIn("max-bpc 10", cli["display_config_text"]("", [output]))
+
+    def test_new_app_display_preserves_specific_rules_and_layout(self):
+        original = ('output "A" { focus-at-startup; }\n'
+                    'window-rule { match app-id="editor"; open-on-output "B"; }\n')
+        apply = cli["app_output_config_text"]
+        first = apply(original, "A")
+        self.assertIn('window-rule { open-on-output "A"; }\n' + original, first)
+        self.assertEqual(apply(first, "A"), first)
+        changed = apply(first, "C")
+        self.assertEqual(changed, apply(original, "C"))
+        self.assertEqual(apply(changed, ""), original)
+        self.assertEqual(apply(original, ""), original)
