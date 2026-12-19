@@ -11,7 +11,8 @@ Group {
     readonly property var cfg: Settings.data.gaming
     property bool available: false
     property string selected: ""
-    readonly property var output: Displays.outputs.find(o => o.name === Niri.focusedOutput && o.enabled)
+    readonly property var output: Displays.outputs.find(o => !Niri.hyprland && o.enabled
+        && o.name === Settings.data.displays.appOutput) ?? Displays.outputs.find(o => o.name === Niri.focusedOutput && o.enabled)
     readonly property var games: Apps.all.filter(e => (e.categories ?? []).includes("Game"))
         .map(e => {
             // Steam desktop shortcuts only forward a URL to the running client.
@@ -73,7 +74,7 @@ Group {
                 return I18n.tr("Session-wide routing requires Niri. Individual games can still use Gamescope.");
             if (!root.available)
                 return I18n.tr("Install Gamescope to use Remote Play.");
-            return I18n.tr("Send new apps, terminals and games to one fullscreen Gamescope session on the focused display. Quit and reopen Steam after switching. Remote viewers may see any app you open.");
+            return I18n.tr("Send new apps, terminals and games to one fullscreen Gamescope session on the display for new apps. Quit and reopen Steam after switching. Remote viewers may see any app you open.");
         }
         icon: "cast"
         FSwitch {
@@ -101,7 +102,7 @@ Group {
     }
     SwitchRow {
         title: I18n.tr("Preserve native game resolution")
-        subtitle: I18n.tr("Launch games through Gamescope at the focused display’s physical resolution. Desktop scaling stays unchanged.")
+        subtitle: I18n.tr("Launch games through Gamescope at the physical resolution of the display for new apps. Desktop scaling stays unchanged.")
         icon: "sports_esports"
         target: root.cfg
         key: "nativeResolution"
@@ -109,7 +110,7 @@ Group {
     SettingRow {
         visible: root.cfg.nativeResolution
         icon: root.available ? "monitor" : "warning"
-        title: root.available ? I18n.tr("Focused display at launch") : I18n.tr("Gamescope is missing")
+        title: root.available ? I18n.tr("Display at launch") : I18n.tr("Gamescope is missing")
         subtitle: {
             if (!root.available)
                 return I18n.tr("Install gamescope to enable resolution control. Games launch normally without it.");

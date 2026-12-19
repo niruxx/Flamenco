@@ -59,6 +59,22 @@ class AppLaunchTests(unittest.TestCase):
                 patch.object(flamenco, "run_out", return_value=json.dumps(niri)):
             self.assertEqual(flamenco.game_output_size(), (1440, 2560))
 
+    def test_niri_game_uses_new_app_display_when_enabled(self):
+        focused = {"current_mode": 0, "modes": [{"width": 1920, "height": 1080}],
+                   "logical": {"transform": "normal"}}
+        virtual = dict(focused, name="HEADLESS-1", modes=[{"width": 2560, "height": 1440}])
+
+        def query(cmd):
+            return json.dumps({"HEADLESS-1": virtual} if cmd[-1] == "outputs" else focused)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(flamenco, "CONFIG_DIR", Path(tmp)), \
+                patch.object(flamenco, "compositor", return_value="niri"), \
+                patch.object(flamenco, "run_out", side_effect=query):
+            (Path(tmp) / "settings.json").write_text('{"displays":{"appOutput":"HEADLESS-1"}}')
+            self.assertEqual(flamenco.game_output_size(), (2560, 1440))
+            virtual["current_mode"] = None
+            self.assertEqual(flamenco.game_output_size(), (1920, 1080))
+
     def test_gamescope_overrides_and_bypass(self):
         argv = ["/games/My Game", "--flag", "two words"]
         with tempfile.TemporaryDirectory() as tmp, patch.object(flamenco, "CONFIG_DIR", Path(tmp)), \

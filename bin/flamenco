@@ -2828,8 +2828,24 @@ def cmd_controllers(args: list[str]) -> int:
     return 0
 
 
+def niri_game_output() -> dict:
+    # Gamescope needs its size before Niri places the new window.
+    try:
+        settings = json.loads((CONFIG_DIR / "settings.json").read_text())
+        target = settings.get("displays", {}).get("appOutput")
+        if target:
+            outputs = json.loads(run_out(["niri", "msg", "--json", "outputs"]))
+            for output in outputs.values() if isinstance(outputs, dict) else outputs:
+                if (output.get("name") == target and output.get("logical") is not None
+                        and output.get("current_mode") is not None):
+                    return output
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return json.loads(run_out(["niri", "msg", "--json", "focused-output"]))
+
+
 def game_output_size() -> tuple[int, int] | None:
-    """Physical pixels of the focused output, in desktop orientation."""
+    """Physical pixels of the launch output, in desktop orientation."""
     try:
         if compositor() == "hyprland":
             monitors = json.loads(run_out(["hyprctl", "-j", "monitors"]))
@@ -2837,7 +2853,7 @@ def game_output_size() -> tuple[int, int] | None:
             mode = output
             rotated = output.get("transform", 0) % 2
         else:
-            output = json.loads(run_out(["niri", "msg", "--json", "focused-output"]))
+            output = niri_game_output()
             mode = output["modes"][output["current_mode"]]
             rotated = norm_transform(output["logical"]["transform"]) in ("90", "270", "flipped-90", "flipped-270")
         w, h = int(mode["width"]), int(mode["height"])
@@ -3009,7 +3025,7 @@ def remote_supervise(folder: Path):
         raise RuntimeError("Turn off the previous Remote Play session first.")
     size = game_output_size()
     if not size:
-        raise RuntimeError("Could not determine the focused display resolution.")
+        raise RuntimeError("Could not determine the launch display resolution.")
     if not shutil.which("gamescope"):
         raise RuntimeError("Install gamescope to use Remote Play.")
     if not os.environ.get("NIRI_SOCKET") or compositor() != "niri":

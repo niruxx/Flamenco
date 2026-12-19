@@ -787,7 +787,7 @@ flamenco display fallback      # turn a screen on if none is on
 
 #### Remote Play for all apps
 
-On Niri, install Gamescope, fully exit Steam, enable **Settings → Gaming → Remote Play for all apps**, then reopen Steam from the launcher. Start streaming in Steam as usual. This session-only switch starts one fullscreen Gamescope at the focused monitor’s physical resolution. Per-game resolution overrides pause and you can leave existing Flamenco launch options in place.
+On Niri, install Gamescope, fully exit Steam, enable **Settings → Gaming → Remote Play for all apps**, then reopen Steam from the launcher. Start streaming in Steam as usual. This session-only switch starts one fullscreen Gamescope at the physical resolution of the display selected under **Displays → Open new apps on**, falling back to the focused monitor. Restart Remote Play after changing displays or resolution. Per-game resolution overrides pause and you can leave existing Flamenco launch options in place.
 
 **Viewers may see terminals, dialogs and desktop tools.** New launches through Flamenco, Niri and user services share the nested displays. Flamenco temporarily adds an optional environment include to Niri and updates systemd user and D-Bus activation environments. Already running processes, including terminals and background instances, can keep launching apps on their original display.
 
@@ -795,7 +795,7 @@ Turn the switch off or run `flamenco remote-play off` to restore normal launches
 
 #### Gaming on scaled displays
 
-Install `gamescope` and enable **Settings → Gaming → Preserve native game resolution**. Flamenco launches Game-category desktop entries in fullscreen Gamescope using the focused monitor’s current physical pixel dimensions at launch. Desktop scaling stays unchanged. If Gamescope or the display information is unavailable, the game launches normally.
+Install `gamescope` and enable **Settings → Gaming → Preserve native game resolution**. Flamenco launches Game-category desktop entries in fullscreen Gamescope using the display’s current physical pixel dimensions at launch. On Niri, **Displays → Open new apps on** takes priority over the focused monitor when the selected display is enabled. Desktop scaling stays unchanged. If Gamescope or the display information is unavailable, the game launches normally.
 
 For Steam, paste `flamenco game -- %command%` into each game's **Properties → General → Launch Options**. Steam starts the game in its own process, even when you use a desktop shortcut. Select the game or enter its numeric Steam AppID in Gaming to override the render resolution or bypass Gamescope. Restart the game after changes.
 
