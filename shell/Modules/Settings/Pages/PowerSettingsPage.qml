@@ -156,12 +156,101 @@ CompactPage {
         }
     }
 
+    // Zero remains the disabled value for existing configs and idle monitors.
+    // Remember each positive timeout separately across shell restarts.
+    component TimerSwitch: SettingRow {
+        id: timerRow
+        required property var target
+        required property string key
+        required property int fallback
+        readonly property int minutes: target[key]
+        function setEnabledTimer(on) {
+            if (on === (minutes > 0))
+                return;
+            const saved = Settings.data.power.savedIdleMinutes;
+            if (!on) {
+                const updated = Object.assign({}, saved);
+                updated[key] = minutes;
+                Settings.data.power.savedIdleMinutes = updated;
+            }
+            target[key] = on ? (saved[key] || fallback) : 0;
+        }
+        FSwitch {
+            accessibleName: timerRow.title
+            checked: timerRow.minutes > 0
+            onToggled: on => timerRow.setEnabledTimer(on)
+        }
+    }
+
     Group {
         pane: "sleep"
-        title: I18n.tr("Sleep")
+        title: I18n.tr("Auto-lock")
+        SwitchRow {
+            title: I18n.tr("Lock when idle")
+            icon: "lock_clock"
+            target: Settings.data.lock
+            key: "autoLock"
+        }
+        SliderRow {
+            visible: Settings.data.lock.autoLock
+            title: Power.hasBattery ? I18n.tr("Lock after, plugged in") : I18n.tr("Lock after")
+            icon: "timer"
+            target: Settings.data.lock
+            key: "idleMinutes"
+            from: 1; to: 60; stepSize: 1; suffix: " min"
+        }
+        SliderRow {
+            visible: Settings.data.lock.autoLock && Power.hasBattery
+            title: I18n.tr("Lock after, on battery")
+            icon: "battery_5_bar"
+            target: Settings.data.lock
+            key: "idleMinutesBattery"
+            from: 1; to: 60; stepSize: 1; suffix: " min"
+        }
+    }
+
+    Group {
+        pane: "sleep"
+        title: I18n.tr("Screen off when idle")
+        TimerSwitch {
+            title: I18n.tr("Turn screens off, plugged in")
+            icon: "monitor"
+            target: Settings.data.lock
+            key: "screenOffMinutes"
+            fallback: 15
+        }
+        SliderRow {
+            visible: Settings.data.lock.screenOffMinutes > 0
+            title: I18n.tr("Screen timeout, plugged in")
+            icon: "timer"
+            target: Settings.data.lock
+            key: "screenOffMinutes"
+            from: 1; to: 90; stepSize: 1; suffix: " min"
+        }
+        TimerSwitch {
+            title: I18n.tr("Turn screens off, on battery")
+            subtitle: Power.hasBattery ? "" : I18n.tr("Applies only when running on battery power")
+            icon: "battery_5_bar"
+            target: Settings.data.lock
+            key: "screenOffMinutesBattery"
+            fallback: 7
+        }
+        SliderRow {
+            visible: Settings.data.lock.screenOffMinutesBattery > 0
+            title: I18n.tr("Screen timeout, on battery")
+            icon: "timer"
+            target: Settings.data.lock
+            key: "screenOffMinutesBattery"
+            from: 1; to: 90; stepSize: 1; suffix: " min"
+        }
+    }
+
+    Group {
+        pane: "sleep"
+        title: I18n.tr("Automatic sleep")
         SwitchRow {
             title: I18n.tr("Allow the computer to sleep")
-            subtitle: I18n.tr("Off: nothing can suspend it (lid, idle, menu, sleep key) while Flamenco runs")
+            subtitle: I18n.tr("Turning this off blocks suspend. Auto-lock and screen timers work independently.")
             icon: "bedtime"
             target: page.pw
             key: "allowSleep"
@@ -174,29 +263,37 @@ CompactPage {
             target: page.pw
             key: "lockOnSleep"
         }
-        SliderRow {
+        TimerSwitch {
             visible: page.pw.allowSleep
-            title: I18n.tr("Suspend when idle on battery")
-            subtitle: "0 = never"
-            icon: "battery_5_bar"
-            target: page.pw
-            key: "idleSuspendBattery"
-            from: 0
-            to: 120
-            stepSize: 5
-            suffix: " min"
-        }
-        SliderRow {
-            visible: page.pw.allowSleep
-            title: I18n.tr("Suspend when idle while plugged in")
-            subtitle: "0 = never"
+            title: I18n.tr("Sleep when idle, plugged in")
             icon: "power"
             target: page.pw
             key: "idleSuspendAC"
-            from: 0
-            to: 240
-            stepSize: 5
-            suffix: " min"
+            fallback: 30
+        }
+        SliderRow {
+            visible: page.pw.allowSleep && page.pw.idleSuspendAC > 0
+            title: I18n.tr("Sleep after, plugged in")
+            icon: "timer"
+            target: page.pw
+            key: "idleSuspendAC"
+            from: 5; to: 240; stepSize: 5; suffix: " min"
+        }
+        TimerSwitch {
+            visible: page.pw.allowSleep
+            title: I18n.tr("Sleep when idle, on battery")
+            icon: "battery_5_bar"
+            target: page.pw
+            key: "idleSuspendBattery"
+            fallback: 15
+        }
+        SliderRow {
+            visible: page.pw.allowSleep && page.pw.idleSuspendBattery > 0
+            title: I18n.tr("Sleep after, on battery")
+            icon: "timer"
+            target: page.pw
+            key: "idleSuspendBattery"
+            from: 5; to: 120; stepSize: 5; suffix: " min"
         }
         ChoiceRow {
             visible: page.pw.allowSleep && (page.pw.idleSuspendBattery > 0 || page.pw.idleSuspendAC > 0)
@@ -208,12 +305,6 @@ CompactPage {
             key: "idleSleep"
             segWidth: 130
             options: [{ value: "suspend", label: I18n.tr("Suspend") }, { value: "hibernate", label: I18n.tr("Hibernate") }, { value: "suspend-then-hibernate", label: I18n.tr("Both") }]
-        }
-        SettingRow {
-            title: I18n.tr("Lock and screen off when idle")
-            subtitle: I18n.tr("Their times, on battery and plugged in, are in Lock & Login")
-            icon: "lock_clock"
-            FButton { text: I18n.tr("Lock & Login"); variant: "text"; onClicked: Panels.openSettings("lock") }
         }
     }
 
@@ -259,10 +350,10 @@ CompactPage {
             subtitle: I18n.tr("How long to hold each button before it acts, so a stray click can't log you out. 0 s acts on a click.")
             icon: "touch_app"
             FButton {
-                text: page.pw.holdLogout === 0 && page.pw.holdReboot === 0 && page.pw.holdShutdown === 0 ? I18n.tr("Back to 3 s") : I18n.tr("All instant")
+                text: page.pw.holdLogout === 0 && page.pw.holdReboot === 0 && page.pw.holdShutdown === 0 ? I18n.tr("Back to 0.5 s") : I18n.tr("All instant")
                 variant: "tonal"
                 onClicked: {
-                    const v = page.pw.holdLogout === 0 && page.pw.holdReboot === 0 && page.pw.holdShutdown === 0 ? 3 : 0;
+                    const v = page.pw.holdLogout === 0 && page.pw.holdReboot === 0 && page.pw.holdShutdown === 0 ? 0.5 : 0;
                     page.pw.holdLogout = v;
                     page.pw.holdReboot = v;
                     page.pw.holdShutdown = v;
@@ -360,21 +451,6 @@ CompactPage {
             dim: true
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fsSm
-        }
-    }
-
-    Group {
-        pane: "sleep"
-        title: I18n.tr("Session")
-        SettingRow {
-            title: I18n.tr("Lock, idle and screen off")
-            subtitle: I18n.tr("Configured under Lock & Login")
-            icon: "lock_clock"
-            FButton {
-                text: I18n.tr("Open")
-                variant: "tonal"
-                onClicked: Panels.settingsPage = "lock"
-            }
         }
     }
 }

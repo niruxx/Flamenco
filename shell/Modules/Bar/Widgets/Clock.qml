@@ -13,8 +13,8 @@ BarChip {
     readonly property var b: Settings.data.bar
     readonly property string layout: Theme.barVertical ? "vertical" : barLevel >= 1 && b.clockLayout === "inline" ? "time" : b.clockLayout
     readonly property int align: b.clockAlign === "left" ? Text.AlignLeft : b.clockAlign === "right" ? Text.AlignRight : Text.AlignHCenter
-    highlighted: Panels.current === "calendar"
-    onClicked: Panels.toggle("calendar", screenName, root)
+    highlighted: Panels.current === "control" && !Panels.controlDetail
+    onClicked: Panels.openControl("", screenName, root)
 
     // one layout at a time (the chip sizes itself to what it holds)
     Loader {

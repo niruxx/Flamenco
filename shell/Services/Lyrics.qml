@@ -16,16 +16,19 @@ Singleton {
     readonly property string key: Media.artist + "\n" + Media.title
     property var cache: ({})
     // the line being sung now (what was sung last, until the next one starts)
-    readonly property string line: {
-        const pos = Media.position;
-        let cur = "";
-        for (const l of lines) {
-            if (l.t > pos + 0.3)
-                break;
-            cur = l.text;
+    readonly property int currentIndex: {
+        const pos = Media.position + 0.3;
+        let low = 0, high = lines.length;
+        while (low < high) {
+            const mid = (low + high) >> 1;
+            if (lines[mid].t <= pos)
+                low = mid + 1;
+            else
+                high = mid;
         }
-        return cur;
+        return low - 1;
     }
+    readonly property string line: lines[currentIndex]?.text ?? ""
 
     onKeyChanged: load()
     onUsersChanged: if (users > 0) load()

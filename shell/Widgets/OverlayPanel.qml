@@ -22,6 +22,8 @@ PanelWindow {
     readonly property string place: placement !== "" ? placement : centered ? "center" : "bar"
     // Start menus must stay outside the bar, including when it reserves no space.
     property bool avoidBar: false
+    // The bottom drawer meets the reserved edge of the screen frame.
+    property bool bottomDrawer: false
     readonly property int barClearance: avoidBar && place === "bar" ? Theme.barHeight + Theme.barMargin : 0
     property bool exclusiveKeyboard: false
     // how it opens (Settings → Appearance → Motion): rise | fade | slide | zoom | none
@@ -38,6 +40,8 @@ PanelWindow {
 
     readonly property bool shouldShow: Panels.current === name && Panels.screen === modelData.name
     readonly property real progress: progressAnim.v
+
+    function resetScroll() { scroller.contentY = scroller.originY; }
 
     signal opened
 
@@ -106,8 +110,8 @@ PanelWindow {
 
         // Blend (Settings → Appearance): the card grows out of the bar as one
         // surface, flush against it in the bar's color, joined by concave corners
-        readonly property bool blend: Theme.blendPanels && root.place === "bar" && !root.avoidBar
-        readonly property int fillet: Math.min(Theme.rXl, 24)
+        readonly property bool blend: root.bottomDrawer || (Theme.blendPanels && root.place === "bar" && !root.avoidBar)
+        readonly property int fillet: root.bottomDrawer ? Math.round(32 * Theme.scale) : Math.min(Theme.rXl, 24)
         // keep clear of the bar's ends (margin + rounded corner) so the joins sit on its straight part
         readonly property int inset: blend ? Theme.barMargin + (Theme.barFlush ? 0 : Theme.barRadius) + fillet : Theme.edge
         readonly property bool alongTop: edge === "top" || edge === "bottom"
@@ -129,12 +133,12 @@ PanelWindow {
             : edge === "left" || edge === "right" ? alongY
             : edge === "bottom" ? parent.height - height - Theme.edge - root.barClearance : Theme.edge + root.barClearance
 
-        radius: Theme.rXl
+        radius: root.bottomDrawer ? fillet : Theme.rXl
         // square where it meets the bar
-        topLeftRadius: blend && (edge === "top" || edge === "left") ? 0 : Theme.rXl
-        topRightRadius: blend && (edge === "top" || edge === "right") ? 0 : Theme.rXl
-        bottomLeftRadius: blend && (edge === "bottom" || edge === "left") ? 0 : Theme.rXl
-        bottomRightRadius: blend && (edge === "bottom" || edge === "right") ? 0 : Theme.rXl
+        topLeftRadius: blend && (edge === "top" || edge === "left") ? 0 : card.radius
+        topRightRadius: blend && (edge === "top" || edge === "right") ? 0 : card.radius
+        bottomLeftRadius: blend && (edge === "bottom" || edge === "left") ? 0 : card.radius
+        bottomRightRadius: blend && (edge === "bottom" || edge === "right") ? 0 : card.radius
         color: blend ? Theme.barBg : Theme.panelBg
         border.width: blend ? 0 : 1
         border.color: Theme.surfaceStroke
@@ -146,7 +150,8 @@ PanelWindow {
         transform: Translate {
             readonly property bool sideways: card.edge === "left" || card.edge === "right"
             // Keep attached panels close to their origin, regardless of content height.
-            readonly property real dist: card.blend && root.effect === "zoom"
+            readonly property real dist: root.bottomDrawer && root.effect !== "fade" && root.effect !== "none"
+                ? card.height : card.blend && root.effect === "zoom"
                 ? Theme.travel(18, root.motionArea) : Math.abs(card.travel)
             readonly property real sign: card.edge === "top" || card.edge === "left" ? -1 : 1
             x: sideways ? (1 - root.progress) * dist * sign : 0

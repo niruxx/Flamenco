@@ -9,6 +9,9 @@ Item {
     property real position: 0        // seconds
     property real length: 0          // seconds
     property bool seekable: true
+    property bool playing: false
+    property string motionArea: "panels"
+    property real hitMargin: 6
     property color accent: Theme.accent
     signal seek(real fraction)
 
@@ -27,55 +30,75 @@ Item {
     implicitHeight: 20
     implicitWidth: 200
 
-    // track
-    Rectangle {
-        id: track
-        anchors.verticalCenter: parent.verticalCenter
-        width: parent.width
-        height: root.hot ? 8 : 5
-        radius: height / 2
-        color: Theme.alpha(Theme.text, 0.15)
-        Behavior on height { Anim { motionRole: "feedback" } }
+    readonly property real thumbX: 2 + Math.max(0, width - 4) * shown
+    readonly property real stroke: height < 14 ? 2.2 : 3.5
+    readonly property real period: height < 14 ? 16 : 24
+    readonly property bool animateWave: visible && playing && !dragging && Theme.ambientMotion && Theme.areaSpeed(motionArea) > 0
 
-        Rectangle {
-            height: parent.height
-            radius: parent.radius
-            width: Math.max(height, parent.width * root.shown)
-            color: root.accent
-            // follow playback smoothly, but track the pointer exactly while dragging
-            Behavior on width {
-                enabled: !root.dragging && Theme.spatialMotion()
-                Anim { duration: 900; easing.type: Easing.Linear }
+    // Paint one extra wavelength and translate the strip. The scene graph
+    // handles motion without redrawing every point on every animation frame.
+    Item {
+        width: Math.max(0, root.thumbX - 5)
+        height: parent.height
+        clip: true
+        Canvas {
+            id: wave
+            width: root.width + root.period
+            height: root.height
+            property color ink: root.accent
+            onInkChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            NumberAnimation on x {
+                from: -root.period
+                to: 0
+                duration: 1150
+                loops: Animation.Infinite
+                running: root.animateWave
+            }
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                ctx.strokeStyle = ink;
+                ctx.lineWidth = root.stroke;
+                ctx.lineJoin = "round";
+                const amplitude = Math.max(0, Math.min(5, (height - root.stroke - 2) / 2));
+                ctx.beginPath();
+                for (let i = 0; i <= Math.ceil(width); ++i) {
+                    const y = height / 2 + amplitude * Math.sin(i * 2 * Math.PI / root.period);
+                    if (i === 0) ctx.moveTo(i, y);
+                    else ctx.lineTo(i, y);
+                }
+                ctx.stroke();
             }
         }
     }
 
-    // knob
     Rectangle {
-        visible: root.seekable
-        width: root.dragging ? 18 : 14
-        height: width
-        radius: width / 2
-        x: track.width * root.shown - width / 2
         anchors.verticalCenter: parent.verticalCenter
+        x: root.thumbX + 5
+        width: Math.max(0, root.width - x)
+        height: root.stroke
+        radius: height / 2
+        color: Theme.alpha(root.accent, 0.32)
+    }
+    Rectangle {
+        anchors.verticalCenter: parent.verticalCenter
+        x: root.thumbX - width / 2
+        width: root.dragging ? 5 : 3
+        height: Math.min(root.height, root.hot ? 20 : 16)
+        radius: width / 2
         color: root.accent
-        border.width: 2
-        border.color: Theme.surface
-        opacity: root.hot ? 1 : 0
-        scale: root.hot ? 1 : 0.4
-        Behavior on opacity { Anim { motionRole: "feedback" } }
-        Behavior on scale { Anim { motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }
-        Behavior on width { Anim { motionRole: "feedback" } }
     }
 
     // time bubble while dragging
     Rectangle {
-        visible: root.dragging
+        visible: root.dragging && root.motionArea !== "bar"
         width: bubble.implicitWidth + 14
         height: 22
         radius: 11
         y: -height - 6
-        x: Math.max(0, Math.min(root.width - width, track.width * root.shown - width / 2))
+        x: Math.max(0, Math.min(root.width - width, root.thumbX - width / 2))
         color: Theme.surfaceHighest
         border.width: 1
         border.color: Theme.border
@@ -91,8 +114,8 @@ Item {
     MouseArea {
         id: area
         anchors.fill: parent
-        anchors.topMargin: -6
-        anchors.bottomMargin: -6
+        anchors.topMargin: -root.hitMargin
+        anchors.bottomMargin: -root.hitMargin
         hoverEnabled: true
         preventStealing: true
         enabled: root.seekable && root.length > 0

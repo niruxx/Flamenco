@@ -12,7 +12,7 @@ Singleton {
     })
 
     readonly property var flamenco: ({
-        appearance: { palette: "noir", mode: "dark", accentOverride: "#897bff", screenFrame: false, blendPanels: true, roundness: 1, panelOpacity: 0.98, motionStyle: "expressive", panelEffect: "bloom", pageEffect: "slide" },
+        appearance: { palette: "noir", mode: "dark", accentOverride: "#897bff", screenFrame: true, frameWidth: 6, frameRadius: 15, blendPanels: true, roundness: 1, panelOpacity: 0.98, motionStyle: "expressive", panelEffect: "bloom", pageEffect: "slide" },
         bar: { position: "top", style: "attached", length: "full", height: 48, margin: 0, radius: 0, border: false, workspaceStyle: "pills", batteryStyle: "pill", statsStyle: "text", statsTemp: false, clockLayout: "inline", clockAlign: "right",
                startIcon: "distro", startLabel: "", startAction: "launcher",
                left: ["launcher", "workspaces"], center: ["media"],
@@ -20,20 +20,7 @@ Singleton {
         control: { style: "grid", placement: "bar", align: "auto", width: 480, columns: 2, panelSpacing: 1 },
         dashboard: { style: "tabs", placement: "bar", width: 720, panelSpacing: 1.25, defaultTab: "overview" },
         visualizer: { style: "ribbon", colors: "accent", motion: "smooth" },
-        launcher: { placement: "center" },
-        dock: { enabled: false }, notifications: { position: "top-right" }
-    })
-
-    readonly property var flamenco10: ({
-        appearance: { palette: "noir", mode: "dark", accentOverride: "#897bff", screenFrame: false, blendPanels: true, roundness: 1, panelOpacity: 0.98, motionStyle: "expressive", panelEffect: "bloom", pageEffect: "slide" },
-        bar: { position: "top", style: "attached", length: "full", height: 48, margin: 0, radius: 0, border: false, workspaceStyle: "pills", batteryStyle: "pill", statsStyle: "text", statsTemp: false, clockLayout: "inline", clockAlign: "center",
-               startIcon: "apps", startLabel: "", startAction: "launcher",
-               left: ["launcher", "workspaces"], center: ["clock", "media"],
-               right: ["recording", "privacy", "tray", "network", "bluetooth", "audio", "battery", "notifications", "quicksettings"] },
-        control: { style: "grid", placement: "bar", align: "auto", width: 480, columns: 2, panelSpacing: 1 },
-        dashboard: { style: "tabs", placement: "bar", width: 720, panelSpacing: 1.25, defaultTab: "overview" },
-        visualizer: { style: "ribbon", colors: "accent", motion: "smooth" },
-        launcher: { placement: "center" },
+        launcher: { placement: "bottom", width: 672, view: "list", maxResults: 7 },
         dock: { enabled: false }, notifications: { position: "top-right" }
     })
 
@@ -43,26 +30,7 @@ Singleton {
     function choices() {
         return [
             Object.assign({ id: "flamenco", label: I18n.tr("Flamenco"), icon: "local_fire_department", hint: I18n.tr("An extended top bar with the launcher, media and clock built in") }, flamenco),
-            Object.assign({ id: "flamenco-1.0", label: I18n.tr("Flamenco 1.0"), icon: "local_fire_department", hint: I18n.tr("The original Flamenco layout, with an extended top bar") }, flamenco10),
-            { id: "nocturne", label: I18n.tr("Nocturne"), icon: "dark_mode", hint: I18n.tr("A midnight desktop with rounded panels and violet accents"),
-              appearance: { palette: "nocturne", mode: "dark", accentOverride: "#897bff", roundness: 1.5, panelOpacity: 1, uiOpacity: 1, barOpacity: 1, popupOpacity: 1, dimBehindPanels: false, blendPanels: false, shadows: true, blur: true, panelEffect: "bloom", pageEffect: "fade" },
-              bar: { position: "top", style: "islands", length: "full", align: "center", arrange: "spread", height: 40, margin: 8, radius: 20, border: false, hide: "never", workspaceStyle: "dots",
-                     batteryStyle: "icon", statsStyle: "text", statsTemp: false, clockLayout: "inline", clockAlign: "right",
-                     startIcon: "distro", startLabel: "", startAction: "launcher",
-                     left: ["launcher", "workspaces"], center: [],
-                     right: ["quicksettings", "notifications", "audio", "network", "power"] },
-              control: { style: "grid", placement: "bar", align: "auto", width: 480, columns: 2, panelSpacing: 1 },
-              dashboard: { style: "tabs", placement: "bar", width: 720, panelSpacing: 1.25, defaultTab: "overview" },
-              visualizer: { style: "ribbon", colors: "accent", motion: "smooth" },
-              launcher: { placement: "bottom", width: 680, view: "list" },
-              desktop: { enabled: true, style: "card", opacity: 1, widgets: [
-                    { id: "nocturne-media", type: "media", screen: "", x: 0.385, y: 0.018, size: "l", text: "" },
-                    { id: "nocturne-apps", type: "apps", screen: "", x: 0.018, y: 0.17, size: "l", text: "" },
-                    { id: "nocturne-system", type: "system", screen: "", x: 0.018, y: 0.5, size: "l", text: "" },
-                    { id: "nocturne-note", type: "note", screen: "", x: 0.018, y: 0.79, size: "m", text: "“Code is like humor. When you have to explain it, it’s bad.” — Cory House" }
-                ] },
-              dock: { enabled: false }, notifications: { position: "top-right", panelPlacement: "center-right" } },
-            { id: "unity", label: I18n.tr("Unity"), icon: "dock_to_left", hint: I18n.tr("Ubuntu Unity: a thin dark top panel, the launcher down the left with the Dash button, Ubuntu orange"),
+            { id: "unity", label: I18n.tr("Unity"), icon: "dock_to_left", hint: I18n.tr("Slim top panel with the launcher on the left"),
               appearance: { palette: "unity", mode: "dark", accentOverride: "", roundness: 0.6, panelOpacity: 0.92, blur: true, screenFrame: false, blendPanels: false, shadows: true },
               // the Ubuntu font when it's installed (ttf-ubuntu-font-family, or Get themes → Fonts)
               fonts: ["Ubuntu", "Ubuntu Sans"], monoFonts: ["Ubuntu Mono", "Ubuntu Sans Mono"],

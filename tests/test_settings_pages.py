@@ -73,3 +73,162 @@ ShellRoot {
             self.assertNotIn("PAGE_ERROR", result.stdout)
             for marker in ("DEFAULT_TAB layout", "SEARCH_TAB sections", "GRID_TAB layout 1"):
                 self.assertIn(marker, result.stdout)
+
+    def test_security_confirmation_sidebar_and_independent_resets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shell = root / "shell"
+            shutil.copytree(ROOT / "shell", shell)
+            (shell / "shell.qml").write_text("""
+import QtQuick
+import Quickshell
+import qs.Commons
+import qs.Services
+import qs.Modules.Settings
+
+ShellRoot {
+    SettingsWindow { id: settings }
+    Timer {
+        interval: 300
+        running: Settings.ready
+        repeat: true
+        property int step: 0
+
+        function find(item, key, value) {
+            if (item[key] === value)
+                return item;
+            for (const child of item.children) {
+                const hit = find(child, key, value);
+                if (hit)
+                    return hit;
+            }
+            return null;
+        }
+        onTriggered: {
+            const win = settings.item;
+            const d = Settings.data;
+            switch (step++) {
+            case 0:
+                d.general.language = "en";
+                Panels.openSettings("security");
+                break;
+            case 1: {
+                const row = find(win.contentItem, "key", "allowThemeScripts");
+                const toggle = find(row, "accessibleName", row.title);
+                toggle.toggled(true);
+                console.log("WARNING", row.dialog.visible, d.security.allowThemeScripts);
+                find(row.dialog.contentItem, "text", "Cancel").clicked();
+                console.log("CANCEL", d.security.allowThemeScripts);
+                toggle.toggled(true);
+                find(row.dialog.contentItem, "text", "Enable").clicked();
+                console.log("ENABLED", d.security.allowThemeScripts);
+                win.editSidebar(["network", "bluetooth"]);
+                win.editSidebar(["network"]);
+                console.log("DRAFT", win.excluded.join(","), d.general.hiddenSettingsPages.length);
+                win.saveSidebar();
+                break;
+            }
+            case 2:
+                Panels.settingsOpen = false;
+                break;
+            case 3:
+                Panels.openSettings("reset");
+                break;
+            case 4: {
+                console.log("REOPEN", win.excluded.join(","));
+                const row = find(win.contentItem, "area", "sidebar");
+                find(row, "text", "Reset").clicked();
+                find(row.dialog.contentItem, "text", "Reset").clicked();
+                console.log("RESTORED", win.excluded.length);
+                d.bar.position = "left";
+                d.apps.iconTheme = "demo";
+                d.appearance.palette = "nord";
+                d.appearance.customLayouts = [{id:"demo"}];
+                Settings.resetArea("layout");
+                console.log("LAYOUT", d.bar.position, d.apps.iconTheme, d.appearance.palette);
+                Settings.resetArea("icons");
+                console.log("ICONS", d.apps.iconTheme, d.appearance.palette);
+                Settings.resetArea("colors");
+                console.log("COLORS", d.appearance.palette, d.appearance.customLayouts.length, d.security.allowThemeScripts);
+                break;
+            }
+            case 5:
+                Qt.quit();
+                break;
+            }
+        }
+    }
+}
+""")
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
+                       FLAMENCO_BIN="/usr/bin/true", XDG_CONFIG_HOME=str(root / "config"),
+                       XDG_CACHE_HOME=str(root / "cache"), XDG_STATE_HOME=str(root / "state"))
+            result = subprocess.run([QS, "-p", str(shell / "shell.qml")], env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, timeout=15, check=True)
+            for marker in ("WARNING true false", "CANCEL false", "ENABLED true", "DRAFT bluetooth 0",
+                           "REOPEN bluetooth", "RESTORED 0", "LAYOUT top demo nord",
+                           "ICONS Adwaita nord", "COLORS noir 1 true"):
+                self.assertIn(marker, result.stdout)
+            saved = json.loads((root / "config/flamenco/settings.json").read_text())
+            self.assertEqual(saved["general"]["hiddenSettingsPages"], [])
+            self.assertTrue(saved["security"]["allowThemeScripts"])
+            self.assertEqual(saved["appearance"]["palette"], "noir")
+
+    def test_sleep_pane_remembers_independent_timeouts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shell = root / "shell"
+            shutil.copytree(ROOT / "shell", shell)
+            (shell / "shell.qml").write_text("""
+import QtQuick
+import Quickshell
+import qs.Commons
+import qs.Modules.Settings.Pages
+
+ShellRoot {
+    FloatingWindow {
+        implicitWidth: 640
+        implicitHeight: 760
+        visible: true
+        PowerSettingsPage { id: page; anchors.fill: parent; requestedPane: "sleep" }
+        Timer {
+            interval: 450
+            running: Settings.ready
+            function visit(item) {
+                if (item.visible && item.key === "autoLock")
+                    console.log("AUTO_LOCK", page.activePane);
+                if (item.visible && typeof item.setEnabledTimer === "function") {
+                    const key = item.key;
+                    item.target[key] = ({ screenOffMinutes: 13, screenOffMinutesBattery: 8, idleSuspendAC: 35, idleSuspendBattery: 20 })[key];
+                    item.setEnabledTimer(false);
+                    console.log("OFF", key, item.target[key]);
+                    item.setEnabledTimer(true);
+                    console.log("ON", key, item.target[key]);
+                }
+                for (const child of item.children)
+                    visit(child);
+            }
+            onTriggered: {
+                Settings.data.power.allowSleep = true;
+                visit(page);
+                Settings.flushChanges();
+                Qt.quit();
+            }
+        }
+    }
+}
+""")
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
+                       FLAMENCO_BIN="/usr/bin/true", XDG_CONFIG_HOME=str(root / "config"),
+                       XDG_CACHE_HOME=str(root / "cache"), XDG_STATE_HOME=str(root / "state"))
+            result = subprocess.run([QS, "-p", str(shell / "shell.qml")], env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, timeout=10, check=True)
+            self.assertIn("AUTO_LOCK sleep", result.stdout)
+            saved = json.loads((root / "config/flamenco/settings.json").read_text())
+            for key, minutes in {"screenOffMinutes": 13, "screenOffMinutesBattery": 8,
+                                 "idleSuspendAC": 35, "idleSuspendBattery": 20}.items():
+                self.assertIn(f"OFF {key} 0", result.stdout)
+                self.assertIn(f"ON {key} {minutes}", result.stdout)
+                self.assertEqual(saved["power"]["savedIdleMinutes"][key], minutes)

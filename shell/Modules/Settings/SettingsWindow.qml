@@ -83,12 +83,14 @@ LazyLoader {
             { id: "autostart", icon: "rocket_launch", label: I18n.tr("Auto-start"), comp: autostartC },
             { id: "flatpak", icon: "inventory_2", label: I18n.tr("Flatpak permissions"), comp: flatpakC },
             { id: "ai", icon: "auto_awesome", label: I18n.tr("AI"), comp: aiC },
+            { id: "security", icon: "security", label: I18n.tr("Security"), comp: securityC },
+            { id: "reset", icon: "restart_alt", label: I18n.tr("Reset"), comp: resetC },
             { id: "antivirus", icon: "shield", label: I18n.tr("Antivirus"), comp: antivirusC },
             { id: "firewall", icon: "shield", label: I18n.tr("Firewall"), comp: firewallC },
             { id: "keyring", icon: "key", label: I18n.tr("Keyring"), comp: keyringC },
             { id: "system", icon: "health_and_safety", label: I18n.tr("System check"), comp: systemC },
             { id: "about", icon: "info", label: I18n.tr("About"), comp: aboutC }
-        ]
+        ].concat(Biri.available ? [{ id: "biri", icon: "view_carousel", label: "Biri", comp: biriC }] : [])
         readonly property int index: Math.max(0, pages.findIndex(p => p.id === (Panels.settingsPage === "overview" ? "app-switcher" : Panels.settingsPage)))
         readonly property var page: pages[index]
 
@@ -99,10 +101,10 @@ LazyLoader {
             { label: I18n.tr("Personalization"), tint: "#a993ff", ids: ["appearance", "effects", "wallpaper", "notifications", "apps", "get"] },
             { label: I18n.tr("Desktop"), tint: "#8fa6ff", ids: ["bar", "dock", "quicksettings", "launcher", "desktop", "app-switcher", "edges", "clock"] },
             { label: I18n.tr("Input & tools"), tint: "#ff9d6e", ids: ["keyboard", "pointer", "gaming", "night", "printers", "screenshots"] },
-            { label: I18n.tr("Windows"), tint: "#5fc9c2", ids: ["windows", "workspaces"] },
+            { label: I18n.tr("Windows"), tint: "#5fc9c2", ids: ["windows", "workspaces"].concat(Biri.available ? ["biri"] : []) },
             { label: I18n.tr("Accounts & session"), tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock", "boot"] },
             { label: I18n.tr("Applications"), tint: "#e98fd0", ids: ["defaults", "autostart", "flatpak", "ai"] },
-            { label: I18n.tr("Security & system"), tint: "#b8bcc8", ids: ["antivirus", "firewall", "keyring", "system", "about"] }
+            { label: I18n.tr("Security & system"), tint: "#b8bcc8", ids: ["security", "antivirus", "firewall", "keyring", "system", "about"] }
         ]
         // Search results keep a short description for each page.
         readonly property var descs: ({
@@ -115,6 +117,7 @@ LazyLoader {
                 windows: "Tiling or floating, gaps, borders", workspaces: "Names and behaviour",
                 network: "Wi-Fi, wired, VPN", accounts: "Calendars from the web", sharing: "Screen sharing and the file picker",
                 defaults: "Browser, files, terminal", autostart: "Apps at login", flatpak: "Flatpak permissions", ai: "The AI assistant",
+                security: "Theme scripts, session locking and privacy", reset: "Restore defaults",
                 antivirus: "ClamAV download scanning",
                 users: "Your account and others", datetime: "Time zone and clock sync", firewall: "ufw or firewalld", keyring: "Passwords and secrets",
                 system: "What's installed and working", about: "This computer and Flamenco"
@@ -131,6 +134,31 @@ LazyLoader {
         }
         function pageOf(id) {
             return pages.find(p => p.id === id) ?? null;
+        }
+
+        // Hidden pages stay searchable and can still be opened by a direct link.
+        readonly property var hiddenPages: Array.isArray(Settings.data.general.hiddenSettingsPages) ? Settings.data.general.hiddenSettingsPages : []
+        property var sidebarDraft: null
+        readonly property bool editingSidebar: sidebarDraft !== null
+        readonly property var excluded: sidebarDraft ?? hiddenPages
+        readonly property var firstVisible: pages.find(p => p.id !== "reset" && !excluded.includes(p.id))
+
+        function editSidebar(ids = []) {
+            const current = excluded;
+            const restore = ids.every(id => current.includes(id));
+            sidebarDraft = restore ? current.filter(id => !ids.includes(id))
+                                   : current.concat(ids.filter(id => !current.includes(id)));
+        }
+        function saveSidebar() {
+            if (!editingSidebar)
+                return;
+            if (sidebarDraft.includes(page.id))
+                Panels.settingsPage = firstVisible?.id ?? "reset";
+            Settings.data.general.hiddenSettingsPages = sidebarDraft.slice();
+            Qt.callLater(Settings.flushChanges);
+            sidebarDraft = null;
+            if (compact)
+                listOpen = true;
         }
 
         // back / forward through the pages you've visited
@@ -156,7 +184,7 @@ LazyLoader {
             target: Panels
             function onSettingsPageChanged() {
                 win.remember(win.page.id);
-                win.listOpen = false;
+                win.listOpen = win.editingSidebar;
             }
         }
         Component.onCompleted: remember(page.id)
@@ -215,6 +243,7 @@ LazyLoader {
 
         Shortcut {
             sequences: [StandardKey.Find, "Ctrl+K"]
+            enabled: !win.editingSidebar
             onActivated: {
                 win.listOpen = true;
                 search.input.forceActiveFocus();
@@ -223,6 +252,7 @@ LazyLoader {
         Shortcut { sequences: [StandardKey.Back, "Alt+Left"]; onActivated: win.step(-1) }
         Shortcut { sequences: [StandardKey.Forward, "Alt+Right"]; onActivated: win.step(1) }
 
+        Component { id: biriC; BiriPage {} }
         Component { id: effectsC; EffectsPage {} }
         Component { id: appearanceC; AppearancePage {} }
         Component { id: appsC; AppThemingPage {} }
@@ -240,6 +270,8 @@ LazyLoader {
         Component { id: pointerC; PointerPage {} }
         Component { id: networkC; NetworkPage {} }
         Component { id: aiC; AiPage {} }
+        Component { id: securityC; SecurityPage {} }
+        Component { id: resetC; ResetPage {} }
         Component { id: antivirusC; AntivirusPage {} }
         Component { id: sharingC; ScreenSharingPage {} }
         Component { id: soundC; SoundPage {} }
@@ -359,9 +391,18 @@ LazyLoader {
                         anchors.margins: Theme.sp2
                         spacing: 12
 
+                        FText {
+                            Layout.fillWidth: true
+                            visible: win.editingSidebar || (!win.firstVisible && !win.query.trim())
+                            wrapMode: Text.Wrap
+                            text: win.editingSidebar ? I18n.tr("Select pages or groups to show or hide. Dimmed pages will be hidden.") : I18n.tr("All pages are hidden. Choose Edit sidebar to restore them.")
+                            color: Theme.textDim
+                            font.pixelSize: Theme.fsSm
+                        }
                         // search, with you at its end (your account)
                         Rectangle {
                             Layout.fillWidth: true
+                            visible: !win.editingSidebar
                             implicitHeight: Theme.controlHeight + Theme.sp2
                             radius: Theme.rLg
                             color: Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
@@ -476,6 +517,8 @@ LazyLoader {
                                         required property int index
                                         required property var modelData
                                         width: nav.width
+                                        readonly property bool allHidden: modelData.ids.every(id => win.excluded.includes(id))
+                                        visible: win.editingSidebar || !allHidden
                                         spacing: 2
                                         Rectangle {
                                             visible: category.index > 0
@@ -490,6 +533,15 @@ LazyLoader {
                                             leftPadding: Theme.sp2
                                             bottomPadding: Theme.sp1
                                             text: category.modelData.label
+                                            opacity: category.allHidden ? 0.5 : 1
+                                            activeFocusOnTab: win.editingSidebar
+                                            Keys.onSpacePressed: win.editSidebar(category.modelData.ids)
+                                            Keys.onReturnPressed: win.editSidebar(category.modelData.ids)
+                                            FocusRing {}
+                                            TapHandler {
+                                                onLongPressed: win.editSidebar(category.modelData.ids)
+                                                onTapped: if (win.editingSidebar) win.editSidebar(category.modelData.ids)
+                                            }
                                             dim: true
                                             font.pixelSize: Theme.fsSm
                                             font.weight: Font.DemiBold
@@ -500,7 +552,10 @@ LazyLoader {
                                             Rectangle {
                                                 id: item
                                                 required property var modelData
-                                                readonly property bool sel: win.page.id === modelData.id
+                                                readonly property bool excluded: win.excluded.includes(modelData.id)
+                                                visible: win.editingSidebar || !excluded
+                                                opacity: excluded ? 0.45 : 1
+                                                readonly property bool sel: !win.editingSidebar && win.page.id === modelData.id
                                                 width: category.width
                                                 height: Math.max(36, Theme.controlHeight)
                                                 radius: Theme.buttonRadius(width, height)
@@ -511,10 +566,16 @@ LazyLoader {
                                                 activeFocusOnTab: true
                                                 Accessible.role: Accessible.Button
                                                 Accessible.name: modelData.label
+                                                Accessible.checkable: win.editingSidebar
+                                                Accessible.checked: win.editingSidebar && !item.excluded
                                                 Accessible.onPressAction: openPage()
                                                 Keys.onReturnPressed: openPage()
                                                 Keys.onSpacePressed: openPage()
                                                 function openPage() {
+                                                    if (win.editingSidebar) {
+                                                        win.editSidebar([modelData.id]);
+                                                        return;
+                                                    }
                                                     Panels.settingsPage = modelData.id;
                                                     win.listOpen = false;
                                                 }
@@ -535,7 +596,7 @@ LazyLoader {
                                                     anchors.leftMargin: Theme.sp2
                                                     anchors.rightMargin: Theme.sp2
                                                     spacing: Theme.sp2
-                                                    Badge { tint: item.sel ? Theme.accent : category.modelData.tint; glyph: item.modelData.icon }
+                                                    Badge { tint: item.excluded ? Theme.textDim : item.sel ? Theme.accent : category.modelData.tint; glyph: item.modelData.icon }
                                                     FText {
                                                         Layout.fillWidth: true
                                                         text: item.modelData.label
@@ -543,12 +604,50 @@ LazyLoader {
                                                         font.weight: item.sel ? Font.DemiBold : Font.Medium
                                                         color: item.sel ? Theme.onAccentContainer : Theme.text
                                                     }
-                                                    FIcon { visible: win.compact; icon: "chevron_right"; size: Theme.fsLg; color: Theme.textDim }
+                                                    FIcon {
+                                                        visible: win.editingSidebar || win.compact
+                                                        icon: win.editingSidebar ? (item.excluded ? "visibility_off" : "check") : "chevron_right"
+                                                        size: Theme.fsLg
+                                                        color: item.excluded ? Theme.textDim : Theme.accent
+                                                    }
                                                 }
-                                                StateLayer { onClicked: item.openPage() }
+                                                StateLayer {
+                                                    onClicked: item.openPage()
+                                                    onPressAndHold: win.editSidebar([item.modelData.id])
+                                                }
                                                 FocusRing {}
                                             }
                                         }
+                                    }
+                                }
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.sp1
+                            FButton {
+                                Layout.fillWidth: true
+                                variant: "tonal"
+                                text: win.editingSidebar ? I18n.tr("Cancel") : I18n.tr("Edit sidebar")
+                                onClicked: {
+                                    if (win.editingSidebar) {
+                                        win.sidebarDraft = null;
+                                    } else {
+                                        search.text = "";
+                                        win.editSidebar();
+                                    }
+                                }
+                            }
+                            FButton {
+                                Layout.fillWidth: true
+                                text: win.editingSidebar ? I18n.tr("Save") : I18n.tr("Reset")
+                                variant: win.editingSidebar ? "filled" : "text"
+                                onClicked: {
+                                    if (win.editingSidebar) {
+                                        win.saveSidebar();
+                                    } else {
+                                        search.text = "";
+                                        win.go({ kind: "page", page: "reset" });
                                     }
                                 }
                             }

@@ -192,6 +192,18 @@ PopupWindow {
                     onActivated: root.run(w => Niri.toggleFloating(w))
                 }
                 MenuRow {
+                    visible: root.page === "main" && Biri.available && !!root.live?.is_floating
+                    label: root.live?.is_sticky ? I18n.tr("Only this workspace") : I18n.tr("Keep on all workspaces")
+                    leadIcon: "push_pin"
+                    onActivated: root.run(w => Niri.action("toggle-window-sticky", "--id", String(w.id)))
+                }
+                MenuRow {
+                    visible: root.page === "main" && Biri.profile && !!root.app
+                    label: I18n.tr("Biri effects and rules")
+                    leadIcon: "auto_awesome"
+                    onActivated: root.runApp(() => Biri.open("apps", root.app))
+                }
+                MenuRow {
                     visible: root.page === "main" && !!root.live
                     label: I18n.tr("Resize…")
                     leadIcon: "open_in_full"
@@ -279,6 +291,15 @@ PopupWindow {
                     }
                 }
 
+                Repeater {
+                    model: root.page === "workspaces" ? Biri.pads.filter(n => !Niri.workspaces.some(w => w.name === n)) : []
+                    delegate: MenuRow {
+                        required property string modelData
+                        label: I18n.tr("Scratchpad") + " · " + modelData
+                        leadIcon: "inventory_2"
+                        onActivated: root.run(w => Niri.action("move-window-to-workspace", "--window-id", String(w.id), "--focus", "false", modelData))
+                    }
+                }
                 // ── workspaces page ──
                 Repeater {
                     model: root.page === "workspaces" ? Niri.workspaces : []

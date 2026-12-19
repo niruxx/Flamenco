@@ -34,9 +34,6 @@ Singleton {
         interval: 3000
         onTriggered: root.settingsFind = ""
     }
-    // dashboard (clock popout): tab requested by the next open, and the tab showing now
-    property string dashboardTab: ""
-    property string dashboardShown: ""
 
     // control-center sub page: "" (main) | wifi | bluetooth | audio | mic
     property string controlDetail: ""
@@ -79,6 +76,11 @@ Singleton {
     }
 
     function open(name, s, from) {
+        // Keep existing calendar IPC commands and bindings working.
+        if (name === "calendar") {
+            name = "control";
+            controlDetail = "";
+        }
         widgetsEdit = false;
         noteOrigin(from);
         screen = targetScreen(s);
@@ -90,6 +92,8 @@ Singleton {
     }
 
     function toggle(name, s, from) {
+        if (name === "calendar")
+            name = "control";
         const sc = targetScreen(s);
         if (current === name && screen === sc) {
             close();
@@ -100,15 +104,14 @@ Singleton {
         }
     }
 
-    // Open the dashboard on a tab; toggles shut if that tab is already showing.
+    // Keep bar, dock and edge shortcuts pointed at the same Quick Settings pages.
     function openDashboard(tab, s, from) {
-        const sc = targetScreen(s);
-        if (current === "calendar" && screen === sc && dashboardShown === tab) {
-            close();
-            return;
-        }
-        dashboardTab = tab;
-        open("calendar", sc, from);
+        if (!tab || ["calendar", "home", "overview"].includes(tab))
+            openControl("", s, from);
+        else if (tab === "wellbeing" && !Wellbeing.enabled)
+            openSettings("wellbeing");
+        else
+            openControl(tab, s, from);
     }
 
     // Open the control center straight on a sub page (or toggle it shut if

@@ -36,7 +36,7 @@ CompactPage {
         { icon: "memory_alt", label: I18n.tr("Memory"), value: bytes(sys.memTotal) + (sys.memAvailable ? " · " + bytes(sys.memAvailable) + " free" : "") },
         { icon: "hard_drive", label: I18n.tr("Disk"), value: sys.diskTotal ? bytes(sys.diskUsed) + " of " + bytes(sys.diskTotal) + " used" : "" },
         { icon: "terminal", label: I18n.tr("Kernel"), value: sys.kernel },
-        { icon: "view_quilt", label: I18n.tr("Compositor"), value: (sys.compositor + " " + sys.compositorVersion).trim() + (sys.session ? " · " + sys.session : "") },
+        { icon: "view_quilt", label: I18n.tr("Compositor"), value: ((Biri.available ? "Biri" : sys.compositor) + " " + sys.compositorVersion).trim() + (sys.session ? " · " + sys.session : "") },
         { icon: "deployed_code_history", label: I18n.tr("Quickshell"), value: sys.quickshell },
         { icon: "inventory_2", label: I18n.tr("Packages"), value: sys.packages },
         { icon: "schedule", label: I18n.tr("Up for"), value: sys.uptime ? since(sys.uptime) : "" }

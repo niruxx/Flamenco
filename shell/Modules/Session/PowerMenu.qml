@@ -30,6 +30,7 @@ Variants {
         readonly property int holdMs: Math.max(1, holdFor(pendingAction) || (pcfg.countdown ?? 0) * 1000)
         property string pending: ""
         property real charge: 0          // 0 → 1 while held
+        readonly property bool showSeconds: holdMs >= 1000
         readonly property int remaining: Math.max(1, Math.ceil(holdMs / 1000 * (1 - charge)))
         // the hint under the title: which actions need holding, and for how long
         readonly property string hint: {
@@ -102,8 +103,8 @@ Variants {
                 return;
             release.stop();
             pending = a.id;
-            countdown.from = charge;
-            countdown.duration = Math.max(1, holdFor(a) * (1 - charge));
+            countdown.from = 0;
+            countdown.duration = holdFor(a);
             countdown.restart();
         }
 
@@ -227,7 +228,7 @@ Variants {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: win.pendingAction ? win.pendingAction.verb + " in " + win.remaining + "…" : I18n.tr("Goodbye, ") + Paths.user
+                    text: win.pendingAction && win.showSeconds ? win.pendingAction.verb + " in " + win.remaining + "…" : I18n.tr("Goodbye, ") + Paths.user
                     font.pixelSize: Theme.fsXxl
                     font.weight: Font.Bold
                 }
@@ -323,7 +324,7 @@ Variants {
                                 }
                                 FText {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: btn.danger ? win.remaining + "s" : btn.modelData.label
+                                    text: btn.danger && win.showSeconds ? win.remaining + "s" : btn.modelData.label
                                     font.weight: Font.DemiBold
                                     color: btn.danger ? Theme.text : btn.selected ? Theme.onAccent : Theme.text
                                 }

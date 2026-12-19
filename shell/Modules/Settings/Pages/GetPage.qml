@@ -28,7 +28,7 @@ CompactPage {
     property string error: ""
     property bool loading: false
     property int seq: 0                       // the newest search; older answers are dropped
-    property var busy: ({})                   // id → "install" | "remove"
+    property var busy: ({})                   // id → "scan" | "install" | "remove"
     property var chosen: ({})                 // id → which of its files (0: the best match)
     property var changed: ({})                // id → { installed, ours, names } since the search
     property string status: ""
@@ -194,17 +194,19 @@ CompactPage {
 
     Group {
         visible: page.pending !== null
-        title: I18n.tr("Safe download confirmation")
+        title: I18n.tr("Review download")
         SettingRow {
             title: page.pending ? page.pending.item.name : ""
-            subtitle: I18n.tr("ClamAV found no threats. This is not a guarantee of safety; review the source and install only if you trust it. Shell and installer scripts are blocked.")
-            icon: "verified_user"
+            subtitle: page.pending?.scriptCount > 0
+                ? I18n.tr("This theme contains shell scripts. Flamenco will disable their execute permissions and will never run them. A clean scan does not guarantee safety. Install only if you trust the source.")
+                : I18n.tr("ClamAV found no threats. Review the source and install only if you trust it.")
+            icon: page.pending?.scriptCount > 0 ? "warning" : "verified_user"
             Row {
                 spacing: 8
                 FButton {
                     text: I18n.tr("Confirm install")
                     icon: "download"
-                    disabled: page.pending === null || Object.keys(page.busy).some(k => page.busy[k] === "install")
+                    disabled: page.pending === null || (page.pending.scriptCount > 0 && !Settings.data.security.allowThemeScripts) || Object.keys(page.busy).some(k => page.busy[k] === "install")
                     onClicked: page.confirmPending()
                 }
                 FButton {
@@ -225,7 +227,8 @@ CompactPage {
             id: grid
             width: parent.width
             spacing: Theme.sp3
-            readonly property int cols: width > 700 ? 3 : 2
+            // Leave room for the action buttons at larger UI scales.
+            readonly property int cols: Math.max(1, Math.min(3, Math.floor((width + spacing) / (240 * Theme.scale + spacing))))
             readonly property real cardW: Math.floor((width - spacing * (cols - 1)) / cols)
             Repeater {
                 model: ScriptModel { values: page.results }
@@ -370,25 +373,37 @@ CompactPage {
                             Layout.fillWidth: true
                             spacing: Theme.sp1
                             FButton {
+                                id: installButton
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 visible: !card.r.installed || card.doing !== ""
-                                text: card.doing === "scan" ? I18n.tr("Downloading and scanning…") : card.doing === "install" ? I18n.tr("Installing…") : card.doing === "remove" ? I18n.tr("Removing…") : I18n.tr("Install")
+                                text: card.doing === "scan" ? I18n.tr("Scanning…") : card.doing === "install" ? I18n.tr("Installing…") : card.doing === "remove" ? I18n.tr("Removing…") : I18n.tr("Install")
                                 icon: card.doing === "" ? "download" : ""
                                 disabled: card.doing !== "" || Object.keys(page.busy).length > 0 || page.pending !== null
                                 onClicked: page.install(card.r)
                             }
                             FButton {
+                                id: useButton
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 visible: card.doing === "" && page.usable(card.r) && !card.current
                                 text: I18n.tr("Use")
                                 icon: "check"
                                 onClicked: page.use(card.r)
                             }
                             FButton {
-                                visible: card.doing === "" && card.r.ours
+                                id: removeButton
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                visible: card.doing === "" && !!card.r.ours
                                 text: I18n.tr("Remove")
                                 variant: "text"
                                 onClicked: page.uninstall(card.r)
                             }
-                            Item { Layout.fillWidth: true }
+                            Item {
+                                visible: !installButton.visible && !useButton.visible && !removeButton.visible
+                                Layout.fillWidth: true
+                            }
                             FIconButton {
                                 visible: !!card.r.page
                                 icon: "open_in_new"

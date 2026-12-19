@@ -6,6 +6,7 @@ import qs.Widgets
 
 CompactPage {
     id: page
+    FButton { visible: Biri.profile; text: I18n.tr("Biri scratchpads"); variant: "tonal"; onClicked: Biri.open("pads") }
     panes: [
         { value: "workspaces", label: I18n.tr("Workspaces") },
         { value: "switching", label: I18n.tr("Switching") },

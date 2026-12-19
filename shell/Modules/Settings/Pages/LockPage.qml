@@ -9,13 +9,12 @@ CompactPage {
     id: page
     panes: [
         { value: "lock-screen", label: I18n.tr("Lock screen") },
-        { value: "idle", label: I18n.tr("Idle") },
         { value: "session", label: I18n.tr("Session") },
         { value: "fingerprint", label: I18n.tr("Fingerprint") },
         { value: "login", label: I18n.tr("Login") }
     ]
     title: I18n.tr("Lock & Login")
-    subtitle: I18n.tr("The lock screen, locking when idle, fingerprints, and the login screen you see at boot (greetd).")
+    subtitle: I18n.tr("The lock screen, fingerprints and login screen. Set idle timers in Power → Sleep.")
     readonly property var l: Settings.data.lock
     Group {
         pane: "lock-screen"
@@ -141,19 +140,8 @@ CompactPage {
     }
 
     Group {
-        pane: "idle"
-        title: I18n.tr("Idle")
-        SwitchRow { title: I18n.tr("Lock when idle"); icon: "lock_clock"; target: page.l; key: "autoLock" }
-        SliderRow { visible: page.l.autoLock; title: Power.hasBattery ? I18n.tr("Lock after, plugged in") : I18n.tr("Lock after"); subtitle: Power.hasBattery && !Power.onBattery ? I18n.tr("Now") : ""; icon: "timer"; target: page.l; key: "idleMinutes"; from: 1; to: 60; stepSize: 1; suffix: " min" }
-        SliderRow { visible: page.l.autoLock && Power.hasBattery; title: I18n.tr("Lock after, on battery"); subtitle: Power.onBattery ? I18n.tr("Now") : ""; icon: "battery_5_bar"; target: page.l; key: "idleMinutesBattery"; from: 1; to: 60; stepSize: 1; suffix: " min" }
-        SliderRow { title: Power.hasBattery ? I18n.tr("Turn screens off, plugged in") : I18n.tr("Turn screens off after"); subtitle: I18n.tr("0 disables"); icon: "monitor"; target: page.l; key: "screenOffMinutes"; from: 0; to: 90; stepSize: 1; suffix: " min" }
-        SliderRow { visible: Power.hasBattery; title: I18n.tr("Turn screens off, on battery"); subtitle: I18n.tr("0 disables"); icon: "battery_5_bar"; target: page.l; key: "screenOffMinutesBattery"; from: 0; to: 90; stepSize: 1; suffix: " min" }
-        SettingRow {
-            title: I18n.tr("Sleep when idle")
-            subtitle: I18n.tr("Suspend or hibernate after a while, on battery and plugged in, is in Power")
-            icon: "bedtime"
-            FButton { text: I18n.tr("Power"); variant: "text"; onClicked: Panels.openSettings("power") }
-        }
+        pane: "lock-screen"
+        title: I18n.tr("Appearance")
         SwitchRow { title: I18n.tr("Media controls on lock screen"); icon: "music_note"; target: page.l; key: "showMedia" }
         TextRow { title: I18n.tr("Avatar image"); subtitle: I18n.tr("Or choose a picture in Users"); icon: "account_circle"; target: Settings.data.general; key: "avatar"; placeholder: I18n.tr("~/.face") }
     }

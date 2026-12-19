@@ -25,35 +25,42 @@ ColumnLayout {
     }
 
     // player: centered art + track info over a blurred backdrop
-    ClippingRectangle {
+    Rectangle {
         visible: Media.active
         Layout.fillWidth: true
         implicitHeight: hero.implicitHeight + Theme.sp5 * 2
         radius: Theme.rXl
         color: Theme.surfaceHigh
 
-        Image {
-            id: bgArt
+        // Keep the text and controls outside the GPU-only backdrop mask.
+        ClippingRectangle {
             anchors.fill: parent
-            source: Media.art
-            fillMode: Image.PreserveAspectCrop
-            sourceSize: Qt.size(256, 256)
-            asynchronous: true
-            visible: false
-        }
-        MultiEffect {
-            anchors.fill: parent
-            source: bgArt
-            visible: Media.art !== ""
-            blurEnabled: true
-            blur: 1
-            blurMax: 64
-            saturation: 0.25
-            opacity: 0.6
-        }
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.alpha(Theme.surfaceHigh, 0.55)
+            radius: parent.radius
+            visible: GraphicsInfo.api !== GraphicsInfo.Software
+            color: Theme.surfaceHigh
+            Image {
+                id: bgArt
+                anchors.fill: parent
+                source: Media.art
+                fillMode: Image.PreserveAspectCrop
+                sourceSize: Qt.size(256, 256)
+                asynchronous: true
+                visible: false
+            }
+            MultiEffect {
+                anchors.fill: parent
+                source: bgArt
+                visible: Media.art !== ""
+                blurEnabled: true
+                blur: 1
+                blurMax: 64
+                saturation: 0.25
+                opacity: 0.6
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: Theme.alpha(Theme.surfaceHigh, 0.55)
+            }
         }
 
         ColumnLayout {
@@ -64,16 +71,24 @@ ColumnLayout {
             anchors.margins: Theme.sp5
             spacing: 4
 
-            ClippingRectangle {
+            Item {
+                id: artwork
+                clip: true
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: 200
                 Layout.preferredHeight: 200
                 Layout.bottomMargin: Theme.sp3
-                radius: Theme.rLg
-                color: Theme.surfaceHighest
+                ClippingRectangle {
+                    id: mask
+                    anchors.fill: parent
+                    visible: GraphicsInfo.api !== GraphicsInfo.Software
+                    radius: Theme.rLg
+                    color: Theme.surfaceHighest
+                }
                 scale: Media.playing ? 1 : 0.94
                 Behavior on scale { Anim { duration: Theme.durLong; easing.bezierCurve: Theme.curves.spring } }
                 Image {
+                    parent: mask.visible ? mask.contentItem : artwork
                     anchors.fill: parent
                     source: Media.art
                     fillMode: Image.PreserveAspectCrop
@@ -117,6 +132,18 @@ ColumnLayout {
         }
     }
 
+    Loader {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 42
+        active: root.visible && Media.active && Cava.available && Settings.data.visualizer.enabled
+        visible: active
+        sourceComponent: Spectrum {
+            count: Math.max(12, Math.floor(width / 10))
+            Component.onCompleted: Cava.users++
+            Component.onDestruction: Cava.users = Math.max(0, Cava.users - 1)
+        }
+    }
+
     // progress
     ColumnLayout {
         visible: Media.active && Media.length > 0
@@ -124,6 +151,7 @@ ColumnLayout {
         spacing: 4
         FSeekBar {
             Layout.fillWidth: true
+            playing: Media.playing
             position: Media.position
             length: Media.length
             seekable: root.p?.canSeek ?? false

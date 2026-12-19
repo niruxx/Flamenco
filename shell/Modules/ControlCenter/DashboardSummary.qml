@@ -1,0 +1,116 @@
+import QtQuick
+import QtQuick.Layouts
+import qs.Commons
+import qs.Services
+import qs.Widgets
+
+ColumnLayout {
+    spacing: Theme.sp2
+
+    RowLayout {
+        Layout.fillWidth: true
+        FText {
+            Layout.fillWidth: true
+            text: Time.date
+            font.weight: Font.DemiBold
+            elide: Text.ElideRight
+        }
+        FIconButton {
+            icon: "music_note"
+            accessibleName: I18n.tr("Media")
+            onClicked: Panels.controlDetail = "media"
+        }
+        FText {
+            text: Time.shortTime
+            font.pixelSize: Theme.fsXl
+            font.weight: Font.Bold
+        }
+    }
+
+    component Summary: Rectangle {
+        id: tile
+        required property string section
+        required property string title
+        required property string value
+        required property string symbol
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        implicitHeight: Math.round(90 * Theme.scale)
+        radius: Theme.rLg
+        color: Theme.alpha(Theme.accent, 0.11)
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: title + " " + value
+        function activate() {
+            if (section === "wellbeing" && !Wellbeing.enabled)
+                Panels.openSettings("wellbeing");
+            else
+                Panels.controlDetail = section;
+        }
+        Accessible.onPressAction: activate()
+        Keys.onReturnPressed: activate()
+        Keys.onSpacePressed: activate()
+        FocusRing {}
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.sp2
+            spacing: 1
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                FLineGraph {
+                    anchors.fill: parent
+                    visible: tile.section === "system"
+                    values: visible ? SystemStats.cpuHistory : []
+                }
+                FIcon {
+                    anchors.centerIn: parent
+                    visible: tile.section !== "system"
+                    icon: tile.symbol
+                    color: Theme.accent
+                    size: 22
+                }
+            }
+            FText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: Theme.fsSm
+                font.weight: Font.DemiBold
+                text: tile.title
+                elide: Text.ElideRight
+            }
+            FText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: Theme.fsXs
+                text: tile.value
+                dim: true
+                elide: Text.ElideRight
+            }
+        }
+        StateLayer { onClicked: tile.activate() }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Theme.sp2
+        Summary {
+            section: "system"
+            title: I18n.tr("System")
+            symbol: "monitoring"
+            value: "CPU " + Math.round(SystemStats.cpu * 100) + "%"
+        }
+        Summary {
+            section: "weather"
+            title: I18n.tr("Weather")
+            symbol: Weather.ready ? Weather.icon : "partly_cloudy_day"
+            value: Weather.ready ? Math.round(Weather.temp) + Weather.unit : I18n.tr("Set up")
+        }
+        Summary {
+            section: "wellbeing"
+            title: I18n.tr("Wellbeing")
+            symbol: "self_improvement"
+            value: Wellbeing.enabled ? Wellbeing.fmt(Wellbeing.todayTotal) : I18n.tr("Off")
+        }
+    }
+}

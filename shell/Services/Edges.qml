@@ -86,7 +86,6 @@ Singleton {
         { value: "launcher", label: I18n.tr("App launcher") },
         { value: "control", label: I18n.tr("Control center") },
         { value: "notifications", label: I18n.tr("Notifications") },
-        { value: "calendar", label: I18n.tr("Calendar & dashboard") },
         { value: "power", label: I18n.tr("Power menu") },
         { value: "wallpaper", label: I18n.tr("Wallpapers") },
         { value: "settings", label: I18n.tr("Settings") },

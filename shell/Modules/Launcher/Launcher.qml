@@ -17,8 +17,11 @@ Variants {
     OverlayPanel {
         id: panel
         name: "launcher"
-        // The app finder is centered by default; users can anchor it to any edge or the bar.
-        placement: Settings.data.launcher.placement || "center"
+        placement: lc.placement || "bottom"
+        bottomDrawer: placement === "bottom"
+        cardPadding: Math.round(16 * Theme.scale)
+        readonly property color insetColor: Theme.dark && Theme.paletteName === "noir" ? "#111116" : Theme.surface
+        readonly property int labelSize: Math.round(13 * Theme.scale)
         hAlign: "center"
         exclusiveKeyboard: true
         cardWidth: Math.round(Settings.data.launcher.width * Theme.scale)
@@ -39,7 +42,7 @@ Variants {
         property var mux: ({ sessions: [], tools: [] })
         property var settingsIndex: []
         property string category: "all"
-        readonly property bool grid: (lc.view || "grid") === "grid" && mode === "apps" && query === ""
+        readonly property bool grid: (lc.view || "list") === "grid" && mode === "apps" && query === ""
         readonly property var pinned: lc.pinned || []
 
         // Settings → Launcher → Web search engine
@@ -71,9 +74,9 @@ Variants {
             const mine = e.categories ?? [];
             return c.cats.some(x => mine.includes(x));
         }
-        // apps for the grid / an empty search: pinned first, then by use
+        // Pins lead both views. The list is alphabetical, the optional grid ranks by usage.
         readonly property var gridApps: {
-            const all = Apps.search("");
+            const all = grid ? Apps.search("") : Apps.all;
             const pins = pinned.map(id => all.find(e => e.id === id)).filter(Boolean);
             return pins.concat(all.filter(e => !pinned.includes(e.id))).filter(e => inCategory(e, category));
         }
@@ -86,7 +89,24 @@ Variants {
             return { kind: "app", entry: e, title: e.name, subtitle: e.genericName || e.comment || "", icon: e.icon, pinned: pinned.includes(e.id) };
         }
 
+        property var actionApp: null
+        property int returnIndex: 0
+        property point lastPointer: Qt.point(-1, -1)
+        function showActions(entry) {
+            returnIndex = list.currentIndex;
+            actionApp = entry;
+            list.currentIndex = 0;
+            field.focusInput();
+        }
+        function backToApps() {
+            actionApp = null;
+            list.currentIndex = Math.min(returnIndex, list.count - 1);
+        }
         readonly property var results: {
+            if (actionApp)
+                return [{kind: "back", title: actionApp.name, icon: "arrow_back"}].concat(
+                    Array.from(actionApp.actions, action => ({kind: "desktopAction", title: action.name,
+                        action, icon: action.icon || actionApp.icon})));
             if (mode === "calc") {
                 const r = calc(term);
                 return r === null ? [] : [{ kind: "calc", title: String(r), subtitle: I18n.tr("Enter to copy · ") + term, icon: "calculate" }];
@@ -128,7 +148,13 @@ Variants {
                 return out.length ? out : [{ kind: "hint", title: I18n.tr("No tmux or zellij"), subtitle: I18n.tr("Install one to keep terminal sessions running"), icon: "terminal" }];
             }
             if (term === "")
-                return gridApps.slice(0, 50).map(e => appItem(e));
+                return grid ? [] : gridApps.map(e => appItem(e));
+            // The search hint also accepts arithmetic without an explicit "=" prefix.
+            if (lc.calculator && /[0-9)]\s*[-+*/%^]/.test(term)) {
+                const value = calc(term);
+                if (value !== null)
+                    return [{kind: "calc", title: String(value), subtitle: I18n.tr("Enter to copy · ") + term, icon: "calculate"}];
+            }
             if (/^qr\s+\S/i.test(term))
                 return [{ kind: "qr", title: I18n.tr("QR code of “") + term.slice(3).trim() + "”", subtitle: I18n.tr("Shows it, to scan with a phone"), icon: "qr_code_2" }];
             const q = term.toLowerCase();
@@ -189,7 +215,13 @@ Variants {
         function activate(item) {
             if (!item)
                 return;
-            if (item.kind === "app")
+            if (item.kind === "back") {
+                backToApps();
+                return;
+            }
+            if (item.kind === "desktopAction")
+                item.action.execute();
+            else if (item.kind === "app")
                 Apps.launch(item.entry);
             else if (item.kind === "window")
                 Niri.focusWindow(item.win.id);
@@ -257,10 +289,13 @@ Variants {
         }
         onOpened: {
             // opened for a mode (e.g. ":" from the emoji shortcut)
+            actionApp = null;
+            lastPointer = Qt.point(-1, -1);
             query = Panels.launcherQuery;
             field.text = Panels.launcherQuery;
             Panels.launcherQuery = "";
             list.currentIndex = 0;
+            list.positionViewAtBeginning();
             appGrid.currentIndex = 0;
             category = "all";
             field.focusInput();
@@ -337,180 +372,61 @@ Variants {
 
         ColumnLayout {
             width: parent.width
-            spacing: Theme.sp4
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.sp3
-
-                Rectangle {
-                    Layout.preferredWidth: 52
-                    Layout.preferredHeight: 52
-                    radius: Theme.rXl
-                    color: Theme.accentContainer
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.accent, 0.16)
-
-                    FIcon {
-                        anchors.centerIn: parent
-                        icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : panel.mode === "mux" ? "terminal" : "apps"
-                        size: 27
-                        fill: 1
-                        color: Theme.accent
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 1
-                    FText {
-                        Layout.fillWidth: true
-                        text: panel.mode === "apps" ? I18n.tr("Applications") : panel.mode === "calc" ? I18n.tr("Calculator") : panel.mode === "run" ? I18n.tr("Run a command") : panel.mode === "clip" ? I18n.tr("Clipboard") : panel.mode === "emoji" ? I18n.tr("Emoji") : panel.mode === "color" ? I18n.tr("Colors") : panel.mode === "files" ? I18n.tr("Files") : I18n.tr("Terminal sessions")
-                        font.pixelSize: Theme.fsXl
-                        font.weight: Font.Bold
-                    }
-                    FText {
-                        Layout.fillWidth: true
-                        text: panel.grid ? I18n.tr("Your apps, ready to go") : I18n.tr("Search, discover, and launch")
-                        font.pixelSize: Theme.fsSm
-                        dim: true
-                    }
-                }
-
-                FIcon {
-                    visible: panel.mode === "apps" && panel.grid
-                    icon: "keyboard_command_key"
-                    size: 20
-                    color: Theme.textDim
-                }
-            }
-
-            FTextField {
-                id: field
-                Layout.fillWidth: true
-                implicitHeight: 56
-                radius: Theme.rXl
-                icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : "search"
-                placeholder: I18n.tr("Search apps, windows, and settings…")
-                fontSize: Theme.fsLg
-                onEdited: t => {
-                    panel.query = t;
-                    list.currentIndex = 0;
-                }
-                onAccepted: panel.grid ? panel.activate(panel.gridApps[appGrid.currentIndex] ? panel.appItem(panel.gridApps[appGrid.currentIndex]) : null) : panel.activate(panel.results[list.currentIndex])
-                onKeyPressed: event => {
-                    // Alt+P: pin or unpin the app under the cursor (Ctrl+P / Ctrl+N move, as in Emacs)
-                    if (event.key === Qt.Key_P && event.modifiers & Qt.AltModifier) {
-                        const cur = panel.results[list.currentIndex];
-                        const e = panel.grid ? panel.gridApps[appGrid.currentIndex] : cur?.kind === "app" ? cur.entry : null;
-                        if (e)
-                            panel.togglePin(e);
-                        event.accepted = true;
-                        return;
-                    }
-                    // the grid: arrows move around it
-                    if (panel.grid && [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
-                        if (event.key === Qt.Key_Left) appGrid.moveCurrentIndexLeft();
-                        else if (event.key === Qt.Key_Right) appGrid.moveCurrentIndexRight();
-                        else if (event.key === Qt.Key_Up) appGrid.moveCurrentIndexUp();
-                        else appGrid.moveCurrentIndexDown();
-                        event.accepted = true;
-                        return;
-                    }
-                    if (event.key === Qt.Key_Down || (event.key === Qt.Key_N && event.modifiers & Qt.ControlModifier)) {
-                        list.incrementCurrentIndex();
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Up || (event.key === Qt.Key_P && event.modifiers & Qt.ControlModifier)) {
-                        list.decrementCurrentIndex();
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Escape) {
-                        Panels.close();
-                        event.accepted = true;
-                    }
-                }
-            }
-
-            FText {
-                Layout.fillWidth: true
-                visible: panel.mode === "apps" && !panel.query
-                text: I18n.tr("= Calculator     > Command     ; Clipboard     : Emoji     # Color     / Files     @ Sessions")
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: Theme.fsXs
-                dim: true
-                opacity: 0.9
-            }
+            spacing: Math.round(12 * Theme.scale)
 
             ListView {
                 id: list
                 Layout.fillWidth: true
-                implicitHeight: Math.min(count, Settings.data.launcher.maxResults) * 64
+                readonly property int rowHeight: Math.round(44 * Theme.scale)
+                spacing: Math.round(8 * Theme.scale)
+                // Keep the input at the bottom and shrink the list on short screens.
+                readonly property int available: Math.max(rowHeight, panel.height - 2 * (Theme.edge + panel.cardPadding) - field.implicitHeight - Math.round(12 * Theme.scale))
+                implicitHeight: count ? Math.min(available, Math.min(count, panel.lc.maxResults) * (rowHeight + spacing) - spacing) : 0
                 clip: true
                 model: panel.results
                 keyNavigationWraps: true
-                boundsBehavior: Flickable.OvershootBounds
-
-                SmoothWheel {
-                    view: list
-                }
-                highlightMoveDuration: Theme.durMed
+                boundsBehavior: Flickable.StopAtBounds
+                SmoothWheel { view: list }
+                highlightMoveDuration: Theme.durShort
                 highlightResizeDuration: 0
-                highlightFollowsCurrentItem: true
                 visible: count > 0 && !panel.grid
-
-                Behavior on implicitHeight { Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
-
                 highlight: Rectangle {
-                    radius: Theme.rXl
-                    color: Theme.accentContainer
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.accent, 0.24)
+                    radius: Math.round(16 * Theme.scale)
+                    color: panel.insetColor
                 }
 
                 delegate: Item {
                     id: row
                     required property var modelData
                     required property int index
+                    readonly property bool selected: ListView.isCurrentItem
+                    readonly property bool appIcon: ["app", "window", "desktopAction"].includes(modelData.kind)
+                    readonly property bool hasActions: modelData.kind === "app" && modelData.entry.actions.length > 0
                     width: list.width
-                    height: 64
-
-                    // staggered entrance
-                    opacity: 0
-                    Component.onCompleted: appear.start()
-                    NumberAnimation {
-                        id: appear
-                        target: row
-                        property: "opacity"
-                        to: 1
-                        duration: Theme.motionDuration("fade", "launcher")
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curves.standard
-                    }
+                    height: list.rowHeight
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: Theme.sp3
-                        anchors.rightMargin: Theme.sp3
-                        spacing: Theme.sp3
+                        anchors.leftMargin: Math.round(16 * Theme.scale)
+                        anchors.rightMargin: Math.round(16 * Theme.scale)
+                        spacing: Math.round(12 * Theme.scale)
 
-                        Rectangle {
-                            Layout.preferredWidth: 44
-                            Layout.preferredHeight: 44
-                            radius: row.modelData.kind === "app" || row.modelData.kind === "window" ? Theme.rMd : Theme.rXl
-                            color: list.currentIndex === row.index ? Theme.alpha(Theme.accent, 0.14)
-                                : [Theme.accentContainer, Theme.alpha(Theme.accent2, 0.16), Theme.alpha(Theme.accent3, 0.16)][row.index % 3]
+                        Item {
+                            Layout.preferredWidth: Math.round(24 * Theme.scale)
+                            Layout.preferredHeight: Layout.preferredWidth
                             AppIcon {
+                                id: entryIcon
                                 anchors.centerIn: parent
-                                visible: row.modelData.kind === "app" || row.modelData.kind === "window"
-                                implicitSize: 32
-                                name: row.modelData.kind === "app" || row.modelData.kind === "window" ? row.modelData.icon : ""
-                                scale: list.currentIndex === row.index && Theme.hoverZoom ? 1.1 : 1
-                                Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }
+                                visible: row.appIcon && !missing
+                                fallback: ""
+                                implicitSize: Math.round(24 * Theme.scale)
+                                name: row.appIcon ? row.modelData.icon : ""
                             }
                             FIcon {
                                 anchors.centerIn: parent
-                                visible: row.modelData.kind !== "app" && row.modelData.kind !== "window" && row.modelData.kind !== "emoji" && !row.modelData.swatch
-                                icon: row.modelData.icon
-                                size: 24
+                                visible: (!row.appIcon || entryIcon.missing) && row.modelData.kind !== "emoji" && !row.modelData.swatch
+                                icon: row.appIcon ? "rocket_launch" : row.modelData.icon
+                                size: Math.round(22 * Theme.scale)
                                 color: Theme.accent
                             }
                             Text {
@@ -537,14 +453,15 @@ Variants {
                             FText {
                                 Layout.fillWidth: true
                                 text: row.modelData.title
-                                font.weight: list.currentIndex === row.index ? Font.DemiBold : Font.Medium
-                                font.pixelSize: row.modelData.kind === "calc" ? Theme.fsXl : Theme.fsMd
+                                color: row.selected ? Theme.accent : Theme.text
+                                font.weight: row.selected ? Font.Bold : Font.Normal
+                                font.pixelSize: row.modelData.kind === "calc" ? Theme.fsXl : panel.labelSize
                                 elide: Text.ElideRight
                             }
                             FText {
                                 Layout.fillWidth: true
-                                visible: text !== ""
-                                text: row.modelData.subtitle
+                                visible: row.modelData.kind !== "app" && text !== ""
+                                text: row.modelData.subtitle ?? ""
                                 dim: true
                                 font.pixelSize: Theme.fsSm
                                 elide: Text.ElideRight
@@ -558,11 +475,10 @@ Variants {
                             color: Theme.accent
                         }
                         FIcon {
-                            icon: "keyboard_return"
-                            size: 18
-                            color: Theme.textDim
-                            opacity: list.currentIndex === row.index ? 1 : 0
-                            Behavior on opacity { Anim {} }
+                            visible: row.hasActions
+                            icon: "chevron_right"
+                            size: Math.round(16 * Theme.scale)
+                            color: Theme.alpha(Theme.text, 0.44)
                         }
                     }
 
@@ -571,12 +487,22 @@ Variants {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        onEntered: list.currentIndex = row.index
+                        // Sliding under a stationary pointer must not change the Enter target.
+                        onPositionChanged: mouse => {
+                            const pos = mapToItem(panel.contentItem, mouse.x, mouse.y);
+                            const prev = panel.lastPointer;
+                            if (containsMouse && prev.x >= 0 && (Math.abs(pos.x - prev.x) >= 1 || Math.abs(pos.y - prev.y) >= 1))
+                                list.currentIndex = row.index;
+                            panel.lastPointer = pos;
+                        }
                         // right-click pins or unpins an app
                         onClicked: mouse => {
                             if (mouse.button === Qt.RightButton) {
                                 if (row.modelData.kind === "app")
                                     panel.togglePin(row.modelData.entry);
+                            } else if (row.hasActions && mouse.x >= width - Math.round(48 * Theme.scale)) {
+                                list.currentIndex = row.index;
+                                panel.showActions(row.modelData.entry);
                             } else {
                                 panel.activate(row.modelData);
                             }
@@ -707,6 +633,66 @@ Variants {
                 Layout.margins: Theme.sp4
                 text: I18n.tr("No results")
                 dim: true
+            }
+
+            FTextField {
+                id: field
+                Layout.fillWidth: true
+                implicitHeight: Math.round(40 * Theme.scale)
+                compact: true
+                color: panel.insetColor
+                border.width: 0
+                radius: Math.round(16 * Theme.scale)
+                icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : "search"
+                placeholder: I18n.tr("Search apps, > commands or math...")
+                fontSize: panel.labelSize
+                onEdited: t => {
+                    panel.actionApp = null;
+                    panel.query = t;
+                    list.currentIndex = 0;
+                }
+                onAccepted: panel.grid ? panel.activate(panel.gridApps[appGrid.currentIndex] ? panel.appItem(panel.gridApps[appGrid.currentIndex]) : null) : panel.activate(panel.results[list.currentIndex])
+                onKeyPressed: event => {
+                    const selected = panel.results[list.currentIndex];
+                    if (panel.actionApp && (event.key === Qt.Key_Escape || event.key === Qt.Key_Left)) {
+                        panel.backToApps();
+                        event.accepted = true;
+                        return;
+                    }
+                    if (!panel.grid && event.key === Qt.Key_Right && field.input.cursorPosition === field.text.length
+                            && selected?.kind === "app" && selected.entry.actions.length > 0) {
+                        panel.showActions(selected.entry);
+                        event.accepted = true;
+                        return;
+                    }
+                    // Alt+P: pin or unpin the app under the cursor (Ctrl+P / Ctrl+N move, as in Emacs)
+                    if (event.key === Qt.Key_P && event.modifiers & Qt.AltModifier) {
+                        const e = panel.grid ? panel.gridApps[appGrid.currentIndex] : selected?.kind === "app" ? selected.entry : null;
+                        if (e)
+                            panel.togglePin(e);
+                        event.accepted = true;
+                        return;
+                    }
+                    // the grid: arrows move around it
+                    if (panel.grid && [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
+                        if (event.key === Qt.Key_Left) appGrid.moveCurrentIndexLeft();
+                        else if (event.key === Qt.Key_Right) appGrid.moveCurrentIndexRight();
+                        else if (event.key === Qt.Key_Up) appGrid.moveCurrentIndexUp();
+                        else appGrid.moveCurrentIndexDown();
+                        event.accepted = true;
+                        return;
+                    }
+                    if (event.key === Qt.Key_Down || (event.key === Qt.Key_N && event.modifiers & Qt.ControlModifier)) {
+                        list.incrementCurrentIndex();
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Up || (event.key === Qt.Key_P && event.modifiers & Qt.ControlModifier)) {
+                        list.decrementCurrentIndex();
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Escape) {
+                        Panels.close();
+                        event.accepted = true;
+                    }
+                }
             }
         }
     }

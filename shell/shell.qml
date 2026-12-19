@@ -23,7 +23,6 @@ import qs.Modules.OSD
 import qs.Modules.Notifications
 import qs.Modules.ControlCenter
 import qs.Modules.Launcher
-import qs.Modules.Calendar
 import qs.Modules.WallpaperPicker
 import qs.Modules.Session
 import qs.Modules.Lock
@@ -89,7 +88,6 @@ ShellRoot {
     NotificationShade {}
     Launcher {}
     StartMenu {}
-    CalendarPanel {}
     PerformancePanel {}
     VolumePanel {}
     WallpaperPicker {}

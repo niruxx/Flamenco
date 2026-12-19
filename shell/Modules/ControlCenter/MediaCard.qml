@@ -1,134 +1,95 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
-import Quickshell.Widgets
 import qs.Commons
 import qs.Services
 import qs.Widgets
 
-// Album-art backed media card with a blurred art backdrop.
-ClippingRectangle {
+// One toggle row, outside the editable grid so it stays below every control.
+Rectangle {
     id: root
-    implicitHeight: Math.max(170, info.implicitHeight + Theme.sp3 * 2)
+    signal openPlayer()
+    implicitHeight: Math.round(56 * Theme.scale)
     radius: Theme.rLg
-    color: Theme.surfaceHigh
-
-    Image {
-        id: bgArt
-        anchors.fill: parent
-        source: Media.art
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        sourceSize: Qt.size(256, 256)
-        visible: false
-    }
-    MultiEffect {
-        anchors.fill: parent
-        source: bgArt
-        visible: Media.art !== ""
-        blurEnabled: true
-        blur: 1
-        blurMax: 48
-        saturation: 0.2
-        opacity: 0.55
-    }
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.alpha(Theme.surfaceHigh, 0.4) }
-            GradientStop { position: 1; color: Theme.alpha(Theme.surfaceHigh, 0.9) }
-        }
-    }
+    color: Theme.alpha(Theme.accent, 0.12)
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: Theme.sp3
-        spacing: Theme.sp3
+        anchors.margins: Math.round(6 * Theme.scale)
+        spacing: Theme.sp2
 
-        ClippingRectangle {
-            visible: root.width >= 360 * Theme.scale
-            Layout.preferredWidth: Math.round(104 * Theme.scale)
-            Layout.preferredHeight: Math.round(104 * Theme.scale)
+        Rectangle {
+            clip: true
+            Layout.preferredWidth: parent.height
+            Layout.preferredHeight: parent.height
             radius: Theme.rMd
-            color: Theme.surfaceHighest
-            scale: Media.playing ? 1 : 0.92
-            Behavior on scale { Anim { duration: Theme.durLong; easing.bezierCurve: Theme.curves.spring } }
-
+            color: Theme.accentContainer
             Image {
+                id: art
                 anchors.fill: parent
                 source: Media.art
-                fillMode: Image.PreserveAspectCrop
+                sourceSize: Qt.size(128, 128)
                 asynchronous: true
-                sourceSize: Qt.size(256, 256)
+                fillMode: Image.PreserveAspectCrop
             }
             FIcon {
                 anchors.centerIn: parent
-                visible: !Media.art
+                visible: art.status !== Image.Ready
                 icon: "music_note"
-                size: 48
-                color: Theme.textDim
+                color: Theme.onAccentContainer
             }
+            StateLayer { onClicked: root.openPlayer() }
         }
 
         ColumnLayout {
-            id: info
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 4
-
+            Layout.minimumWidth: 0
+            spacing: 0
             FText {
                 Layout.fillWidth: true
-                text: Media.title
-                font.pixelSize: Theme.fsLg
-                font.weight: Font.Bold
+                text: Media.active ? Media.title : I18n.tr("Nothing playing")
+                font.weight: Font.DemiBold
+                font.pixelSize: Theme.fsSm
                 elide: Text.ElideRight
             }
             FText {
                 Layout.fillWidth: true
-                text: Media.artist
+                text: Media.artist || I18n.tr("Media")
+                font.pixelSize: Theme.fsXs
                 dim: true
                 elide: Text.ElideRight
             }
-            Item { Layout.fillHeight: true; Layout.minimumHeight: Theme.sp2 }
-
-            // progress: drag or click to seek
             FSeekBar {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredHeight: 12
                 visible: Media.length > 0
+                playing: Media.playing
                 position: Media.position
                 length: Media.length
                 seekable: Media.player?.canSeek ?? false
                 onSeek: f => Media.seek(f)
             }
-            RowLayout {
-                Layout.fillWidth: true
-                visible: Media.length > 0
-                FText { text: Media.fmt(Media.position); dim: true; font.pixelSize: Theme.fsXs; mono: true }
-                Item { Layout.fillWidth: true }
-                FText { text: Media.fmt(Media.length); dim: true; font.pixelSize: Theme.fsXs; mono: true }
-            }
+        }
 
-            // controls, with breathing room below the seek bar
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.sp2
-                Item { Layout.fillWidth: true }
-                FIconButton { icon: "skip_previous"; size: 32; onClicked: Media.previous() }
-                FIconButton {
-                    icon: Media.playing ? "pause" : "play_arrow"
-                    size: 40
-                    active: true
-                    onClicked: Media.toggle()
-                }
-                FIconButton { icon: "skip_next"; size: 32; onClicked: Media.next() }
-                Item { Layout.fillWidth: true }
-                FIconButton {
-                    visible: Media.players.length > 1
-                    icon: "swap_horiz"
-                    size: 28
-                    onClicked: Media.cycle()
-                }
+        Row {
+            FIconButton {
+                icon: "skip_previous"
+                accessibleName: I18n.tr("Previous track")
+                disabled: !Media.player?.canGoPrevious
+                onClicked: Media.previous()
+            }
+            FIconButton {
+                icon: Media.playing ? "pause" : "play_arrow"
+                accessibleName: Media.playing ? I18n.tr("Pause") : I18n.tr("Play")
+                active: true
+                disabled: !Media.player?.canTogglePlaying
+                onClicked: Media.toggle()
+            }
+            FIconButton {
+                icon: "skip_next"
+                accessibleName: I18n.tr("Next track")
+                disabled: !Media.player?.canGoNext
+                onClicked: Media.next()
             }
         }
     }

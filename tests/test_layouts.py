@@ -45,7 +45,7 @@ ShellRoot {
         result = subprocess.run([QS, "-p", str(self.root / "shell.qml")], env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn('LAYOUTS ["flamenco","flamenco-1.0","nocturne","unity","classic"]', result.stdout)
+        self.assertIn('LAYOUTS ["flamenco","unity","classic"]', result.stdout)
         self.base = json.JSONDecoder().raw_decode(result.stdout.split("BASE ", 1)[1])[0]
         return json.loads(self.settings.read_text())
 
@@ -53,6 +53,8 @@ ShellRoot {
         settings = self.launch()
         self.assertEqual(settings["appearance"]["layoutPreset"], "flamenco")
         self.assertFalse(settings["general"]["use24h"])
+        self.assertEqual(settings["wallpaper"]["picker"], "grid")
+        self.assertEqual(settings["wallpaper"]["transition"], "ripple")
         for section, values in self.base.items():
             for key, value in values.items():
                 self.assertEqual(settings[section][key], value, f"{section}.{key}")
@@ -67,6 +69,20 @@ ShellRoot {
         self.assertTrue(loaded["general"]["use24h"])
         self.assertEqual(loaded["control"]["style"], "cards")
         self.assertEqual(loaded["bar"]["left"], ["clock"])
+
+    def test_retired_layout_preserves_current_appearance(self):
+        self.settings.parent.mkdir(parents=True)
+        for preset in ("flamenco-1.0", "nocturne"):
+            with self.subTest(preset=preset):
+                self.settings.write_text(json.dumps({
+                    "configVersion": 22, "appearance": {"layoutPreset": preset, "palette": "nocturne"},
+                    "bar": {"height": 39}, "launcher": {"width": 680}
+                }))
+                updated = self.launch()
+                self.assertEqual(updated["appearance"]["layoutPreset"], "")
+                self.assertEqual(updated["appearance"]["palette"], "nocturne")
+                self.assertEqual(updated["bar"]["height"], 39)
+                self.assertEqual(updated["launcher"]["width"], 680)
 
     def test_upgrade_keeps_layout_and_customizations(self):
         self.settings.parent.mkdir(parents=True)

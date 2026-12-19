@@ -39,7 +39,12 @@ Singleton {
             // 0 = written before versioning existed; new files get currentVersion
             property int configVersion: 0
 
+            property JsonObject security: JsonObject {
+                property bool allowThemeScripts: false
+            }
+
             property JsonObject general: JsonObject {
+                property var hiddenSettingsPages: []
                 property bool use24h: false
                 property string language: ""        // Flamenco's own text: "" follows the system | en | es…
                 property string dateStyle: "dmy"   // dmy (Wednesday, 28 October) | mdy (Wednesday, October 28) | iso (2026-10-28)
@@ -59,8 +64,8 @@ Singleton {
                 property var customLayouts: []        // named Appearance → Layout presets
                 // a frame around the screen in the bar's color, rounding the desktop's corners
                 property bool screenFrame: LayoutPresets.flamenco.appearance.screenFrame
-                property int frameWidth: 6
-                property int frameRadius: 18
+                property int frameWidth: LayoutPresets.flamenco.appearance.frameWidth
+                property int frameRadius: LayoutPresets.flamenco.appearance.frameRadius
                 property string mode: LayoutPresets.flamenco.appearance.mode  // dark | light
                 property real roundness: LayoutPresets.flamenco.appearance.roundness  // corner radius multiplier
                 // transparency (Appearance → Transparency): each part's opacity, all scaled by uiOpacity.
@@ -279,11 +284,11 @@ Singleton {
             }
 
             property JsonObject launcher: JsonObject {
-                property string placement: "center" // center | bar | edge | corner
+                property string placement: LayoutPresets.flamenco.launcher.placement
                 property string superKeyAction: "launcher" // launcher | off
                 property real superHold: 0.6          // s: Super held longer than this isn't a tap
-                property int maxResults: 8
-                property int width: 600
+                property int maxResults: LayoutPresets.flamenco.launcher.maxResults
+                property int width: LayoutPresets.flamenco.launcher.width
                 property bool calculator: true
                 property bool clipboard: true
                 property bool emoji: true             // ":" searches emoji
@@ -296,7 +301,7 @@ Singleton {
                 property bool webSearch: true         // "search the web for …" last
                 property string webEngine: "duckduckgo" // duckduckgo | google | bing | brave | startpage | ecosia | a URL with %s
                 property bool files: true             // "/" searches files in your home folder
-                property string view: "grid"          // grid | list (apps as a grid with categories, until you type)
+                property string view: LayoutPresets.flamenco.launcher.view          // grid | list (apps as a grid with categories, until you type)
                 property var pinned: []               // desktop ids, first when nothing's typed (Ctrl+P pins)
             }
 
@@ -397,7 +402,7 @@ Singleton {
             property JsonObject wallpaper: JsonObject {
                 property string dir: "~/Pictures/Wallpapers"
                 property string current: ""
-                property string transition: "mosaic"  // fade | focus | circle | ripple | wipe | sweep | blinds | mosaic | random
+                property string transition: "ripple"  // fade | focus | circle | ripple | wipe | sweep | blinds | mosaic | random
                 property int duration: 1200
                 property string fillMode: "crop"      // crop | fit | stretch | center | tile
                 // a plain color instead of a picture
@@ -417,7 +422,7 @@ Singleton {
                 // without one shows `current`, which also drives "colors from wallpaper".
                 property bool perScreen: false
                 property var screens: ({})
-                property string picker: "carousel"   // the switcher: carousel (3D cover flow) | grid
+                property string picker: "grid"       // the switcher: carousel (3D cover flow) | grid
                 // live wallpapers: videos (mp4, webm, mkv, mov) and GIFs in the folder play on the desktop
                 property bool live: true              // off: they show a still
                 property bool livePauseSaver: true    // still while the power profile is Power saver (they play on battery otherwise)
@@ -593,13 +598,14 @@ Singleton {
                 property bool allowSleep: true        // false: hold a systemd sleep inhibitor (lid, idle, menu)
                 property bool lockOnSleep: true       // lock before any suspend/hibernate
                 // power menu: seconds to hold each action before it runs (0 = runs on click)
-                property real holdLogout: 3
-                property real holdReboot: 3
-                property real holdShutdown: 3
+                property real holdLogout: 0.5
+                property real holdReboot: 0.5
+                property real holdShutdown: 0.5
                 property int countdown: 0              // seconds a chosen action counts down first (when it isn't held), 0 = none
                 property bool menuHibernate: false     // the power menu's extra buttons
                 property bool menuFirmware: false      // restart into the firmware (UEFI) setup
                 property bool menuSwitchUser: true     // when the login manager can (dm-tool, gdmflexiserver)
+                property var savedIdleMinutes: ({})  // last enabled timeout for each idle timer
                 property int idleSuspendBattery: 15   // minutes idle before suspending on battery (0 = never)
                 property int idleSuspendAC: 0         // … when plugged in
                 property string idleSleep: "suspend"  // what idle sleep does: suspend | hibernate | suspend-then-hibernate
@@ -734,6 +740,53 @@ Singleton {
         }
     }
 
+    // Coalesce explicit saves from the same event before the file watcher reloads.
+    function flushChanges() {
+        saveTimer.stop();
+        file.writeAdapter();
+    }
+
+    function resetArea(area) {
+        const preset = LayoutPresets.flamenco;
+        const a = adapter.appearance;
+        if (area === "sidebar") {
+            adapter.general.hiddenSettingsPages = [];
+        } else if (area === "layout") {
+            const bar = Object.assign({}, LayoutPresets.barDefaults, preset.bar, {
+                hide: "never", hideOnOverview: false, perScreen: {}, spacing: 1
+            });
+            // The start icon belongs to the independent icon reset.
+            delete bar.startIcon;
+            delete bar.iconScale;
+            LayoutPresets.applySections(adapter, {
+                bar, dock: { enabled: false, style: "classic", position: "bottom" },
+                control: Object.assign({}, preset.control, { grid: [], tiles: [], sections: { header: true, sliders: true, tiles: true, media: true } }),
+                launcher: preset.launcher, dashboard: preset.dashboard, notifications: preset.notifications
+            });
+            a.screenFrame = preset.appearance.screenFrame;
+            a.frameWidth = preset.appearance.frameWidth;
+            a.frameRadius = preset.appearance.frameRadius;
+            a.blendPanels = preset.appearance.blendPanels;
+            a.layoutPreset = "flamenco";
+        } else if (area === "icons") {
+            a.uiIcons = "apps";
+            a.iconStyle = "filled";
+            a.iconWeight = 500;
+            adapter.apps.iconTheme = "Adwaita";
+            adapter.bar.iconScale = LayoutPresets.barDefaults.iconScale;
+            adapter.bar.startIcon = preset.bar.startIcon;
+            adapter.bar.startCustom = "";
+        } else if (area === "colors") {
+            a.autoMode = "off";
+            a.palette = preset.appearance.palette;
+            a.mode = preset.appearance.mode;
+            a.accentOverride = preset.appearance.accentOverride;
+            a.textColor = "";
+            a.caretColor = "accent";
+        }
+        Qt.callLater(root.flushChanges);
+    }
+
     // Debounce writes so dragging a slider doesn't hammer the disk.
     Timer {
         id: saveTimer
@@ -741,7 +794,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 21
+    readonly property int currentVersion: 23
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -824,7 +877,7 @@ Singleton {
             if ((adapter.appearance.uiIcons || "flamenco") === "flamenco")
                 adapter.appearance.uiIcons = "apps";
         }
-        if (v < 12) {
+        if (v < 23) {
             // A retired preset leaves its configured values intact as a custom look.
             const a = adapter.appearance;
             if (!LayoutPresets.choices().some(p => p.id === a.layoutPreset)
@@ -857,7 +910,7 @@ Singleton {
         if (v < 17) {
             const a = adapter.appearance;
             if (a.layoutPreset === "flamenco") {
-                a.layoutPreset = "flamenco-1.0";
+                a.layoutPreset = "";
                 adapter.bar.style = "attached";
                 adapter.bar.length = "full";
                 adapter.bar.margin = 0;
@@ -876,6 +929,17 @@ Singleton {
         if (v < 21 && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")) {
             adapter.windows.focusFollowsMouse = true;
             adapter.windows.imported = false;
+        }
+        if (v < 22 && adapter.appearance.layoutPreset === "flamenco") {
+            // Upgrade the previous centered layout without moving custom edge placements.
+            const l = adapter.launcher;
+            const defaults = LayoutPresets.flamenco.launcher;
+            if (l.placement === "center") {
+                l.placement = defaults.placement;
+                l.view = defaults.view;
+                if (l.width === 600 || l.width === 680) l.width = defaults.width;
+                if (l.maxResults === 8) l.maxResults = defaults.maxResults;
+            }
         }
         adapter.configVersion = currentVersion;
     }

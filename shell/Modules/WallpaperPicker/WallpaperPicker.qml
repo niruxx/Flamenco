@@ -23,32 +23,43 @@ Variants {
 
             RowLayout {
                 Layout.fillWidth: true
+                FText {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: I18n.tr("Wallpapers") + (panel.source === "folder" ? " (" + Wallpapers.files.length + ")" : "")
+                    font.pixelSize: Theme.fsXl
+                    font.weight: Font.Bold
+                    elide: Text.ElideRight
+                }
+                FIconButton { icon: "shuffle"; accessibleName: I18n.tr("Random wallpaper"); onClicked: Wallpapers.random(panel.modelData.name) }
+                FIconButton { icon: "refresh"; accessibleName: I18n.tr("Refresh"); onClicked: Wallpapers.rescan() }
+                FIconButton { icon: "tune"; accessibleName: I18n.tr("Wallpaper settings"); onClicked: Panels.openSettings("wallpaper") }
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width >= 720 * Theme.scale ? 2 : 1
+                columnSpacing: Theme.sp3
+                rowSpacing: Theme.sp2
                 FSegmented {
-                    implicitWidth: 400
-                    implicitHeight: 34
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 400 * Theme.scale
+                    implicitHeight: Math.round(34 * Theme.scale)
                     options: [{ value: "folder", label: I18n.tr("Your folder") }, { value: "wallhaven", label: I18n.tr("Wallhaven") }, { value: "kde", label: I18n.tr("KDE Store") }, { value: "live", label: I18n.tr("Live") }]
                     current: panel.source
                     onSelected: v => panel.source = v
                 }
-                FText {
-                    Layout.fillWidth: true
-                    text: I18n.tr("Wallpapers")
-                    font.pixelSize: Theme.fsXl
-                    font.weight: Font.Bold
-                }
-                FText { text: Wallpapers.files.length + " wallpapers"; dim: true }
-                // per screen, or every screen at once
                 FSegmented {
                     visible: Quickshell.screens.length > 1
-                    implicitWidth: 260
-                    implicitHeight: 34
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 320 * Theme.scale
+                    implicitHeight: Math.round(34 * Theme.scale)
                     options: [{ value: false, label: I18n.tr("All screens") }, { value: true, label: I18n.tr("This screen (") + panel.modelData.name + ")" }]
                     current: Settings.data.wallpaper.perScreen
                     onSelected: v => Settings.data.wallpaper.perScreen = v
                 }
-                FIconButton { icon: "shuffle"; onClicked: Wallpapers.random(panel.modelData.name) }
-                FIconButton { icon: "refresh"; onClicked: Wallpapers.rescan() }
-                FIconButton { icon: "tune"; onClicked: Panels.openSettings("wallpaper") }
             }
 
             WallpaperGrid {

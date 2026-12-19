@@ -8,7 +8,7 @@ BarChip {
     property string screenName
     property int barLevel: 0
     property bool barVisible: Weather.ready && barLevel < 2
-    onClicked: Panels.toggle("calendar", screenName, root)
+    onClicked: Panels.openDashboard("weather", screenName, root)
 
     BarFlow {
         spacing: Theme.barVertical ? 0 : 4

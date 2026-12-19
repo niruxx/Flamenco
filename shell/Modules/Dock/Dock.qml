@@ -317,7 +317,7 @@ Variants {
                                     else if (app.part === "overview")
                                         Niri.action(Niri.hyprland ? "overview" : "toggle-overview");
                                     else if (app.part === "clock")
-                                        Panels.openDashboard("calendar", s);
+                                        Panels.openControl("", s);
                                     else
                                         Panels.openDashboard("weather", s);
                                 }

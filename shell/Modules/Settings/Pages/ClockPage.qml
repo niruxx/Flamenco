@@ -13,7 +13,7 @@ CompactPage {
         { value: "weather", label: I18n.tr("Weather") }
     ]
     title: I18n.tr("Clock & Weather")
-    subtitle: I18n.tr("Also controls the dashboard that opens from the bar clock.")
+    subtitle: I18n.tr("The bar clock opens Quick settings.")
     readonly property var w: Settings.data.weather
     readonly property var d: Settings.data.dashboard
 
@@ -88,21 +88,6 @@ CompactPage {
                 }
             }
         }
-    }
-
-    Group {
-        pane: "dashboard"
-        title: I18n.tr("Panel position")
-        DropdownRow {
-            title: I18n.tr("Placement")
-            icon: "align_horizontal_center"
-            target: page.d
-            key: "placement"
-            options: [{ value: "bar", label: I18n.tr("By the bar button") }, { value: "center", label: I18n.tr("Screen center") }, { value: "top", label: I18n.tr("Top center") }, { value: "bottom", label: I18n.tr("Bottom center") }, { value: "top-left", label: I18n.tr("Top left") }, { value: "top-right", label: I18n.tr("Top right") }, { value: "bottom-left", label: I18n.tr("Bottom left") }, { value: "bottom-right", label: I18n.tr("Bottom right") }]
-        }
-        SliderRow { title: I18n.tr("Button spacing"); subtitle: I18n.tr("More space between controls and larger button targets"); icon: "space_bar"; target: page.d; key: "panelSpacing"; from: 1; to: 1.6; stepSize: 0.05; factor: 100; suffix: "%" }
-        SliderRow { visible: page.d.style === "tabs"; title: I18n.tr("Compact panel width"); icon: "width"; target: page.d; key: "width"; from: 480; to: 960; stepSize: 20; suffix: " px" }
-
     }
 
     Group {
@@ -187,28 +172,17 @@ CompactPage {
 
     Group {
         pane: "dashboard"
-        title: I18n.tr("Dashboard")
+        title: I18n.tr("Quick settings details")
+        SliderRow { visible: page.d.style === "tabs"; title: I18n.tr("Compact page width"); icon: "width"; target: page.d; key: "width"; from: 560; to: 960; stepSize: 20; suffix: " px" }
         ChoiceRow {
             title: I18n.tr("Dashboard layout")
-            subtitle: page.d.style === "tabs" ? I18n.tr("Compact, with tabs along the top") : I18n.tr("Wide, with a rail on the left: Home (toggles, sliders, media, weather, system), Media, Calendar, Weather, Wallpaper")
+            subtitle: page.d.style === "tabs" ? I18n.tr("Compact pages in Quick settings") : I18n.tr("Wide detail pages in Quick settings")
             icon: "space_dashboard"
             target: page.d
             key: "style"
             segWidth: 110
-            options: [{ value: "hub", label: I18n.tr("Hub"), icon: "view_quilt" }, { value: "tabs", label: I18n.tr("Tabs"), icon: "tab" }]
+            options: [{ value: "hub", label: I18n.tr("Hub"), icon: "view_quilt" }, { value: "tabs", label: I18n.tr("Compact"), icon: "tab" }]
         }
-        DropdownRow {
-            visible: page.d.style === "tabs"
-            title: I18n.tr("Opens on")
-            subtitle: I18n.tr("Tab shown when you click the bar clock")
-            icon: "dashboard"
-            target: page.d
-            key: "defaultTab"
-            options: [{ value: "overview", label: I18n.tr("Overview") }, { value: "media", label: I18n.tr("Media") }, { value: "wallpapers", label: I18n.tr("Wallpapers") }, { value: "weather", label: I18n.tr("Weather") }, { value: "system", label: I18n.tr("System") }]
-        }
-        SwitchRow { visible: page.d.style === "tabs"; title: I18n.tr("User card"); subtitle: I18n.tr("Avatar, name and uptime on the Overview tab"); icon: "account_circle"; target: page.d; key: "showUser" }
-        SwitchRow { visible: page.d.style === "tabs"; title: I18n.tr("Media card"); subtitle: I18n.tr("Now playing on the Overview tab"); icon: "music_note"; target: page.d; key: "showMedia" }
-        SwitchRow { visible: page.d.style === "tabs"; title: I18n.tr("Weather card"); subtitle: I18n.tr("Current weather on the Overview tab"); icon: "partly_cloudy_day"; target: page.w; key: "showInOverview" }
     }
 
     Group {

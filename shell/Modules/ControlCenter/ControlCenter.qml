@@ -16,35 +16,49 @@ Variants {
         cardPadding: Math.round(Theme.sp4 * panel.spacingScale)
         hAlign: Settings.data.control.align === "auto" ? "right" : Settings.data.control.align
         followOrigin: Settings.data.control.align === "auto"
-        cardWidth: Math.round(Math.max(340, Settings.data.control.width) * Theme.scale)
+        readonly property bool dashboard: ["media", "weather", "system", "wellbeing"].includes(detail)
+        readonly property bool wide: Settings.data.dashboard.style === "hub" && modelData.width >= 1100 * Theme.scale
+        readonly property int detailWidth: wide ? 1120 : Math.max(560, Settings.data.dashboard.width)
+        cardWidth: Math.round((dashboard ? Math.max(detailWidth, qs.width) : Math.max(340, qs.width)) * Theme.scale)
+        exclusiveKeyboard: dashboard
+        onDetailChanged: if (shouldShow) resetScroll()
+        onOpened: resetScroll()
 
         readonly property string detail: Panels.controlDetail
         readonly property real spacingScale: Math.max(1, Math.min(1.6, Settings.data.control.panelSpacing ?? 1))
         readonly property var qs: Settings.data.control
         // the grid: pill tiles, editable by pressing and holding (TileGrid)
         readonly property bool grid: qs.style === "grid"
-        readonly property var allTiles: ["wifi", "bluetooth", "dnd", "night", "caffeine", "power", "vpn", "dark", "record", "widgets", "wallpaper"]
-        readonly property var tileIds: {
-            const ids = (qs.tiles && qs.tiles.length ? qs.tiles : allTiles).filter(t => allTiles.includes(t));
-            // Keep the browser in the toggle grid, easy to find in the Pills layout.
-            return qs.style === "pills" && ids.includes("wallpaper") ? ["wallpaper"].concat(ids.filter(t => t !== "wallpaper")) : ids;
-        }
-        readonly property var tileComps: ({ wifi: tile_wifi, bluetooth: tile_bluetooth, dnd: tile_dnd, night: tile_night, caffeine: tile_caffeine, power: tile_power, vpn: tile_vpn, dark: tile_dark, record: tile_record, widgets: tile_widgets, wallpaper: tile_wallpaper })
+        readonly property var allTiles: ["wifi", "bluetooth", "dnd", "night", "caffeine", "power", "vpn", "dark", "record", "widgets"]
+        readonly property var tileIds: (qs.tiles?.length ? qs.tiles : allTiles).filter(t => allTiles.includes(t))
+        readonly property var tileComps: ({ wifi: tile_wifi, bluetooth: tile_bluetooth, dnd: tile_dnd, night: tile_night, caffeine: tile_caffeine, power: tile_power, vpn: tile_vpn, dark: tile_dark, record: tile_record, widgets: tile_widgets })
 
         ColumnLayout {
             width: parent.width
             spacing: Math.round(Theme.sp4 * panel.spacingScale)
 
-            Header { Layout.fillWidth: true; visible: !panel.grid && panel.qs.sections.header !== false }
+            Loader {
+                Layout.fillWidth: true
+                visible: panel.dashboard
+                active: panel.dashboard && panel.visible
+                sourceComponent: DashboardDetail {
+                    section: panel.detail
+                    expanded: panel.wide
+                    availableHeight: panel.modelData.height - Theme.barHeight - panel.cardPadding * 2 - 100
+                }
+            }
+
+            Header { Layout.fillWidth: true; visible: !panel.dashboard && !panel.grid && panel.qs.sections.header !== false }
 
             // ── pager: main page ⇄ detail page ──
             Item {
                 id: pager
+                visible: !panel.dashboard
                 Layout.fillWidth: true
                 implicitHeight: panel.detail !== "" ? Math.max(main.implicitHeight, 380) : main.implicitHeight
                 clip: true
 
-                property real slide: panel.detail !== "" ? 1 : 0
+                property real slide: !panel.dashboard && panel.detail !== "" ? 1 : 0
                 Behavior on slide { Anim { area: "control"; duration: Theme.pageDuration(area); easing.bezierCurve: Theme.curves.emphasizedDecel } }
 
                 ColumnLayout {
@@ -56,11 +70,27 @@ Variants {
                     visible: opacity > 0
                     spacing: Math.round(Theme.sp4 * panel.spacingScale)
 
+                    DashboardSummary {
+                        Layout.fillWidth: true
+                        visible: panel.visible
+                    }
+
                     TileGrid {
                         visible: panel.grid
                         Layout.fillWidth: true
                         screenName: panel.modelData.name
                         onOpenDetail: d => Panels.controlDetail = d
+                    }
+
+                    RowLayout {
+                        visible: Biri.available
+                        Layout.alignment: Qt.AlignHCenter
+                        FIconButton { icon: "view_carousel"; accessibleName: I18n.tr("Overview"); onClicked: { Panels.close(); Niri.action("toggle-overview"); } }
+                        FIconButton { visible: !!Biri.info.floating; icon: "picture_in_picture"; accessibleName: I18n.tr("Toggle floating windows"); onClicked: Niri.action("toggle-floating-windows") }
+                        FIconButton { visible: !!Biri.info.dwt; icon: "touchpad_mouse"; accessibleName: I18n.tr("Toggle disable while typing"); onClicked: Niri.action("toggle-dwt") }
+                        FIconButton { visible: Biri.profile; icon: "inventory_2"; accessibleName: I18n.tr("Scratchpads"); onClicked: Biri.open("pads") }
+                        FIconButton { visible: Biri.profile; icon: "auto_awesome"; accessibleName: I18n.tr("Pause or resume Biri effects"); active: !Biri.settings.paused; onClicked: Biri.save({paused: !Biri.settings.paused}) }
+                        FIconButton { visible: Biri.profile; icon: "present_to_all"; accessibleName: I18n.tr("Presentation displays"); onClicked: Biri.open("devices") }
                     }
 
                     SlidersCard {
@@ -92,7 +122,8 @@ Variants {
 
                     MediaCard {
                         Layout.fillWidth: true
-                        visible: !panel.grid && Media.active && panel.qs.sections.media !== false
+                        visible: panel.grid || panel.qs.sections.media !== false
+                        onOpenPlayer: Panels.controlDetail = "media"
                     }
                 }
 
@@ -267,18 +298,6 @@ Variants {
                             Settings.data.desktop.enabled = true;
                             Panels.editWidgets(panel.modelData.name);
                         }
-                    }
-        }
-
-        Component {
-            id: tile_wallpaper
-                    FTile {
-                        Layout.fillWidth: true
-                        tint: Theme.accent
-                        icon: "wallpaper"
-                        title: I18n.tr("Wallpaper")
-                        subtitle: Paths.fileName(Wallpapers.current) || "None"
-                        onClicked: Panels.toggle("wallpaper", panel.modelData.name)
                     }
         }
 

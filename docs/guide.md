@@ -59,6 +59,22 @@ Then check that everything is found:
 flamenco doctor
 ```
 
+### Biri
+
+With [Biri](https://github.com/barrulus/biri) installed, choose **Flamenco (Biri)** in Flamenco Greeter. The ordinary niri entry keeps its existing configuration. Other login managers can run `flamenco biri session` as the session command. Starting another session from a desktop terminal is unnecessary.
+
+On first login Flamenco creates `$XDG_CONFIG_HOME/biri/config.kdl` (normally `~/.config/biri/config.kdl`) from its own template and saved shortcuts. You can prepare it early with `flamenco biri init`. Existing files are never overwritten by initialization. The profile starts with the carousel and a hidden **Scratch** workspace. Set up displays and input separately if you customized those in niri. Keep manual edits outside the marked sections and leave the profile environment marker in place.
+
+Open **Settings → Biri** or run `flamenco settings biri`.
+
+- **Overview** controls the carousel, animation, zoom stops and optional Mod + Alt + wheel bindings.
+- **Scratchpads** lists windows and toggles named workspaces. Mod + Alt + S toggles the first one. Use a window’s **Move to workspace** menu to send it to a scratchpad. Empty it before deleting it.
+- **Effects** provides screen filters, an accent pulse and rainbow rings. Full-screen effects increase GPU use and are off initially. Preview tiles illustrate each effect. Use the sparkle button in Control Center to pause effects.
+- **Apps** assigns effects, floating above fullscreen and startup scratchpads by exact app ID. Right-click a floating window in the bar or dock to keep it on all workspaces.
+- **Devices** controls output scrolling, compositor isolation and named keyboard layouts. Automatic scrolling follows logical screen orientation. Isolation leaves shell notifications and panels visible.
+
+`flamenco biri status` checks the running compositor. Builds lacking the floating-window visibility action omit that control. Outside the dedicated profile only runtime actions are offered. Biri preferences stay in its own KDL file. General Flamenco preferences such as the wallpaper remain shared.
+
 ### 3. Configure niri
 
 Using Hyprland? [Skip to Hyprland setup](#hyprland).
@@ -148,7 +164,7 @@ The parts Flamenco Settings manages live in separate files:
 - **Safe includes:** Flamenco's files are loaded with `pcall`, so an error in one is logged and the rest of your config still loads.
 - **Taking over keys:** the default bindings go through a helper that skips any key a Flamenco shortcut has claimed. That's how Ctrl+Q-instead-of-Super+Q and *Disable key* work without an `unbind`.
 - **Runtime actions** (workspace clicks, log out, screen off) use `flamenco hypr-dispatch`. It tries the Lua dispatchers (`hl.dsp.*`) first, then the classic ones.
-- **Unverified Lua forms:** a few are best guesses: focusing a specific window, turning screens off, and monitor rotation/disable. If one is wrong, it's logged and nothing else breaks.
+- **Unverified Lua forms:** a few are best guesses: focusing a specific window and monitor rotation/disable. If one is wrong, it's logged and nothing else breaks.
 
 **What works on Hyprland:**
 - **The bar:** workspaces, the window title and the keyboard layout come from Hyprland's event socket and `hyprctl`.
@@ -200,8 +216,8 @@ Every panel closes with `Esc` or a click outside it.
 | Package updates | appears when updates are waiting, with the count (Settings → Bar → Package updates turns the checks off, or just hides it). Click for the list (repo, AUR, Flatpak) and **Update now**, which runs `paru -Syu` / `yay -Syu` / `sudo pacman -Syu` in a terminal | checks every hour (Settings file: `updates.interval`); needs `pacman-contrib` |
 | Notepad | opens the notepad | |
 | Audio visualizer | little bars that move with what's playing | needs `cava`; only runs while something plays |
-| Clock | dashboard (Overview, Media, Wallpapers, Weather) | |
-| Media | dashboard, Media tab (click again to close) | middle-click play/pause, right-click next track |
+| Clock | Quick settings | |
+| Media | Quick settings → Media (click again to close) | Drag the wave to seek, click the playback button or middle-click to play/pause, and right-click for the next track |
 | System tray | activate the app | right-click app menu, middle-click secondary action, scroll is passed to the app, hover for tooltip |
 | CPU / RAM | performance popout | middle-click opens `btop` |
 | Keyboard layout | next layout | only shown with more than one layout |
@@ -277,15 +293,14 @@ Click the volume icon in the bar for the volume popout:
 
 ### Dashboard
 
-Click the clock in the bar to open the dashboard. It opens on the tab chosen in **Settings → Clock & Weather**, Overview by default:
+Click the bar clock to open **Quick settings**. The music icon beside the time opens Media. Use the back arrow to return to the controls or **Ctrl+Tab** to cycle through pages. **Meta+W** opens the wallpaper picker.
 
-| Tab | Shows |
+| Page | What you can do |
 |---|---|
-| **Overview** | Big clock, month calendar (days with events get a dot; click a day for its events), your user card, and summary cards for the weather and the current track (click them for the full tab) |
-| **Media** | The current track with large cover art, a seek bar you can drag or click, previous/play/next, and shuffle/repeat where the player supports them. With several players, chips let you switch between them. Shows "No media playing" otherwise |
-| **Wallpapers** | The wallpaper folder (edit it right there), the picker grid, shuffle and rescan |
-| **Weather** | Now (temperature, feels like, wind, humidity, sunrise and sunset), the next 12 hours, and a 1–7 day forecast with rain chance and temperature range |
-| **Settings** | Opens the Settings app |
+| **System** | Inspect CPU, memory, temperature, storage, network and process history. |
+| **Weather** | View current conditions and hourly and daily forecasts. |
+| **Wellbeing** | Review screen time and set daily app limits. If tracking is off, the shortcut opens its settings. |
+| **Media** | The top bar and expanded player show a live Cava spectrum. Open Media to follow synced lyrics or click a line to seek when supported. The lyrics button hides or shows the lines. Lyrics lookup sends the artist, title and duration to LRCLIB. |
 
 **Calendar events:** add calendars in **Settings → Clock & Weather → Calendars**. Any of these work:
 - **An ICS link:** Google's *Secret address in iCal format* or Outlook's *Publish calendar → ICS*. Links are re-read every 15 minutes.
@@ -294,11 +309,10 @@ Click the clock in the bar to open the dashboard. It opens on the tab chosen in 
 
 Repeating events, time zones, all-day events, cancelled events and single edited occurrences are handled. `flamenco calendar events` prints them as JSON.
 
-What the Overview and Weather tabs show is set in **Settings → Clock & Weather**:
+In **Settings → Clock & Weather** you can choose
 - the weather location and units
 - forecast length
 - which weather details appear
-- whether the user, media and weather cards show on Overview
 
 ### Performance
 
@@ -323,10 +337,10 @@ Past notifications stay in the notification center (`Mod+N`). It also has button
 
 ### Lock screen and power menu
 
-- **Lock** (`Mod+L` or `Super+Alt+L`, or automatically after the idle time in **Settings → Lock & Login**): type your password and press `Enter`. `Esc` clears what you typed. Select **Command** in Lock & Login to use another locker.
+- **Lock** (`Mod+L` or `Super+Alt+L`, or automatically after the idle time in **Settings → Power → Sleep**): type your password and press `Enter`. `Esc` clears what you typed. Select **Command** in Lock & Login to use another locker.
 - **Power menu** (`Mod+Escape`): choose with the arrow keys or `h`/`l` and press `Enter`.
   - **Lock and Suspend** act immediately. Suspend locks the screen first.
-  - **Log out, Restart and Shut down** must be **held for 3 seconds** by default (mouse button, or `Enter`/`Space`). The button fills up and shows the seconds left, and the action runs when it's full. Let go early to cancel.
+  - **Log out, Restart and Shut down** must be **held for 0.5 seconds** by default (mouse button, or `Enter`/`Space`). The button fills up during the hold, and the action runs when it's full. Let go early to cancel.
   - **Changing the hold time:** set each one from 0 to 10 seconds in **Settings → Power → Power menu**. At 0 s the action runs on a click; **All instant** sets all three at once.
 
 > [!NOTE]
@@ -474,7 +488,11 @@ Quick notes that save as you type, in `~/.local/share/flamenco/notes.json`.
 
 ### Download safety
 
-Before a UI download can be installed, Flamenco scans the staged asset with ClamAV inside Bubblewrap, without network access. The scan is fail-closed: missing tools, scan errors, missing definitions, or definitions older than seven days block installation. A clean scan still requires a separate confirmation and is not a guarantee that an asset is safe. Shell and installer scripts found in archives are rejected and never run. Use **Settings → Antivirus** to check engine, sandbox, and definition status or update definitions.
+Before a UI download can be installed, Flamenco scans the staged asset with ClamAV inside Bubblewrap, without network access. The scan is fail-closed: missing tools, scan errors, missing definitions, or definitions older than seven days block installation. A clean scan still requires a separate confirmation and is not a guarantee that an asset is safe. Use **Settings → Antivirus** to check engine, sandbox, and definition status or update definitions.
+
+**Settings → Security → Allow themes with shell scripts** is off by default. Enabling it requires confirmation and only applies to icon, cursor and GTK themes. Get themes flags bundles containing scripts for review. Flamenco removes execute permissions and never runs the scripts. Running a script manually can expose personal files or change your system. Turning the option off blocks future installs of these bundles and leaves existing files alone.
+
+The Security page also controls idle locking, locking before sleep, media on the lock screen, clipboard recording and saving screenshots to disk. Turning off clipboard recording leaves existing history and other clipboard managers alone.
 
 Third-party plugin execution and installation have been removed. Existing plugin files are left untouched but are not loaded.
 
@@ -504,6 +522,12 @@ With auto-hide on, move the pointer to the bottom edge to reveal the dock.
 <a id="system-settings"></a>
 
 ## System settings
+
+### Customize the Settings sidebar
+
+Hold a page or category heading to toggle its visibility, or choose **Edit sidebar**. Dimmed entries will be hidden. Select them again to bring them back. Choose **Save** to keep your changes or **Cancel** to discard them. Hidden pages remain available through Settings search.
+
+Use **Reset** at the bottom of the sidebar to restore the sidebar, desktop layout, icons or color scheme independently. Each reset asks for confirmation and keeps saved layouts and installed themes.
 
 <a id="sound"></a>
 
@@ -579,7 +603,10 @@ The same actions are available as `flamenco printers …`.
 - **Sleep** (applies immediately):
   - **Allow the computer to sleep:** turning this off holds a systemd sleep inhibitor, so nothing can suspend the machine while Flamenco runs: not the lid, idle, the power menu or a sleep key.
   - **Lock before sleeping:** Flamenco watches logind's sleep signal, so closing the lid or a `systemctl suspend` from anywhere locks the screen first. `loginctl lock-session` locks it too.
-  - **Suspend when idle:** separate timers for on battery and plugged in (0 = never). Caffeine pauses them.
+  - **Display wake** works independently of automatic locking. Input after idle blanking or a resume signal from logind powers the screens back on. On Hyprland, Flamenco refreshes the workspace list after wake and unlock. If every visible workspace is empty after reconnecting, it can return to the previously focused workspace if that workspace still has windows.
+  - **Auto-lock** locks the session after the selected idle time.
+  - **Screen off when idle** has separate switches and timeouts for plugged-in and battery power. Turn both off to keep displays on even when idle.
+  - **Automatic sleep** has separate plugged-in and battery timers. Switching a timer off preserves its last duration. Caffeine pauses idle timers.
 - **Laptop lid:** what closing the lid does on battery, when plugged in, and with an external monitor: suspend, hibernate, suspend-then-hibernate, lock only, nothing, or power off.
 - **Power button:** show Flamenco's power menu, suspend, hibernate, power off, or nothing.
 
@@ -941,8 +968,6 @@ In **Settings → Appearance**:
 - **Accent:** keep the palette's accent, pick a swatch, or type any hex color. It recolors the whole shell, the window focus ring and your themed apps.
 - **Layout** offers built-in presets. Save, import and export your own under **Your layouts**. Upgrades keep your settings, including customizations made with a retired preset.
   - **Flamenco** uses an attached top bar with media in the center, a clock on the right and a two-column control center.
-  - **Flamenco 1.0** keeps the clock centered.
-  - **Nocturne** pairs rounded panels with violet accents and a floating Islands bar.
   - **Unity** has a thin top panel and a launcher along the left edge.
   - **Classic** puts Start and running apps on a bottom taskbar.
 - **Scrolling:** lists and pages scroll the standard way, with niri's scroll speed and direction; **Smooth scrolling** turns on Flamenco's gliding scroll with momentum. Things that move in steps (workspaces, volume, brightness, months) take one step per wheel notch, and a touchpad swipe adds up to one. Icons missing from your icon theme show a question mark.
@@ -1172,12 +1197,12 @@ tools/gen-sounds.py          synthesizes the bundled sound theme in data/sounds/
 |---|---|
 | **📊 Bar** | On any screen edge, tucked into any of the **four corners** (just around its widgets), or **freeroam**: a floating bar you drag anywhere by its grip. Its **length** (edge to edge, or just around its widgets at the start, middle or end of the edge), how the **widgets** sit (spread to the ends and middle, or packed together at the start, center or end) and the **icon size** are all in Settings → Bar. Seven styles, picked from previews: islands, floating, attached, framed (a solid bar with each group as a pill), capsule (one pill hugging the widgets, centered), minimal (no bar, a soft shade behind the widgets) and outline (see-through, outlined); with its thickness, distance from the edge, corner radius, widget spacing, outline and shadow. **Placement** moves the app indicators (system tray), start button, active window and clock (or, with **Show all**, any widget) left, center or right in one click. Bar items share one set of measurements, so they sit the same distance from the bar's edges on every side in every style, on any screen edge (left/right give a vertical bar). It can **hide**: auto-hide until the pointer reaches the edge, hide while windows are open on the workspace, or by hand with a shortcut or `flamenco bar toggle`. Widget styles: workspaces as pills, numbers, dots or each workspace's app icons; CPU/RAM/temperature as numbers or ring gauges; the battery in ten themes (battery shape, capsule, outline, cells, upright, ring, symbol, dot, line or text) with accent, by-level or plain colors, a low-battery level, blinking and a charging animation, picked from live previews in **Settings → Bar → Battery**; the clock inline, stacked (time over date) or time only, aligned and placed where you like; separators between groups. The default **Flamenco** layout uses the attached bar style. Widgets are reorderable: launcher, niri workspaces (compact gliding indicator), active window (click for a window menu), a taskbar of running apps (right-click for the same menu), clock, media (spinning cover art), system tray, CPU/RAM, keyboard layout, network, Bluetooth, volume, a microphone indicator (shows while an app records, also while muted or always if you like; as an icon, a privacy dot, a pill with the app's name, a ring or text; click to mute), brightness, battery, notifications, weather, a clipboard history button (search, copy again, delete entries or clear it all; Flamenco records text and images with cliphist), power |
 | **🔔 App indicators** | StatusNotifierItem / libappindicator tray with themed menus (submenus, check/radio items), tooltips, attention pulse, optional hiding of passive icons, overflow drawer. Native Qt menus available as a setting |
-| **🎛️ Control center** | The default **Pills** style has compact toggles and separate slider values. **Grid** offers editable tiles in two columns (you, settings/lock/power, volume and brightness sliders, Wi-Fi, Bluetooth, sound output and microphone, VPN, disk usage, color picker, keep awake, quick capture, do not disturb, power profile, night light, dark mode, recording, desktop widgets, wallpaper, the app mixer, screen time, now playing). **Press and hold** to arrange it: remove a tile, make it half or full width, drag it elsewhere, add widgets, ✓ to keep. Or the **Cards** / **Classic** styles: Volume, mic, screen, external-monitor and keyboard brightness sliders, and an **app mixer**: each app's volume and mute, which speaker or headset it plays on, a browser's tabs one by one, apps recording, optionally up to 150% (also in the volume panel and Settings → Sound). Tiles for Wi-Fi, Bluetooth, DND, night light, caffeine, power profile, VPN, dark mode, screen recording, desktop widgets and wallpaper: pick, reorder and lay them out in **Settings → Quick settings**, which also sets where the panel opens and its width. Wi-Fi, Bluetooth, audio-device and **night light** pages slide in. **Night light** (also its own Settings page): warmth, dimming, and a schedule (sunset to sunrise, or set times) that fades in and out over the minutes you choose; turning it on or off by hand holds until the next scheduled change. Media card with blurred album art. Choose Pills, Grid, Cards or Classic in Settings → Quick settings |
+| **🎛️ Control center** | The default **Pills** style has compact toggles and separate slider values. **Grid** offers editable tiles in two columns (you, settings/lock/power, volume and brightness sliders, Wi-Fi, Bluetooth, sound output and microphone, VPN, disk usage, color picker, keep awake, quick capture, do not disturb, power profile, night light, dark mode, recording, desktop widgets, the app mixer, screen time). **Press and hold** to arrange it: remove a tile, make it half or full width, drag it elsewhere, add widgets, ✓ to keep. Or the **Cards** / **Classic** styles: Volume, mic, screen, external-monitor and keyboard brightness sliders, and an **app mixer**: each app's volume and mute, which speaker or headset it plays on, a browser's tabs one by one, apps recording, optionally up to 150% (also in the volume panel and Settings → Sound). Tiles for Wi-Fi, Bluetooth, DND, night light, caffeine, power profile, VPN, dark mode, screen recording and desktop widgets: pick, reorder and lay them out in **Settings → Quick settings**, which also sets where the panel opens and its width. Wi-Fi, Bluetooth, audio-device and **night light** pages slide in. **Night light** (also its own Settings page): warmth, dimming, and a schedule (sunset to sunrise, or set times) that fades in and out over the minutes you choose; turning it on or off by hand holds until the next scheduled change. A compact media player spans the bottom row. Choose Pills, Grid, Cards or Classic in Settings → Quick settings |
 | **🔔 Notification center** | Shown by Flamenco, or by **mako** (Settings → Notifications), which Flamenco runs with a config made from your theme (colors, font, corners, position, timeout) and keeps in step with Do Not Disturb. |
 | **🔔 Flamenco's notifications** | A drop-down under the bar, or a **shade**: a full-height sheet from the left or right (or whichever side the bell is on) with the date and time, the month, and notifications grouped by app, with Do not disturb and Clear. Move the bell to the left, center or right of the bar in **Settings → Notifications** |
 | **🔀 App switcher** | Alt+Tab, in eight layouts (Settings → Overview → App switcher): **cards** in a row, a **grid** of bigger cards, a **list**, big **icons** with the picked window's title, a **compact** pill, **full screen Material** (a grid of big cards), **full screen cards** (a row with depth), or **Android** Recents (tall cards, swipe one up to close it); each in a Material 3 style (tonal, filled or outlined). Your windows on a raised sheet (optionally with window previews, Settings → Overview → App switcher), most recently used first, with their workspace. Hold Alt and press Tab to move (Shift+Tab back), let go to switch; arrows, Enter, Esc and clicks work too. `flamenco switcher next\|prev` from scripts |
 | **🔭 Overview** | Optional GNOME-style overview (**Settings → Overview**): search apps, this screen's workspaces along the top (drop a window on one to move it), its windows in a grid, and a dash. Opens from the start button, a hot corner, a shortcut, or by tapping Super on its own |
-| **🔍 Launcher** | Flamenco Launcher opens from the bottom edge with an app-drawer rise animation. Its default grid browses apps by category; type to search apps, open windows, settings and session actions. `=` calculator, `>` run command, `;` clipboard history (cliphist) |
+| **🔍 Launcher** | Flamenco Launcher opens from the bottom edge with an app-drawer rise animation. The default Flamenco layout enables Frame the screen and Connect panels to the bar. The screen frame is 6 px wide with a 15 px corner radius. The launcher curves into its bottom edge. Browse apps alphabetically or type in the bottom search field to find apps, open windows, settings and session actions. `=` calculator, `>` run command, `;` clipboard history (cliphist) |
 | **💬 Notifications** | Built-in daemon: popups with timeout bar, swipe to dismiss, actions, DND. History persists across restarts |
 | **🔎 Launcher search** | Typing finds apps, **open windows** (Enter switches), **Flamenco's settings** (Enter opens the option), **session actions** (lock, suspend, hibernate; log out, restart and shut down via the power menu) and offers a **web search** (DuckDuckGo, Google, Bing, Brave, Startpage or Ecosia). **/** searches files and folders in your home folder (plocate, fd, or a quick walk). **Pinned apps** (Alt+P or right-click) come first; a **grid view** shows apps by category until you type (Settings → Launcher → Search) |
 | **🧩 More bar widgets** | Caps Lock / Num Lock, network speed, disk usage, graphics card (usage, temperature), VPN (click to toggle), the line of the song being sung (synced lyrics from lrclib.net), spacers, and **custom widgets** from your own commands (plain text or waybar-style JSON, with click commands). What scrolling and middle / right clicks on the empty bar do; hide it during the overview; an auto-hidden bar shows for a moment on a workspace switch |
@@ -1192,17 +1217,17 @@ tools/gen-sounds.py          synthesizes the bundled sound theme in data/sounds/
 | **📢 OSD** | Volume, screen brightness, keyboard backlight and mic popups |
 | **☁️ Online Accounts** | Settings → Online Accounts: sign in to iCloud, Nextcloud, Fastmail or any CalDAV server with an app password and pick calendars (passwords stay in the keyring), or add Google and Outlook calendars from their private ICS addresses, with step-by-step help. Events show in the dashboard, the desktop calendar and the up-next widget |
 | **🧘 Digital wellbeing** | Screen time per app, counted while you're active and kept only on this computer: the week as bars (and earlier weeks), the most used apps for the day, week or month, a daily **limit** per app (a notification when it's reached) and break reminders. In the dashboard's Wellbeing page, Settings → Digital wellbeing and a quick settings tile |
-| **🗓️ Dashboard** | Opens from the bar clock. The compact **Tabs** layout opens by default. Choose **Hub** for a wide dashboard with a rail on the left. Home has a greeting over your blurred wallpaper with status chips and a big clock, Flamenco's toggles as tiles, big volume/mic/brightness sliders, now playing with the visualizer, what's next from your calendars, the weather forecast and CPU/RAM/temperature/disk rings; then Media (a spinning record over the blurred cover, wavy progress, big controls, a full-width visualizer), Calendar (month and agenda), Weather (the sky as it is, the temperature large, details, the next hours as a curve, the week), Wallpaper (a big preview with its colors, every wallpaper in a grid beside it) and System (CPU, memory, temperatures, every core, network, GPU, top processes and the machine, with history graphs) pages (Ctrl+Tab). |
+| **🗓️ Dashboard** | Quick settings includes System, Weather, Wellbeing and Media. Choose Compact or Hub under Clock & Weather. The bar clock opens Quick settings. |
 | **📈 Performance** | Opens from the CPU/RAM widget: CPU history, load and frequency, temperatures from every sensor, memory and swap, disks, network speed, top processes |
 | **📌 Dock** | Optional. **Classic** (your apps), **Panel** style (also a start button, the overview, a clock and the weather as pills, with dots under running apps) or **Unity** (Ubuntu Unity's launcher: along the whole edge, the Dash button first, apps on tiles lit in their icons' colors, white pips for open windows and an arrow for the one in front). Bottom, left or right edge; pinned and running apps, magnification, auto-hide, app names on hover, running indicators, and its size, spacing, background and corners |
 | **🧩 Desktop widgets** | Clock, weather, system stats, now playing, calendar (with your events), notes, **up next** (coming events), **greeting**, **photo frame** (a picture or a wallpaper slideshow), **battery**, **network**, **app shortcuts** and an audio **visualizer** on the desktop, under your windows. Drag them in from a sidebar opened from quick settings; move, resize or remove them; card, glass or bare style |
 | **✨ AI assistant** | A chat panel for Claude, OpenAI, Gemini, OpenRouter, or a local model in LM Studio or Ollama. Set up in **Settings → AI**; keys stay in your keyring |
-| **🛡️ Download safety** | Settings → Antivirus reports ClamAV, Bubblewrap and virus-definition health, and lets you update definitions. UI downloads are scanned offline in an isolated sandbox; missing or stale scanners block installs, clean results require explicit confirmation, and executable or shell installer scripts are rejected. Third-party plugins are disabled and are not loaded |
+| **🛡️ Download safety** | Settings → Antivirus reports ClamAV, Bubblewrap and virus-definition health, and lets you update definitions. UI downloads are scanned offline in an isolated sandbox; missing or stale scanners block installs, clean results require explicit confirmation, and theme scripts are blocked by default. Third-party plugins are disabled and are not loaded |
 | **🖼️ Wallpaper** | A cover-flow switcher (3D carousel over the blurred picture, with its colors, search, shuffle and Wallhaven; or the classic grid). Animated transitions (Mosaic, Ripple, Sweep, Blinds, Circle, Wipe, Focus, Fade, or Mix) with soft edges and an accent glow, a blurred copy behind niri's overview, picker grid, auto-cycle, colors from wallpaper (matugen). **Live wallpapers**: videos (mp4, webm, mkv, mov) and GIFs in your folder play on the desktop, pausing in the Power saver profile or behind windows if you like; the **KDE Store** tab browses the store's Plasma wallpapers (the biggest picture, without a logo when there's a choice, saved to `kde-store/`); the switcher's **Live** tab finds more on Wikimedia Commons (no key), Pexels or Pixabay (free API keys), or downloads any link (`flamenco live`) |
 | **🔒 Lock screen** | The built-in Flamenco lock with PAM password or **fingerprint** (enroll fingers in Settings), blurred wallpaper that clears as you unlock, media controls, auto-lock on idle and a screen-off timer (each with its own time on battery and plugged in), and idle sleep that suspends, hibernates or both. It can also hand off to a command such as `hyprlock` |
 | **👋 Session** | A welcome screen as you log in and a goodbye screen before logging out, restarting or shutting down: each can be turned off. Log out Flamenco's way or with niri's own "Exit niri?" prompt. After logging in the bar, dock and desktop widgets slide in one after another, at the speed you set (**Settings → Lock & Login → Session**) |
 | **🚪 Login screen** | Set up **Flamenco Greeter** (greetd) from Settings: wallpaper, blur and dim, fonts, the session picker, user list and power buttons, in the shell's palette. Edits greetd itself too: greeter, VT and auto-login |
-| **⚡ Power menu** | Lock, suspend, log out, restart, shut down. Keyboard navigation; log out, restart and shut down must be held for 3 seconds |
+| **⚡ Power menu** | Lock, suspend, log out, restart, shut down. Keyboard navigation; log out, restart and shut down must be held for 0.5 seconds |
 | **✨ Login & logout animations** | Bloom, Curtain, Blinds, Zoom or Fade over your blurred wallpaper with a greeting; separate choices for login and logout, with previews |
 
 #### Windows, input & displays

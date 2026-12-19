@@ -19,8 +19,7 @@ CompactPage {
         { id: "dnd", label: I18n.tr("Do not disturb"), icon: "do_not_disturb_on" }, { id: "night", label: I18n.tr("Night light"), icon: "nightlight" },
         { id: "caffeine", label: I18n.tr("Caffeine"), icon: "coffee" }, { id: "power", label: I18n.tr("Power profile"), icon: "bolt" },
         { id: "vpn", label: I18n.tr("VPN"), icon: "vpn_key" }, { id: "dark", label: I18n.tr("Dark mode"), icon: "dark_mode" },
-        { id: "record", label: I18n.tr("Record screen"), icon: "screen_record" }, { id: "widgets", label: I18n.tr("Desktop widgets"), icon: "widgets" },
-        { id: "wallpaper", label: I18n.tr("Wallpaper"), icon: "wallpaper" }
+        { id: "record", label: I18n.tr("Record screen"), icon: "screen_record" }, { id: "widgets", label: I18n.tr("Desktop widgets"), icon: "widgets" }
     ]
     // shown tiles in order ([] means all, default order)
     readonly property var shown: q.tiles && q.tiles.length ? q.tiles.filter(t => all.some(a => a.id === t)) : all.map(a => a.id)
@@ -101,7 +100,7 @@ CompactPage {
             model: [{ k: "header", label: I18n.tr("Your name, uptime, and settings / lock / power buttons"), icon: "account_circle" },
                 { k: "sliders", label: I18n.tr("Volume, microphone and brightness sliders"), icon: "tune" },
                 { k: "tiles", label: I18n.tr("Tiles"), icon: "grid_view" },
-                { k: "media", label: I18n.tr("What's playing (while something is)"), icon: "music_note" }]
+                { k: "media", label: I18n.tr("Media player"), icon: "music_note" }]
             SettingRow {
                 required property var modelData
                 title: modelData.label

@@ -481,8 +481,9 @@ Page {
             Layout.fillWidth: true
             Layout.margins: 12
             Layout.topMargin: 0
-            columns: Math.max(1, Math.min(2, Math.floor(width / (230 * Theme.scale))))
+            columns: width >= 3 * 190 * Theme.scale + 2 * columnSpacing ? 3 : 1
             uniformCellWidths: true
+            uniformCellHeights: true
             rowSpacing: 10
             columnSpacing: 10
             Repeater {
@@ -492,6 +493,7 @@ Page {
                     required property var modelData
                     readonly property bool sel: page.a.layoutPreset === modelData.id
                     Layout.fillWidth: true
+                    Layout.fillHeight: true
                     implicitHeight: presetText.implicitHeight + Theme.sp4 * 2
                     radius: Theme.rLg
                     color: sel ? Theme.alpha(Theme.accent, 0.14) : Theme.surfaceHigh
@@ -503,10 +505,11 @@ Page {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 24
                         spacing: 2
-                        Row {
+                        RowLayout {
+                            width: parent.width
                             spacing: 8
                             FIcon { icon: pr.modelData.icon; color: pr.sel ? Theme.accent : Theme.textDim }
-                            FText { text: pr.modelData.label; font.weight: Font.DemiBold }
+                            FText { Layout.fillWidth: true; text: pr.modelData.label; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         }
                         FText {
                             width: parent.width

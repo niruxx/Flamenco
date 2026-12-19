@@ -10,6 +10,7 @@ Rectangle {
     // matches the inset of the bar's icon buttons ((size - icon) / 2), so every
     // widget sits the same distance from its neighbours
     property int padding: 7
+    property bool interactiveContent: false
     property bool highlighted: false
     readonly property bool vertical: Theme.barVertical
     readonly property int cross: Theme.barItem
@@ -28,6 +29,7 @@ Rectangle {
 
     Item {
         id: holder
+        z: root.interactiveContent ? 1 : 0
         anchors.centerIn: parent
         width: childrenRect.width
         height: childrenRect.height

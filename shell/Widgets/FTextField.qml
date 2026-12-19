@@ -10,6 +10,7 @@ Rectangle {
     property string placeholder: ""
     property string icon: ""
     property bool password: false
+    property bool compact: false
     property int fontSize: Theme.fsMd
 
     signal accepted
@@ -32,14 +33,15 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
+        anchors.leftMargin: root.compact ? Math.round(16 * Theme.scale) : 12
         anchors.rightMargin: 12
         spacing: 8
 
         FIcon {
             visible: root.icon !== ""
             icon: root.icon
-            color: input.activeFocus ? Theme.accent : Theme.textDim
+            size: root.compact ? Math.round(16 * Theme.scale) : Theme.iconSize
+            color: root.compact ? Theme.alpha(Theme.textDim, 0.65) : input.activeFocus ? Theme.accent : Theme.textDim
         }
 
         Item {
@@ -69,6 +71,7 @@ Rectangle {
             FText {
                 anchors.fill: parent
                 text: root.placeholder
+                font.pixelSize: root.compact ? root.fontSize : Theme.fsMd
                 dim: true
                 elide: Text.ElideRight
                 visible: input.text === ""

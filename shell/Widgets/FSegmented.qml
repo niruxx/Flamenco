@@ -21,6 +21,9 @@ Rectangle {
     radius: Theme.rMd
     color: Theme.surfaceHighest
     activeFocusOnTab: options.length > 0
+    // Keep arrow navigation after a click without outlining the whole strip.
+    property bool pointerFocus: false
+    onActiveFocusChanged: if (!activeFocus) pointerFocus = false
     Accessible.role: Accessible.Grouping
     Accessible.name: index >= 0 ? options[index].label : ""
 
@@ -45,6 +48,7 @@ Rectangle {
                 selectAt(Math.max(0, index));
         } else
             return;
+        pointerFocus = false;
         event.accepted = true;
     }
 
@@ -108,6 +112,7 @@ Rectangle {
                     tint: Theme.text
                     onClicked: {
                         root.forceActiveFocus(Qt.MouseFocusReason);
+                        root.pointerFocus = true;
                         root.selected(segment.modelData.value);
                     }
                 }
@@ -115,5 +120,5 @@ Rectangle {
         }
     }
 
-    FocusRing {}
+    FocusRing { visible: root.activeFocus && !root.pointerFocus }
 }

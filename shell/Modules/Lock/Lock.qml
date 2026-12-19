@@ -11,7 +11,11 @@ Scope {
     id: root
 
     property bool locked: false
-    onLockedChanged: Hooks.run(locked ? "lock" : "unlock")
+    onLockedChanged: {
+        Hooks.run(locked ? "lock" : "unlock");
+        if (!locked)
+            Niri.refreshOutputs();
+    }
     property bool unlocking: false
     property string buffer: ""
     property bool authenticating: false
@@ -178,6 +182,8 @@ Scope {
         }
     }
 
+    DisplayPower { id: displays }
+
     // ── idle ──
     // lock and screen off: separate times on battery and plugged in (Settings → Lock & Login)
     IdleMonitor {
@@ -190,16 +196,19 @@ Scope {
 
     IdleMonitor {
         readonly property int minutes: Power.onBattery ? (Settings.data.lock.screenOffMinutesBattery ?? 7) : Settings.data.lock.screenOffMinutes
-        enabled: minutes > 0 && !Toggles.caffeine
+        enabled: minutes > 0 && !Toggles.caffeine && !displays.resuming
         timeout: Math.max(1, minutes) * 60
         respectInhibitors: true
-        onIsIdleChanged: if (isIdle) Niri.action("power-off-monitors")
+        // Ignore stale idle events during a settings reload. If the timer is
+        // disabled while blanked, it can no longer report the next input.
+        onIsIdleChanged: displays.idleChanged(enabled && isIdle)
+        onEnabledChanged: if (!enabled && displays.blanked && !displays.sleeping) displays.wake()
     }
 
     // suspend after being idle (separate timers on battery / plugged in)
     IdleMonitor {
         readonly property int minutes: Power.onBattery ? Settings.data.power.idleSuspendBattery : Settings.data.power.idleSuspendAC
-        enabled: minutes > 0 && Settings.data.power.allowSleep && !Toggles.caffeine
+        enabled: minutes > 0 && Settings.data.power.allowSleep && !Toggles.caffeine && !displays.resuming
         timeout: Math.max(1, minutes) * 60
         respectInhibitors: true
         onIsIdleChanged: if (isIdle) {
@@ -216,14 +225,29 @@ Scope {
         // D-Bus object paths escape a leading digit as _3X
         return id ? "/org/freedesktop/login1/session/" + (/^[0-9]/.test(id) ? "_3" + id[0] + id.slice(1) : id) : "";
     }
+    Timer {
+        id: reconnectLogind
+        interval: 3000
+        onTriggered: loginSignals.running = true
+    }
     Process {
+        id: loginSignals
         running: true
+        onExited: {
+            if (displays.sleeping)
+                displays.resume();
+            reconnectLogind.restart();
+        }
         command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1"]
         stdout: SplitParser {
             onRead: line => {
-                if (line.includes("PrepareForSleep (true") && Settings.data.power.lockOnSleep)
-                    root.lock();
-                else if (line.includes(".Session.Lock ") && (!root.sessionPath || line.startsWith(root.sessionPath + ":")))
+                if (line.includes("PrepareForSleep (true")) {
+                    displays.beforeSleep();
+                    if (Settings.data.power.lockOnSleep)
+                        root.lock();
+                } else if (line.includes("PrepareForSleep (false")) {
+                    displays.resume();
+                } else if (line.includes(".Session.Lock ") && (!root.sessionPath || line.startsWith(root.sessionPath + ":")))
                     root.lock();
             }
         }

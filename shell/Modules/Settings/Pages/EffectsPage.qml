@@ -6,6 +6,7 @@ import qs.Widgets
 
 CompactPage {
     id: page
+    FButton { visible: Biri.profile; text: I18n.tr("Biri screen and window effects"); variant: "tonal"; onClicked: Biri.open("effects") }
     panes: [
         { value: "motion", label: I18n.tr("Motion") },
         { value: "timing", label: I18n.tr("Timing") },
@@ -70,7 +71,7 @@ CompactPage {
         }
         DropdownRow {
             title: I18n.tr("Panels open with")
-            subtitle: I18n.tr("Quick settings, the calendar, the launcher and the other panels")
+            subtitle: I18n.tr("Quick settings, the launcher and the other panels")
             icon: "open_in_full"
             target: page.a
             key: "panelEffect"
@@ -92,7 +93,7 @@ CompactPage {
             icon: "speed"
         }
         Repeater {
-            model: [{ k: "control", label: I18n.tr("Quick settings"), icon: "tune" }, { k: "calendar", label: I18n.tr("Calendar panel"), icon: "calendar_month" }, { k: "panels", label: I18n.tr("Panels"), icon: "dashboard" }, { k: "notifications", label: I18n.tr("Notifications"), icon: "notifications" },
+            model: [{ k: "control", label: I18n.tr("Quick settings"), icon: "tune" }, { k: "panels", label: I18n.tr("Panels"), icon: "dashboard" }, { k: "notifications", label: I18n.tr("Notifications"), icon: "notifications" },
                 { k: "bar", label: I18n.tr("Bar (appearing at login)"), icon: "toolbar" }, { k: "workspaces", label: I18n.tr("Workspace indicator"), icon: "view_week" },
                 { k: "dock", label: I18n.tr("Dock (showing and hiding)"), icon: "dock_to_bottom" }, { k: "launcher", label: I18n.tr("Launcher results"), icon: "apps" },
                 { k: "lock", label: I18n.tr("Lock screen"), icon: "lock" }]
@@ -178,7 +179,7 @@ CompactPage {
         pane: "panels"
         title: I18n.tr("Effect for each panel")
         Repeater {
-            model: [{ key: "control", label: I18n.tr("Quick settings") }, { key: "calendar", label: I18n.tr("Calendar") }, { key: "launcher", label: I18n.tr("Launcher") }, { key: "clipboard", label: I18n.tr("Clipboard") }, { key: "volume", label: I18n.tr("Volume") }]
+            model: [{ key: "control", label: I18n.tr("Quick settings") }, { key: "launcher", label: I18n.tr("Launcher") }, { key: "clipboard", label: I18n.tr("Clipboard") }, { key: "volume", label: I18n.tr("Volume") }]
             SettingRow {
                 id: effect
                 required property var modelData

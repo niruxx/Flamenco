@@ -7,6 +7,7 @@ import qs.Widgets
 
 CompactPage {
     id: page
+    FButton { visible: Biri.profile; text: I18n.tr("Biri scrolling and isolation"); variant: "tonal"; onClicked: Biri.open("devices") }
     panes: [
         { value: "displays", label: I18n.tr("Displays") },
         { value: "brightness", label: I18n.tr("Brightness") },

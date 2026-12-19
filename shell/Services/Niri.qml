@@ -142,7 +142,8 @@ Singleton {
         }
 
         if (ev.WorkspacesChanged) {
-            workspaces = sortWorkspaces(ev.WorkspacesChanged.workspaces);
+            // Biri includes hidden scratchpads in the event stream, unlike msg workspaces.
+            workspaces = sortWorkspaces(ev.WorkspacesChanged.workspaces.filter(w => !w.is_hidden));
         } else if (ev.WorkspaceActivated) {
             const { id, focused } = ev.WorkspaceActivated;
             const target = workspaces.find(w => w.id === id);
@@ -195,16 +196,71 @@ Singleton {
     }
 
     // ── Hyprland ──
+    property bool outputsAsleep: false
+    property var beforeBlank: null
+    property int snapshotRetries: 0
+
+    function rememberWorkspace() {
+        if (!hyprland)
+            return;
+        recovery.stop();
+        const ws = workspaces.find(w => w.is_focused);
+        beforeBlank = ws && windowsOn(ws.id).length ? ws : null;
+    }
+
+    function refreshOutputs(waking = false) {
+        // niri pushes complete workspace/window changes over its event stream.
+        if (!hyprland)
+            return;
+        if (waking && beforeBlank)
+            recovery.restart();
+        snapshotRetries = 4;
+        hyprRefresh.restart();
+    }
+
+    // If reconnecting outputs put us on an empty desktop, return to the
+    // previously occupied workspace once. Never create or move a workspace.
+    Timer {
+        id: recovery
+        interval: 4000
+        onTriggered: root.beforeBlank = null
+    }
+
+    function restoreWorkspace() {
+        if (!recovery.running || !beforeBlank || outputsAsleep)
+            return;
+        const previous = workspaces.find(w => w.id === beforeBlank.id);
+        const current = workspaces.find(w => w.is_focused);
+        if (!previous || !current || !workspacesOn(beforeBlank.output).length || !windows.length)
+            return;
+        if (!previous.is_active && windowsOn(previous.id).length
+                && !workspaces.some(w => w.is_active && windowsOn(w.id).length))
+            focusWorkspace(previous);
+        recovery.stop();
+        beforeBlank = null;
+    }
+
     function hyprApply(text) {
         let d;
         try {
             d = JSON.parse(text);
         } catch (e) {
-            return;
+            return false;
         }
+        // These three IPC replies can straddle a monitor unplug/replug.
+        // Keep the last good model until the replies describe the same outputs.
+        if (!Array.isArray(d?.mon) || !Array.isArray(d.ws) || !Array.isArray(d.cl))
+            return false;
+        // A mirrored output has no independent active workspace.
+        const monitors = d.mon.filter(m => m.name !== "FALLBACK" && (!m.mirrorOf || m.mirrorOf === "none"));
+        outputsAsleep = !monitors.length || monitors.some(m => m.dpmsStatus === false);
+        if (!monitors.length || !d.ws.length || monitors.every(m => m.dpmsStatus === false)
+                || monitors.some(m => !d.ws.some(w => w.id === m.activeWorkspace?.id && w.monitor === m.name))
+                || (!d.cl.length && d.ws.some(w => w.windows > 0)))
+            return false;
         const active = {};
         let focusedMon = "";
-        for (const m of d.mon ?? []) {
+        for (const m of monitors) {
             active[m.name] = m.activeWorkspace?.id;
             if (m.focused)
                 focusedMon = m.name;
@@ -227,6 +283,8 @@ Singleton {
                     is_focused: c.focusHistoryID === 0
                 }));
         focusedWindowId = windows.find(w => w.is_focused)?.id ?? null;
+        restoreWorkspace();
+        return true;
     }
 
     function hyprApplyDevices(text) {
@@ -248,8 +306,22 @@ Singleton {
         id: hyprQuery
         command: ["sh", "-c", "printf '{\"ws\":%s,\"cl\":%s,\"mon\":%s}' \"$(hyprctl -j workspaces)\" \"$(hyprctl -j clients)\" \"$(hyprctl -j monitors)\""]
         stdout: StdioCollector {
-            onStreamFinished: root.hyprApply(text)
+            onStreamFinished: {
+                if (root.hyprApply(text)) {
+                    root.snapshotRetries = 0;
+                    snapshotRetry.stop();
+                } else if (root.snapshotRetries > 0) {
+                    root.snapshotRetries--;
+                    snapshotRetry.restart();
+                }
+            }
         }
+    }
+
+    Timer {
+        id: snapshotRetry
+        interval: 400
+        onTriggered: hyprRefresh.restart()
     }
 
     Timer {
@@ -274,6 +346,8 @@ Singleton {
 
     function hyprEvent(line) {
         const event = line.split(">>", 1)[0];
+        if (event.startsWith("monitoradded") || event.startsWith("monitorremoved"))
+            snapshotRetries = 4;
         if (["activelayout", "configreloaded", "deviceadded", "deviceremoved"].includes(event))
             hyprDeviceRefresh.restart();
         if (["activelayout", "submap", "openlayer", "closelayer", "screencast", "bell", "urgent"].includes(event))
@@ -290,7 +364,7 @@ Singleton {
         }
         onConnectedChanged: {
             if (connected) {
-                hyprRefresh.restart();
+                root.refreshOutputs();
                 hyprDeviceRefresh.restart();
             } else if (root.hyprland) {
                 hyprReconnect.start();

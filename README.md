@@ -31,10 +31,11 @@ flamenco doctor
 
 On Arch Linux, you can build the package instead with `(cd packaging/arch && makepkg -si)`.
 
-**Preview your compositor configuration before applying it.** The install commands below back up and replace your existing configuration. If you maintain your own config, use the preview to choose which bindings and startup commands to add.
+**Preview your compositor configuration before applying it.** The niri and Hyprland install commands back up and replace your existing configuration. Biri uses a separate profile. If you maintain your own config, use the preview to choose which bindings and startup commands to add.
 
 | Compositor | Preview | Install configuration |
 | --- | --- | --- |
+| [Biri](docs/guide.md#biri) | `flamenco biri status` | Choose **Flamenco (Biri)** in Flamenco Greeter |
 | [niri](docs/guide.md#getting-started) | `flamenco niri-config --print` | `flamenco niri-config` |
 | [Hyprland](docs/guide.md#hyprland) | `flamenco hyprland-config --print` | `flamenco hyprland-config` |
 

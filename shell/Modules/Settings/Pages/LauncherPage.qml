@@ -12,7 +12,7 @@ CompactPage {
         { value: "clipboard", label: I18n.tr("Clipboard") }
     ]
     title: I18n.tr("Launcher")
-    subtitle: I18n.tr("Find and launch apps from a centered grid or search. Type  =  for the calculator,  >  to run a command,  ;  for clipboard history, or  /  for files.")
+    subtitle: I18n.tr("Browse apps alphabetically or type to search. Type  =  for the calculator,  >  to run a command,  ;  for clipboard history, or  /  for files.")
     readonly property var l: Settings.data.launcher
 
     Group {
@@ -28,7 +28,7 @@ CompactPage {
                 { value: "top-left", label: I18n.tr("Top left") }, { value: "top", label: I18n.tr("Top center") }, { value: "top-right", label: I18n.tr("Top right") },
                 { value: "bottom-left", label: I18n.tr("Bottom left") }, { value: "bottom", label: I18n.tr("Bottom center") }, { value: "bottom-right", label: I18n.tr("Bottom right") }]
         }
-        SliderRow { title: I18n.tr("Width"); icon: "width"; target: page.l; key: "width"; from: 420; to: 960; stepSize: 20; suffix: "px" }
+        SliderRow { title: I18n.tr("Width"); icon: "width"; target: page.l; key: "width"; from: 420; to: 960; stepSize: 4; suffix: "px" }
         SettingRow {
             title: I18n.tr("Preview")
             icon: "visibility"
@@ -46,7 +46,7 @@ CompactPage {
         title: I18n.tr("Search")
         ChoiceRow {
             title: I18n.tr("View")
-            subtitle: (page.l.view || "grid") === "grid" ? I18n.tr("Apps as a grid with categories until you type, then the list of results") : I18n.tr("A list of apps, most used first")
+            subtitle: (page.l.view || "list") === "grid" ? I18n.tr("Apps as a grid with categories until you type, then the list of results") : I18n.tr("Alphabetical list with pinned apps first")
             icon: "apps"
             target: page.l
             key: "view"

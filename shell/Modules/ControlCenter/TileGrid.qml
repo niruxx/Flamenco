@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
-import Quickshell.Widgets
 import qs.Commons
 import qs.Services
 import qs.Widgets
@@ -40,20 +39,18 @@ Item {
             dark: { label: I18n.tr("Dark mode"), icon: "contrast", w: 1 },
             record: { label: I18n.tr("Screen recording"), icon: "screen_record", w: 1 },
             widgets: { label: I18n.tr("Desktop widgets"), icon: "widgets", w: 1 },
-            wallpaper: { label: I18n.tr("Wallpaper"), icon: "wallpaper", w: 1 },
             mixer: { label: I18n.tr("App mixer"), icon: "tune", w: 1 },
-            wellbeing: { label: I18n.tr("Screen time"), icon: "hourglass_bottom", w: 1 },
-            media: { label: I18n.tr("Now playing"), icon: "music_note", w: 2 }
+            wellbeing: { label: I18n.tr("Screen time"), icon: "hourglass_bottom", w: 1 }
         })
     readonly property var defaults: ["profile", "actions", "volume", "brightness", "wifi", "bluetooth", "output", "input", "vpn", "disk",
-        "picker", "caffeine", "capture", "dnd", "power", "night", "dark", "media"].map(id => ({ id, w: catalog[id].w }))
+        "picker", "caffeine", "capture", "dnd", "power", "night", "dark"].map(id => ({ id, w: catalog[id].w }))
     readonly property var saved: (qs.grid || []).filter(t => catalog[t.id])
     readonly property var layoutList: saved.length ? saved : defaults
 
     // ── editing ──
     property bool editing: false
     property var draft: []
-    readonly property var shown: editing ? draft : layoutList.filter(t => t.id !== "media" || Media.active)
+    readonly property var shown: editing ? draft : layoutList
     property bool adding: false
     function startEdit() {
         if (editing)
@@ -158,7 +155,7 @@ Item {
                         profile: profileC, actions: actionsC, volume: volumeC, brightness: brightnessC, miclevel: micLevelC, wifi: wifiC,
                         bluetooth: btC, output: outputC, input: inputC, vpn: vpnC, disk: diskC, picker: pickerC, caffeine: caffeineC,
                         capture: captureC, dnd: dndC, power: powerC, night: nightC, dark: darkC, record: recordC, widgets: widgetsC,
-                        wallpaper: wallpaperC, mixer: mixerC, wellbeing: wellbeingC, media: mediaC
+                        mixer: mixerC, wellbeing: wellbeingC
                     })[cell.modelData.id] ?? null
                 // nothing works while arranging
                 enabled: !root.editing
@@ -625,16 +622,6 @@ Item {
         }
     }
     Component {
-        id: wallpaperC
-        Pill {
-            host: root
-            icon: "wallpaper"
-            title: I18n.tr("Wallpaper")
-            subtitle: Paths.fileName(Wallpapers.current) || "None"
-            onClicked: Panels.toggle("wallpaper", root.screenName)
-        }
-    }
-    Component {
         id: mixerC
         Pill {
             host: root
@@ -653,37 +640,7 @@ Item {
             title: I18n.tr("Screen time")
             subtitle: Wellbeing.enabled ? Wellbeing.fmt(Wellbeing.todayTotal) + " today" : I18n.tr("Off")
             on: Wellbeing.enabled
-            onClicked: Panels.openDashboard("wellbeing", root.screenName)
-        }
-    }
-    Component {
-        id: mediaC
-        Rectangle {
-            radius: Theme.rLg
-            color: Theme.alpha(Theme.text, 0.06)
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 6
-                anchors.rightMargin: 10
-                spacing: 10
-                ClippingRectangle {
-                    Layout.preferredWidth: root.tileH - 12
-                    Layout.preferredHeight: root.tileH - 12
-                    radius: width / 2
-                    color: Theme.alpha(Theme.accent, 0.2)
-                    Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize: Qt.size(96, 96) }
-                    FIcon { anchors.centerIn: parent; visible: Media.art === ""; icon: "music_note"; color: Theme.accent }
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    FText { Layout.fillWidth: true; text: Media.title || "Nothing playing"; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    FText { Layout.fillWidth: true; text: Media.artist; dim: true; font.pixelSize: Theme.fsXs; elide: Text.ElideRight }
-                }
-                FIconButton { icon: "skip_previous"; size: 32; onClicked: Media.previous() }
-                FIconButton { icon: Media.playing ? "pause" : "play_arrow"; size: 36; active: true; onClicked: Media.toggle() }
-                FIconButton { icon: "skip_next"; size: 32; onClicked: Media.next() }
-            }
+            onClicked: Wellbeing.enabled ? root.openDetail("wellbeing") : Panels.openSettings("wellbeing")
         }
     }
 }

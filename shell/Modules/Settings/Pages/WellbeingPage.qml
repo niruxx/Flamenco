@@ -113,7 +113,7 @@ CompactPage {
         SettingRow {
             visible: page.limited.length === 0
             title: I18n.tr("No limits yet")
-            subtitle: I18n.tr("In the dashboard's Wellbeing page, press an app's timer to give it a daily limit")
+            subtitle: I18n.tr("In Quick settings → Wellbeing, press an app's timer to give it a daily limit")
             icon: "timer_off"
         }
         Repeater {

@@ -116,6 +116,8 @@ Variants {
                     Switcher.step(rowStep);
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)
                     Switcher.activate();
+                else if (sheet.carousel && body.item?.search(event))
+                    event.accepted = true;
                 else if (k === Qt.Key_Delete && win.picked)
                     Niri.closeWindow(win.picked.id);
                 else
@@ -147,21 +149,22 @@ Variants {
         // ── the sheet ──
         Rectangle {
             id: sheet
+            readonly property bool carousel: win.layout === "cards"
             readonly property bool slim: win.layout === "compact"
             anchors.centerIn: parent
-            width: win.full ? parent.width : Math.min(parent.width - 80, Math.max(body.implicitWidth, slim ? 0 : header.implicitWidth) + (slim ? 20 : 48))
-            height: win.full ? parent.height : (slim ? 0 : header.height + 24) + body.implicitHeight + (slim ? 20 : 48)
-            radius: win.full ? 0 : slim ? height / 2 : 36
+            width: carousel ? Math.min(1152, parent.width - 16) : win.full ? parent.width : Math.min(parent.width - 80, Math.max(body.implicitWidth, slim ? 0 : header.implicitWidth) + (slim ? 20 : 48))
+            height: carousel ? Math.min(482, parent.height - 16) : win.full ? parent.height : (slim ? 0 : header.height + 24) + body.implicitHeight + (slim ? 20 : 48)
+            radius: carousel ? 18 : win.full ? 0 : slim ? height / 2 : 36
             // full screen: Material's surface (or Android's dim backdrop) over everything
-            color: win.layout === "android" ? Theme.alpha(Theme.shadow, 0.55) : win.full ? Theme.alpha(Theme.bg, Math.max(0.85, Theme.switcherOp)) : Theme.switcherBg
+            color: carousel ? Theme.alpha("#08080b", Theme.switcherOp) : win.layout === "android" ? Theme.alpha(Theme.shadow, 0.55) : win.full ? Theme.alpha(Theme.bg, Math.max(0.85, Theme.switcherOp)) : Theme.switcherBg
             border.width: win.full ? 0 : 1
-            border.color: Theme.alpha(Theme.border, 0.6)
+            border.color: carousel ? Theme.alpha(Theme.accent, 0.32) : Theme.alpha(Theme.border, 0.6)
             opacity: win.p
             scale: win.full ? 1.03 - 0.03 * win.p : 0.92 + 0.08 * win.p
             // header: what this is, how many, and the keys as chips
             RowLayout {
                 id: header
-                visible: !sheet.slim && win.layout !== "android"
+                visible: !sheet.carousel && !sheet.slim && win.layout !== "android"
                 readonly property int m: win.full ? 56 : 24
                 x: m
                 y: win.full ? 44 : 20
@@ -221,10 +224,10 @@ Variants {
                 id: body
                 // full screen: the room under the header; otherwise its own size, at the sheet's bottom
                 readonly property real topY: win.full ? (header.visible ? header.y + header.height + 32 : 40) : 0
-                width: win.full ? sheet.width - (win.layout === "android" ? 0 : 112) : implicitWidth
-                height: win.full ? sheet.height - topY - 48 : implicitHeight
+                width: sheet.carousel ? sheet.width : win.full ? sheet.width - (win.layout === "android" ? 0 : 112) : implicitWidth
+                height: sheet.carousel ? sheet.height : win.full ? sheet.height - topY - 48 : implicitHeight
                 x: (sheet.width - width) / 2
-                y: win.full ? topY : sheet.height - height - (sheet.slim ? 10 : 24)
+                y: sheet.carousel ? 0 : win.full ? topY : sheet.height - height - (sheet.slim ? 10 : 24)
                 sourceComponent: ({ cards: cardsC, grid: gridC, list: listC, icons: iconsC, compact: compactC,
                         fullmaterial: fullMaterialC, fullcards: fullCardsC, android: androidC })[win.layout]
             }
@@ -358,39 +361,9 @@ Variants {
             TapHandler { onTapped: sw.pick(card.i) }
         }
 
-        // ── cards: a row of Material 3 cards (the picked one lifted) ──
         Component {
             id: cardsC
-            ListView {
-                id: row
-                orientation: ListView.Horizontal
-                spacing: 14
-                implicitWidth: Math.min(contentWidth, win.width - 128)
-                implicitHeight: win.cardH + 16
-                width: implicitWidth
-                height: implicitHeight
-                interactive: contentWidth > width
-                model: Switcher.list
-                currentIndex: Switcher.index
-                highlightMoveDuration: Theme.durShort
-                preferredHighlightBegin: width / 2 - win.cardW / 2
-                preferredHighlightEnd: width / 2 + win.cardW / 2
-                highlightRangeMode: contentWidth > width ? ListView.ApplyRange : ListView.NoHighlightRange
-                clip: true
-                delegate: Item {
-                    required property var modelData
-                    required property int index
-                    width: win.cardW
-                    height: win.cardH + 16
-                    WinCard {
-                        sw: win
-                        w: parent.modelData
-                        i: parent.index
-                        y: sel ? 0 : 10
-                        Behavior on y { Anim { duration: Theme.durShort; easing.bezierCurve: Theme.curves.springFast } }
-                    }
-                }
-            }
+            WindowCarousel { sw: win }
         }
 
         // ── grid: bigger cards in rows ──

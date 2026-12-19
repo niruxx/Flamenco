@@ -6,6 +6,7 @@ import qs.Widgets
 
 CompactPage {
     id: page
+    FButton { visible: Biri.profile; text: I18n.tr("Biri per-device layouts"); variant: "tonal"; onClicked: Biri.open("devices") }
     panes: [
         { value: "shortcuts", label: I18n.tr("Shortcuts") },
         { value: "super-key", label: I18n.tr("Super key") },

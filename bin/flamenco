@@ -60,6 +60,7 @@
   flamenco about [--json]      system information
   flamenco list-themes [--json]  installed icon/cursor/GTK/Qt-style/Kvantum themes
   flamenco doctor [--json]
+  flamenco biri init|session|status  separate Biri profile and session
   flamenco niri-config [--print | --snippet]   write a complete ~/.config/niri/config.kdl (backs up the old one)
   flamenco hyprland-config [--lua|--conf] [--print]   write a complete Hyprland config (hyprland.lua or .conf; old one backed up)
   flamenco hypr-dispatch ACTION [ARGS]   run a niri-style action on Hyprland (used by the shell)
@@ -1013,6 +1014,11 @@ NIRI_CONFIG = Path(os.environ["NIRI_CONFIG"]).expanduser() if os.environ.get("NI
 CURSOR_MARK = "// flamenco: cursor theme (managed by Settings → App Theming)"
 
 
+BIRI_CONFIG = XDG_CONFIG / "biri/config.kdl"
+if os.getenv("FLAMENCO_BIRI_PROFILE") == "1":
+    NIRI_CONFIG = BIRI_CONFIG
+
+
 def kdl_mask(text: str) -> str:
     """Blank out comments and strings (keeping offsets and newlines) so only real code is matched."""
     out = list(text)
@@ -1843,6 +1849,200 @@ def build_niri_config(old: str) -> str:
     except ValueError:
         text = apply_shortcuts(text, DEFAULT_SHORTCUTS)
     return text
+
+
+# A separate opt-in profile. Keep settings in the same atomic write as their KDL.
+BIRI_STATE = "// Flamenco Biri settings "
+BIRI_SECTION = re.compile(r"(?ms)^ *// BEGIN Flamenco Biri\n.*?^ *// END Flamenco Biri\n")
+BIRI_FILTERS = {
+    "gray": "s.rgb=vec3(dot(s.rgb,vec3(0.299,0.587,0.114)));",
+    "warm": "s.rgb*=vec3(1.0,0.92,0.8);",
+    "crt": "s.rgb*=0.9+0.1*cos(gl_FragCoord.y*3.14159);",
+    "vignette": "s.rgb*=1.0-0.6*dot(c.xy-0.5,c.xy-0.5);",
+    "grain": "s.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-0.5)*0.06*s.a;",
+}
+
+
+def biri_filter(name):
+    if name not in BIRI_FILTERS:
+        raise ValueError("Unknown effect")
+    return 'source "vec4 global_color(vec3 c){vec4 s=tex2D_screen(c.xy);' + BIRI_FILTERS[name] + 'return s;}"'
+
+
+def biri_name(value):
+    if not isinstance(value, str) or not value.strip() or not value.isprintable() or len(value) > 256:
+        raise ValueError("Enter a printable name")
+    return kdl_quote(value)
+
+
+def biri_ring(p):
+    color = p.get("accent", "#ff5d73")
+    if not re.fullmatch("#[0-9a-fA-F]{6}", color):
+        raise ValueError("Expected an RGB accent")
+    rgb = ",".join(f"{int(color[i:i+2],16)/255:.5f}" for i in (1, 3, 5))
+    speed = max(1, min(8, int(p.get("speed", 2))))
+    saturation = max(0, min(100, int(p.get("saturation", 85)))) / 100
+    paint = (f"mix(vec3(1.0),0.5+0.5*cos(t+coords.x*0.008+vec3(0.,2.094,4.189)),{saturation:.2f})"
+             if p["ring"] == "rainbow" else f"vec3({rgb})*(0.8+0.2*sin(t))")
+    return ("vec4 ring_color(vec2 coords){float d=ring_distance(coords);float a=0.5/niri_scale;"
+            f"float t=niri_time*{speed}.0;return vec4({paint},smoothstep(-a,a,d)*"
+            "(1.0-smoothstep(ring_width-a,ring_width+a,d)));}")
+
+
+def biri_render(text, p, ring_path):
+    def section(body):
+        return "// BEGIN Flamenco Biri\n" + body + "\n// END Flamenco Biri\n"
+
+    text = BIRI_SECTION.sub("", text)
+    for name, spec in p.get("outputs", {}).items():
+        header = "output " + biri_name(name)
+        block = kdl_block(text, "output", name)
+        if not block:
+            text += f'\n{header} {{\n}}\n'
+            block = kdl_block(text, "output", name)
+        axis = spec.get("axis", "horizontal")
+        if axis == "auto":
+            axis = "vertical" if spec.get("portrait") else "horizontal"
+        if axis not in ("vertical", "horizontal"):
+            raise ValueError("Invalid axis")
+        body = f'    layout {{ main-axis "{axis}"; }}'
+        if spec.get("isolated"):
+            body += "\n    isolated"
+        end = block[2]
+        text = text[:end].rstrip() + "\n" + section(body) + text[end:]
+    keyboards = []
+    for device, spec in p.get("keyboards", {}).items():
+        xkb = " ".join(k + " " + biri_name(spec[k]) + ";" for k in ("layout", "variant", "options") if spec.get(k))
+        keyboards.append(f"    keyboard {biri_name(device)} {{ xkb {{ {xkb} }}; }}")
+    if keyboards:
+        end = kdl_block(text, "input")[2]
+        text = text[:end].rstrip() + "\n" + section("\n".join(keyboards)) + text[end:]
+
+    lines = [BIRI_STATE + json.dumps(p, sort_keys=True), "overview {"]
+    zoom = [float(z) for z in p.get("zoom", "0.5 0.35 0.22").split()]
+    if not 1 <= len(zoom) <= 12 or not all(0 < z <= 1 for z in zoom) or sorted(set(zoom), reverse=True) != zoom:
+        raise ValueError("Use descending zoom levels between 0 and 1")
+    lines.append("    zoom-presets " + " ".join(map(str, zoom)))
+    if p.get("carousel"):
+        lines.append("    consolidated-carousel {}")
+    lines.append("}")
+    duration = int(p.get("duration", 0))
+    if duration:
+        if not 50 <= duration <= 2000:
+            raise ValueError("Invalid overview animation duration")
+        lines.append(f"animations {{ overview-zoom {{ duration-ms {duration}; curve \"ease-out-cubic\"; }}; }}")
+    bindings = []
+    if p.get("wheel"):
+        bindings += ["    Mod+Alt+WheelScrollUp { overview-zoom-in; }",
+                     "    Mod+Alt+WheelScrollDown { overview-zoom-out; }"]
+    if p.get("pads"):
+        bindings.append(f'    Mod+Alt+S {{ toggle-workspace-visibility {biri_name(p["pads"][0])} focus=true; }}')
+    if bindings:
+        end = kdl_block(text, "binds")[2]
+        text = text[:end].rstrip() + "\n" + section("\n".join(bindings)) + text[end:]
+    for name in p.get("pads", []):
+        if not re.fullmatch(r"[A-Za-z_][\w -]{0,48}", name):
+            raise ValueError("Scratchpad names must begin with a letter or underscore")
+        lines.append(f"workspace {biri_name(name)} {{ hidden true; }}")
+    effects = not p.get("paused")
+    if effects and p.get("filter"):
+        lines.append("global-shader { enable; " + biri_filter(p["filter"]) + "; }")
+    if effects and p.get("ring"):
+        width = max(1, min(16, int(p.get("width", 3))))
+        lines.append(f"window-rule {{ focus-ring {{ on; width {width}; shader {{ path {biri_name(str(ring_path))}; }}; }}; }}")
+    for app, rule in p.get("apps", {}).items():
+        pattern = re.sub(r'([.\\+*?\[\](){}^$|])', r'\\\1', app)
+        lines.append("window-rule {\n    match app-id=" + biri_name("^" + pattern + "$"))
+        if rule.get("above"):
+            lines.append("    float-above-fullscreen true")
+        if rule.get("pad") in p.get("pads", []):
+            lines.append("    open-on-workspace " + biri_name(rule["pad"]))
+        if effects and rule.get("filter"):
+            lines.append("    shader { " + biri_filter(rule["filter"]) + "; }")
+        lines.append("}")
+    return text.rstrip() + "\n\n" + section("\n".join(lines))
+
+
+def biri_run(*args):
+    return subprocess.run(["niri", *args], capture_output=True, text=True, timeout=6, check=True).stdout
+
+
+def ordinary_workspaces(text):
+    sections = list(BIRI_SECTION.finditer(text))
+    return [(a, b) for a, b in kdl_top_nodes(text, "workspace")
+            if not any(m.start() <= a < m.end() for m in sections)]
+
+
+def cmd_biri(args):
+    import hashlib
+    import tempfile
+    op = args[0] if args else "status"
+    try:
+        help_text = biri_run("msg", "action", "--help")
+        if not all(x in help_text for x in ("toggle-window-sticky", "overview-zoom-cycle", "toggle-workspace-visibility")):
+            raise ValueError("Requires Biri with sticky windows, overview zoom and hidden workspaces")
+        path = BIRI_CONFIG
+        if op == "session":
+            if not path.is_file():
+                cmd_biri(["init"])
+            if path.is_symlink() or not any(line.startswith(BIRI_STATE) for line in path.read_text().splitlines()):
+                raise ValueError(f"{path} is not a Flamenco Biri profile")
+            biri_run("validate", "-c", str(path))
+            os.execvp("niri", ["niri", "--session", "-c", str(path)])
+        if op == "init":
+            if path.exists() or path.is_symlink():
+                raise ValueError(f"Refusing to overwrite {path}")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            base = re.sub(r"// niri configuration for Flamenco Shell.*?previous config\.",
+                          "// Dedicated Flamenco Biri profile. Edit outside marked sections.",
+                          build_niri_config(""), count=1, flags=re.S)
+            base = base.replace("environment {", 'environment {\n    FLAMENCO_BIRI_PROFILE "1"', 1)
+            p = {"pads": ["Scratch"], "carousel": True}
+        else:
+            if op not in ("status", "set"):
+                raise ValueError("Use flamenco biri init|session|status|set")
+            spaces = json.loads(biri_run("msg", "--json", "workspaces-with-hidden"))
+            active = os.getenv("FLAMENCO_BIRI_PROFILE") == "1" and path.is_file()
+            base = path.read_text() if active else ""
+            state = next((line[len(BIRI_STATE):] for line in base.splitlines() if line.startswith(BIRI_STATE)), "")
+            p = json.loads(state) if state else {}
+            if op == "status":
+                print(json.dumps(dict(profile=bool(state), settings=p, spaces=spaces,
+                                      version=biri_run("msg", "version").strip(),
+                                      floating="toggle-floating-windows" in help_text, dwt="toggle-dwt" in help_text)))
+                return 0
+            if not state or len(args) != 2 or path.is_symlink():
+                raise ValueError("Start the dedicated Flamenco Biri session first")
+            p.update(json.loads(args[1]))
+            for rule in p.get("apps", {}).values():
+                if rule.get("pad") not in p.get("pads", []):
+                    rule.pop("pad", None)
+        shader = biri_ring(p) if p.get("ring") else ""
+        ring = path.parent / ("ring-" + hashlib.sha256(shader.encode()).hexdigest()[:16] + ".frag")
+        new = biri_render(base, p, ring)
+        if shader and not ring.exists():
+            with ring.open("x") as f:
+                f.write(shader)
+        with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".kdl", mode="w", delete=False) as f:
+            tmp = Path(f.name)
+            f.write(new)
+        try:
+            biri_run("validate", "-c", str(tmp))
+            if op == "init":
+                os.link(tmp, path)
+                print(path)
+            else:
+                if path.read_text() != base:
+                    raise ValueError("Profile changed during validation. Try again.")
+                tmp.replace(path)
+                niri_reload()
+        finally:
+            tmp.unlink(missing_ok=True)
+        return 0
+    except subprocess.CalledProcessError as e:
+        die(e.stderr.strip() or "Biri IPC unavailable")
+    except (OSError, ValueError, TypeError, AttributeError, subprocess.TimeoutExpired) as e:
+        die(str(e))
 
 
 def cmd_niri_config(args: list[str]) -> int:
@@ -3898,6 +4098,8 @@ def settings_index() -> list[dict]:
     comps = dict(re.findall(r"Component\s*\{\s*id:\s*(\w+);\s*(\w+)\s*\{", win))
     out = []
     for pid, icon, label, comp in re.findall(r'\{\s*id:\s*"([\w-]+)",\s*icon:\s*"([^"]+)",\s*label:\s*(?:I18n\.tr\()?"([^"]+)"\)?,\s*comp:\s*(\w+)\s*\}', win):
+        if pid == "biri" and os.getenv("FLAMENCO_BIRI_PROFILE") != "1":
+            continue
         out.append({"page": pid, "icon": icon, "label": label, "kind": "page", "title": label, "subtitle": "", "group": ""})
         files, seen = [comps.get(comp, "")], set()
         while files:
@@ -6826,7 +7028,7 @@ def get_prepare(kind: str, sid: str, n: int = 0) -> dict:
         else:
             get_unpack(archive, name, data)
         get_safe_links(data)
-        reject_install_scripts(data)
+        scripts = check_theme_scripts(data, kind)
         antivirus_scan(data)
         found = get_find(kind, data)
         if not found:
@@ -6835,18 +7037,21 @@ def get_prepare(kind: str, sid: str, n: int = 0) -> dict:
                  "gtk": "no GTK 3/4 theme in that download",
                  "colors": "no .colors file in that download",
                  "wallpapers": "no picture in that download"}[kind])
-        return pending_download_create(
+        result = pending_download_create(
             "get:" + kind, get_plain(item.get("name"), 80), data,
             {"id": sid, "file": file["name"], "version": str(item.get("version") or ""),
-             "changed": str(item.get("changed") or "")},
+             "changed": str(item.get("changed") or ""), "scripts": scripts},
         )
+        return {**result, "scriptCount": len(scripts)}
 
 
 def get_commit(token: str) -> dict:
     stage, metadata = pending_download_get(token)
     kind = str(metadata.get("kind", "")).removeprefix("get:")
     stage, metadata = pending_download_get(token, "get:" + kind)
-    reject_install_scripts(stage)
+    # Recheck the current policy even when the download was prepared earlier.
+    if check_theme_scripts(stage, kind) != metadata.get("scripts", {}):
+        die("theme scripts changed since the scan; download it again")
     antivirus_scan(stage)
     sid = str(metadata.get("id", ""))
     data = stage
@@ -6966,22 +7171,53 @@ def antivirus_scan(path: Path) -> None:
         die("isolated ClamAV scan failed" + (": " + detail[-1] if detail else f" (exit {result.returncode})"))
 
 
+def check_theme_scripts(root: Path, kind: str) -> dict[str, str]:
+    allow = False
+    if kind in ("icons", "cursors", "gtk"):
+        try:
+            settings = json.loads((CONFIG_DIR / "settings.json").read_text())
+            allow = settings["security"]["allowThemeScripts"] is True
+        except (OSError, ValueError, KeyError, TypeError):
+            pass  # Missing or malformed settings keep the default block.
+    return inspect_download_scripts(root, allow)
+
+
 def reject_install_scripts(root: Path) -> None:
-    """Never install executable or shell-script payloads from downloaded archives."""
-    shell_suffixes = {".sh", ".bash", ".zsh", ".fish", ".command"}
+    inspect_download_scripts(root, False)
+
+
+def inspect_download_scripts(root: Path, allow_shell: bool) -> dict[str, str]:
+    """Record reviewed shell scripts by path and digest. Never run them."""
+    import hashlib
+    scripts = {}
+    shell_suffixes = {".sh", ".bash", ".zsh", ".fish", ".command", ".ksh", ".dash"}
     for path in root.rglob("*"):
-        if not path.is_file() or path.is_symlink():
+        if path.is_symlink() or not path.is_file():
             continue
         try:
             mode = path.stat().st_mode
             with path.open("rb") as f:
                 first = f.readline(512).lower()
+                suffix = path.suffix.lower() in shell_suffixes
+                shebang = first.startswith(b"#!")
+                if not (suffix or shebang or mode & 0o111):
+                    continue
+                shell = re.match(rb"^#!\s*(?:/[^\s]*/)?(?:env\s+(?:-s\s+)?)?(?:sh|bash|dash|zsh|fish|ksh)(?:\s|$)", first) if shebang else suffix
+                if not allow_shell or not shell:
+                    die(f"download contains an executable or script ({path.name}); it was not installed")
+                # Bind confirmation to the scripts actually reviewed at prepare time.
+                f.seek(0)
+                digest = hashlib.sha256()
+                for chunk in iter(lambda: f.read(65536), b""):
+                    if b"\0" in chunk:
+                        die(f"binary file disguised as a script ({path.name}); it was not installed")
+                    digest.update(chunk)
+                if mode & 0o7111:
+                    path.chmod(mode & 0o666)
+                scripts[path.relative_to(root).as_posix()] = digest.hexdigest()
         except OSError as e:
             die(f"can't inspect downloaded file {path.name}: {e}")
-        if path.suffix.lower() in shell_suffixes or mode & 0o111 or first.startswith(b"#!") and any(
-            interpreter in first for interpreter in (b"/sh", b"/bash", b"/zsh", b"/fish", b"env sh", b"env bash")
-        ):
-            die(f"download contains an executable or shell install script ({path.name}); it was not installed")
+    return scripts
 
 
 def pending_download_dir() -> Path:
@@ -9828,7 +10064,7 @@ def hypr_niri_action(action: str) -> str | None:
               "move-column-left": "movewindow, l", "move-column-right": "movewindow, r",
               "focus-workspace-down": "workspace, e+1", "focus-workspace-up": "workspace, e-1",
               "focus-monitor-left": "focusmonitor, l", "focus-monitor-right": "focusmonitor, r",
-              "quit": "exit", "power-off-monitors": "dpms, off", "toggle-column-tabbed-display": "togglegroup",
+              "quit": "exit", "power-off-monitors": "dpms, off", "power-on-monitors": "dpms, on", "toggle-column-tabbed-display": "togglegroup",
               "screenshot": 'exec, grim -g "$(slurp)" - | wl-copy', "screenshot-screen": "exec, grim - | wl-copy",
               "screenshot-window": 'exec, grim -g "$(hyprctl -j activewindow | jq -r \'"\\(.at[0]),\\(.at[1]) \\(.size[0])x\\(.size[1])"\')" - | wl-copy',
               "switch-layout": "exec, hyprctl switchxkblayout all next"}
@@ -10491,8 +10727,9 @@ def cmd_hypr_dispatch(args: list[str]) -> int:
         on = a == "move-window-to-floating"
         lua, legacy = (f'hl.dsp.window.float({{ action = "{"set" if on else "unset"}", window = "address:{win}" }})',   # Lua form: best guess
                        ["setfloating" if on else "settiled", f"address:{win}"])
-    elif a == "power-off-monitors":
-        lua, legacy = 'hl.dsp.dpms({ action = "off" })', ["dpms", "off"]                                      # Lua form: best guess
+    elif a in ("power-off-monitors", "power-on-monitors"):
+        state = "on" if a == "power-on-monitors" else "off"
+        lua, legacy = f'hl.dsp.dpms({{ action = "{state}" }})', ["dpms", state]
     elif a in LUA_DISPATCH:
         lua, legacy = LUA_DISPATCH[a]
     else:
@@ -12474,7 +12711,7 @@ def niri_windows_get(text: str) -> dict:
         out["workspaceBackForth"] = "workspace-auto-back-and-forth" in iv
     out["overviewCorners"] = niri_hot_corners(text)
     out["hotCorners"] = bool(out["overviewCorners"])
-    for a, b in kdl_top_nodes(text, "workspace"):
+    for a, b in ordinary_workspaces(text):
         node = text[a:b]
         name = kdl_string_arg(node.split("{", 1)[0])
         if name:
@@ -12595,7 +12832,7 @@ def niri_windows_apply(text: str, w: dict) -> str:
         b = b + len(LAYOUT_END)
         b = b + 1 if b < len(text) and text[b] == "\n" else b
         text = text[:a].rstrip("\n") + "\n" + text[b:]
-    text = kdl_drop(text, kdl_top_nodes(text, "workspace"))
+    text = kdl_drop(text, ordinary_workspaces(text))
     text = niri_startup_gaps(text)
     region = [LAYOUT_BEGIN, "window-rule {", f"    geometry-corner-radius {w['cornerRadius']}",
               f"    clip-to-geometry {'true' if w['cornerRadius'] else 'false'}", "}"]
@@ -13094,7 +13331,11 @@ def main(argv: list[str]) -> int:
         return cmd_list_themes(rest)
     if cmd == "doctor":
         return cmd_doctor(rest)
+    if cmd == "biri":
+        return cmd_biri(rest)
     if cmd == "niri-config":
+        if NIRI_CONFIG == BIRI_CONFIG:
+            die("Use flamenco biri for this profile")
         return cmd_niri_config(rest)
     if cmd == "logs":
         return cmd_logs(rest)
