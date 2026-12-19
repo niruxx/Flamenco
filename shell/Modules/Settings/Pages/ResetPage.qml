@@ -40,7 +40,7 @@ CompactPage {
             dialog: prompt
             area: "sidebar"
             title: I18n.tr("Settings sidebar")
-            subtitle: I18n.tr("Show every page and category in the sidebar.")
+            subtitle: I18n.tr("Show all pages and groups in their original order.")
             icon: "view_sidebar"
         }
         ResetRow {

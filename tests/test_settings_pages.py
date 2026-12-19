@@ -113,6 +113,13 @@ ShellRoot {
                 Panels.openSettings("security");
                 break;
             case 1: {
+                const search = find(win.contentItem, "placeholder", "Search settings");
+                const clear = find(win.contentItem, "accessibleName", "Clear search");
+                console.log("EMPTY_SEARCH", clear.visible);
+                search.input.insert(0, "clock");
+                console.log("TYPING", clear.visible, win.query);
+                clear.clicked();
+                console.log("CLEARED", clear.visible, search.text.length, win.query.length, search.input.activeFocus);
                 const row = find(win.contentItem, "key", "allowThemeScripts");
                 const toggle = find(row, "accessibleName", row.title);
                 toggle.toggled(true);
@@ -122,18 +129,25 @@ ShellRoot {
                 toggle.toggled(true);
                 find(row.dialog.contentItem, "text", "Enable").clicked();
                 console.log("ENABLED", d.security.allowThemeScripts);
-                const edit = find(win.contentItem, "text", "Edit sidebar");
+                const save = find(win.contentItem, "text", "Save");
                 const reset = find(win.contentItem, "text", "Reset");
-                console.log("HIDDEN_ACTIONS", edit.visible, reset.visible);
-                win.showSidebarActions();
-                console.log("SIDEBAR_ACTIONS", edit.visible, reset.visible, win.editingSidebar);
-                edit.clicked();
+                console.log("HIDDEN_ACTIONS", save.visible, reset.visible);
+                win.beginSidebarEdit();
+                console.log("SIDEBAR_ACTIONS", save.visible, reset.visible, win.editingSidebar);
+                win.moveSidebar("connections", 0, 1);
+                find(win.contentItem, "accessibleName", "Move down").clicked();
+                console.log("ORDER", win.sections[0].key, win.sections[1].ids[0]);
+                win.cancelSidebarEdit();
+                console.log("CANCELED", win.sections[0].key, win.sections[0].ids[0]);
+                win.beginSidebarEdit();
+                win.moveSidebar("connections", 0, 1);
+                win.moveSidebar("groups", 0, 1);
                 console.log("EDITING", win.editingSidebar, win.excluded.length);
                 win.editSidebar(["network", "bluetooth"]);
                 win.editSidebar(["network"]);
                 console.log("DRAFT", win.excluded.join(","), d.general.hiddenSettingsPages.length);
-                win.saveSidebar();
-                console.log("SAVED_ACTIONS", edit.visible, reset.visible);
+                save.clicked();
+                console.log("SAVED_ACTIONS", save.visible, reset.visible);
                 break;
             }
             case 2:
@@ -143,11 +157,11 @@ ShellRoot {
                 Panels.openSettings("reset");
                 break;
             case 4: {
-                console.log("REOPEN", win.excluded.join(","));
+                console.log("REOPEN", win.excluded.join(","), win.sections[0].key, win.sections[1].ids[0]);
                 const row = find(win.contentItem, "area", "sidebar");
                 find(row, "text", "Reset").clicked();
                 find(row.dialog.contentItem, "text", "Reset").clicked();
-                console.log("RESTORED", win.excluded.length);
+                console.log("RESTORED", win.excluded.length, win.sections[0].key, win.sections[0].ids[0]);
                 d.bar.position = "left";
                 d.apps.iconTheme = "demo";
                 d.appearance.palette = "nord";
@@ -174,10 +188,12 @@ ShellRoot {
             result = subprocess.run([QS, "-p", str(shell / "shell.qml")], env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, timeout=15, check=True)
-            for marker in ("WARNING true false", "CANCEL false", "ENABLED true", "DRAFT bluetooth 0",
-                           "HIDDEN_ACTIONS false false", "SIDEBAR_ACTIONS true true false",
+            for marker in ("EMPTY_SEARCH false", "TYPING true clock", "CLEARED false 0 0 true",
+                           "WARNING true false", "CANCEL false", "ENABLED true", "DRAFT bluetooth 0",
+                           "HIDDEN_ACTIONS false false", "SIDEBAR_ACTIONS true true true",
+                           "ORDER personalization bluetooth", "CANCELED connections network",
                            "EDITING true 0", "SAVED_ACTIONS false false",
-                           "REOPEN bluetooth", "RESTORED 0", "LAYOUT top demo nord",
+                           "REOPEN bluetooth personalization bluetooth", "RESTORED 0 connections network", "LAYOUT top demo nord",
                            "ICONS Adwaita nord", "COLORS noir 1 true"):
                 self.assertIn(marker, result.stdout)
             saved = json.loads((root / "config/flamenco/settings.json").read_text())

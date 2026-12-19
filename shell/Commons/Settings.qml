@@ -45,6 +45,7 @@ Singleton {
 
             property JsonObject general: JsonObject {
                 property var hiddenSettingsPages: []
+                property var settingsSidebarOrder: ({})
                 property bool use24h: false
                 property string language: ""        // Flamenco's own text: "" follows the system | en | es…
                 property string dateStyle: "dmy"   // dmy (Wednesday, 28 October) | mdy (Wednesday, October 28) | iso (2026-10-28)
@@ -754,6 +755,7 @@ Singleton {
         const a = adapter.appearance;
         if (area === "sidebar") {
             adapter.general.hiddenSettingsPages = [];
+            adapter.general.settingsSidebarOrder = {};
         } else if (area === "layout") {
             const bar = Object.assign({}, LayoutPresets.barDefaults, preset.bar, {
                 hide: "never", hideOnOverview: false, perScreen: {}, spacing: 1

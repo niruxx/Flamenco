@@ -33,6 +33,27 @@ LazyLoader {
         }
     }
 
+    component MoveButtons: Row {
+        id: buttons
+        required property int position
+        required property int count
+        signal move(int delta)
+        FIconButton {
+            size: Math.round(26 * Theme.scale)
+            icon: "arrow_upward"
+            accessibleName: I18n.tr("Move up")
+            disabled: buttons.position === 0
+            onClicked: buttons.move(-1)
+        }
+        FIconButton {
+            size: Math.round(26 * Theme.scale)
+            icon: "arrow_downward"
+            accessibleName: I18n.tr("Move down")
+            disabled: buttons.position >= buttons.count - 1
+            onClicked: buttons.move(1)
+        }
+    }
+
     FloatingWindow {
         id: win
 
@@ -96,15 +117,15 @@ LazyLoader {
 
         // the sidebar: sections of pages, and each page's badge color. The most used come
         // first (connections and hardware, then the look, the desktop…), About last
-        readonly property var sections: [
-            { label: I18n.tr("Connections & hardware"), tint: "#6fb6ff", ids: ["network", "bluetooth", "displays", "sound", "power"] },
-            { label: I18n.tr("Personalization"), tint: "#a993ff", ids: ["appearance", "effects", "wallpaper", "notifications", "apps", "get"] },
-            { label: I18n.tr("Desktop"), tint: "#8fa6ff", ids: ["bar", "dock", "quicksettings", "launcher", "desktop", "app-switcher", "edges", "clock"] },
-            { label: I18n.tr("Input & tools"), tint: "#ff9d6e", ids: ["keyboard", "pointer", "gaming", "night", "printers", "screenshots"] },
-            { label: I18n.tr("Windows"), tint: "#5fc9c2", ids: ["windows", "workspaces"].concat(Biri.available ? ["biri"] : []) },
-            { label: I18n.tr("Accounts & session"), tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock", "boot"] },
-            { label: I18n.tr("Applications"), tint: "#e98fd0", ids: ["defaults", "autostart", "flatpak", "ai"] },
-            { label: I18n.tr("Security & system"), tint: "#b8bcc8", ids: ["security", "antivirus", "firewall", "keyring", "system", "about"] }
+        readonly property var defaultSections: [
+            { key: "connections", label: I18n.tr("Connections & hardware"), tint: "#6fb6ff", ids: ["network", "bluetooth", "displays", "sound", "power"] },
+            { key: "personalization", label: I18n.tr("Personalization"), tint: "#a993ff", ids: ["appearance", "effects", "wallpaper", "notifications", "apps", "get"] },
+            { key: "desktop", label: I18n.tr("Desktop"), tint: "#8fa6ff", ids: ["bar", "dock", "quicksettings", "launcher", "desktop", "app-switcher", "edges", "clock"] },
+            { key: "input", label: I18n.tr("Input & tools"), tint: "#ff9d6e", ids: ["keyboard", "pointer", "gaming", "night", "printers", "screenshots"] },
+            { key: "windows", label: I18n.tr("Windows"), tint: "#5fc9c2", ids: ["windows", "workspaces"].concat(Biri.available ? ["biri"] : []) },
+            { key: "accounts", label: I18n.tr("Accounts & session"), tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock", "boot"] },
+            { key: "applications", label: I18n.tr("Applications"), tint: "#e98fd0", ids: ["defaults", "autostart", "flatpak", "ai"] },
+            { key: "security", label: I18n.tr("Security & system"), tint: "#b8bcc8", ids: ["security", "antivirus", "firewall", "keyring", "system", "about"] }
         ]
         // Search results keep a short description for each page.
         readonly property var descs: ({
@@ -138,19 +159,55 @@ LazyLoader {
 
         // Hidden pages stay searchable and can still be opened by a direct link.
         readonly property var hiddenPages: Array.isArray(Settings.data.general.hiddenSettingsPages) ? Settings.data.general.hiddenSettingsPages : []
-        property bool sidebarActionsOpen: false
         property var sidebarDraft: null
+        property var orderDraft: null
         readonly property bool editingSidebar: sidebarDraft !== null
         readonly property var excluded: sidebarDraft ?? hiddenPages
-        readonly property var firstVisible: pages.find(p => p.id !== "reset" && !excluded.includes(p.id))
+        readonly property var sidebarOrder: orderDraft ?? Settings.data.general.settingsSidebarOrder ?? ({})
 
-        function showSidebarActions() {
-            if (!editingSidebar)
-                sidebarActionsOpen = true;
+        // Store stable IDs only. Newly available pages follow the saved entries.
+        function ordered(ids, key) {
+            const saved = sidebarOrder[key];
+            if (!Array.isArray(saved))
+                return ids;
+            const known = saved.filter((id, i) => ids.includes(id) && saved.indexOf(id) === i);
+            return known.concat(ids.filter(id => !known.includes(id)));
+        }
+        readonly property var sections: ordered(defaultSections.map(s => s.key), "groups").map(key => {
+            const group = defaultSections.find(s => s.key === key);
+            return Object.assign({}, group, { ids: ordered(group.ids, key) });
+        })
+        readonly property var firstVisible: {
+            for (const group of sections)
+                for (const id of group.ids)
+                    if (!excluded.includes(id) && pageOf(id))
+                        return pageOf(id);
+            return null;
         }
 
-        function editSidebar(ids = []) {
-            sidebarActionsOpen = false;
+        function beginSidebarEdit() {
+            if (!editingSidebar)
+                sidebarDraft = hiddenPages.slice();
+        }
+        function cancelSidebarEdit() {
+            sidebarDraft = null;
+            orderDraft = null;
+        }
+        function moveSidebar(key, index, delta) {
+            if (!editingSidebar)
+                return;
+            const ids = key === "groups" ? sections.map(s => s.key) : sections.find(s => s.key === key).ids.slice();
+            const to = index + delta;
+            if (to < 0 || to >= ids.length)
+                return;
+            ids.splice(to, 0, ids.splice(index, 1)[0]);
+            const next = Object.assign({}, sidebarOrder);
+            next[key] = ids;
+            orderDraft = next;
+        }
+        function editSidebar(ids) {
+            if (!editingSidebar)
+                return;
             const current = excluded;
             const restore = ids.every(id => current.includes(id));
             sidebarDraft = restore ? current.filter(id => !ids.includes(id))
@@ -162,8 +219,10 @@ LazyLoader {
             if (sidebarDraft.includes(page.id))
                 Panels.settingsPage = firstVisible?.id ?? "reset";
             Settings.data.general.hiddenSettingsPages = sidebarDraft.slice();
+            if (orderDraft)
+                Settings.data.general.settingsSidebarOrder = orderDraft;
             Qt.callLater(Settings.flushChanges);
-            sidebarDraft = null;
+            cancelSidebarEdit();
             if (compact)
                 listOpen = true;
         }
@@ -190,7 +249,6 @@ LazyLoader {
         Connections {
             target: Panels
             function onSettingsPageChanged() {
-                win.sidebarActionsOpen = false;
                 win.remember(win.page.id);
                 win.listOpen = win.editingSidebar;
             }
@@ -206,7 +264,6 @@ LazyLoader {
         // ── search: every page, section and setting (`flamenco settings-index`) ──
         property var searchIndex: []
         property string query: ""
-        onQueryChanged: sidebarActionsOpen = false
         readonly property var results: {
             const q = query.trim().toLowerCase();
             if (q === "")
@@ -231,7 +288,6 @@ LazyLoader {
         function go(e) {
             if (!e)
                 return;
-            sidebarActionsOpen = false;
             if (e.kind === "page")
                 Panels.settingsPage = e.page;
             else
@@ -253,8 +309,8 @@ LazyLoader {
 
         Shortcut {
             sequence: "Escape"
-            enabled: win.sidebarActionsOpen
-            onActivated: win.sidebarActionsOpen = false
+            enabled: win.editingSidebar
+            onActivated: win.cancelSidebarEdit()
         }
         Shortcut {
             sequences: [StandardKey.Find, "Ctrl+K"]
@@ -410,12 +466,12 @@ LazyLoader {
                             Layout.fillWidth: true
                             visible: win.editingSidebar || (!win.firstVisible && !win.query.trim())
                             wrapMode: Text.Wrap
-                            text: win.editingSidebar ? I18n.tr("Select pages or groups to show or hide. Dimmed pages will be hidden.") : I18n.tr("All pages are hidden. Press and hold here to show sidebar controls.")
+                            text: win.editingSidebar ? I18n.tr("Select pages or groups to show or hide them. Use the arrows to reorder.") : I18n.tr("All pages are hidden. Press and hold here to edit.")
                             color: Theme.textDim
                             font.pixelSize: Theme.fsSm
                             TapHandler {
                                 enabled: !win.editingSidebar
-                                onLongPressed: win.showSidebarActions()
+                                onLongPressed: win.beginSidebarEdit()
                             }
                         }
                         // search, with you at its end (your account)
@@ -440,10 +496,19 @@ LazyLoader {
                                     radius: Theme.rMd
                                     icon: "search"
                                     placeholder: I18n.tr("Search settings")
-                                    onEdited: t => win.query = t
                                     onTextChanged: win.query = text
                                     onAccepted: win.go(win.results[0])
                                     Keys.onEscapePressed: text = ""
+                                }
+                                FIconButton {
+                                    visible: search.text.length > 0
+                                    icon: "close"
+                                    accessibleName: I18n.tr("Clear search")
+                                    size: Math.round(30 * Theme.scale)
+                                    onClicked: {
+                                        search.input.clear();
+                                        search.focusInput();
+                                    }
                                 }
                                 Avatar {
                                     size: Math.round(32 * Theme.scale)
@@ -524,6 +589,10 @@ LazyLoader {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             contentHeight: nav.implicitHeight + Theme.sp1
+                            TapHandler {
+                                enabled: !win.editingSidebar
+                                onLongPressed: win.beginSidebarEdit()
+                            }
 
                             Column {
                                 id: nav
@@ -546,30 +615,40 @@ LazyLoader {
                                             height: 1
                                             color: Theme.alpha(Theme.text, 0.15)
                                         }
-                                        FText {
+                                        RowLayout {
                                             width: parent.width
-                                            topPadding: category.index > 0 ? Theme.sp2 : 0
-                                            leftPadding: Theme.sp2
-                                            bottomPadding: Theme.sp1
-                                            text: category.modelData.label
-                                            opacity: category.allHidden ? 0.5 : 1
-                                            activeFocusOnTab: win.editingSidebar
-                                            Keys.onSpacePressed: win.editSidebar(category.modelData.ids)
-                                            Keys.onReturnPressed: win.editSidebar(category.modelData.ids)
-                                            FocusRing {}
-                                            TapHandler {
-                                                onLongPressed: win.showSidebarActions()
-                                                onTapped: if (win.editingSidebar) win.editSidebar(category.modelData.ids)
+                                            spacing: 0
+                                            FText {
+                                                Layout.fillWidth: true
+                                                topPadding: category.index > 0 ? Theme.sp2 : 0
+                                                leftPadding: Theme.sp2
+                                                bottomPadding: Theme.sp1
+                                                text: category.modelData.label
+                                                opacity: category.allHidden ? 0.5 : 1
+                                                activeFocusOnTab: win.editingSidebar
+                                                Keys.onSpacePressed: win.editSidebar(category.modelData.ids)
+                                                Keys.onReturnPressed: win.editSidebar(category.modelData.ids)
+                                                FocusRing {}
+                                                TapHandler {
+                                                    onTapped: if (win.editingSidebar) win.editSidebar(category.modelData.ids)
+                                                }
+                                                dim: true
+                                                font.pixelSize: Theme.fsSm
+                                                font.weight: Font.DemiBold
+                                                elide: Text.ElideRight
                                             }
-                                            dim: true
-                                            font.pixelSize: Theme.fsSm
-                                            font.weight: Font.DemiBold
-                                            elide: Text.ElideRight
+                                            MoveButtons {
+                                                visible: win.editingSidebar
+                                                position: category.index
+                                                count: win.sections.length
+                                                onMove: delta => win.moveSidebar("groups", category.index, delta)
+                                            }
                                         }
                                         Repeater {
                                             model: category.modelData.ids.map(id => win.pageOf(id)).filter(p => p)
                                             Rectangle {
                                                 id: item
+                                                required property int index
                                                 required property var modelData
                                                 readonly property bool excluded: win.excluded.includes(modelData.id)
                                                 visible: win.editingSidebar || !excluded
@@ -612,9 +691,9 @@ LazyLoader {
                                                 RowLayout {
                                                     anchors.fill: parent
                                                     anchors.leftMargin: Theme.sp2
-                                                    anchors.rightMargin: Theme.sp2
+                                                    anchors.rightMargin: movePage.visible ? movePage.width + Theme.sp1 : Theme.sp2
                                                     spacing: Theme.sp2
-                                                    Badge { tint: item.excluded ? Theme.textDim : item.sel ? Theme.accent : category.modelData.tint; glyph: item.modelData.icon }
+                                                    Badge { visible: !win.editingSidebar; tint: item.excluded ? Theme.textDim : item.sel ? Theme.accent : category.modelData.tint; glyph: item.modelData.icon }
                                                     FText {
                                                         Layout.fillWidth: true
                                                         text: item.modelData.label
@@ -630,8 +709,18 @@ LazyLoader {
                                                     }
                                                 }
                                                 StateLayer {
+                                                    anchors.rightMargin: movePage.visible ? movePage.width : 0
                                                     onClicked: item.openPage()
-                                                    onPressAndHold: win.showSidebarActions()
+                                                    onPressAndHold: win.beginSidebarEdit()
+                                                }
+                                                MoveButtons {
+                                                    id: movePage
+                                                    anchors.right: parent.right
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    visible: win.editingSidebar
+                                                    position: item.index
+                                                    count: category.modelData.ids.length
+                                                    onMove: delta => win.moveSidebar(category.modelData.key, item.index, delta)
                                                 }
                                                 FocusRing {}
                                             }
@@ -641,34 +730,22 @@ LazyLoader {
                             }
                         }
                         RowLayout {
-                            visible: win.sidebarActionsOpen || win.editingSidebar
+                            visible: win.editingSidebar
                             Layout.fillWidth: true
                             spacing: Theme.sp1
                             FButton {
                                 Layout.fillWidth: true
-                                variant: "tonal"
-                                text: win.editingSidebar ? I18n.tr("Cancel") : I18n.tr("Edit sidebar")
+                                variant: "text"
+                                text: I18n.tr("Reset")
                                 onClicked: {
-                                    if (win.editingSidebar) {
-                                        win.sidebarDraft = null;
-                                    } else {
-                                        search.text = "";
-                                        win.editSidebar();
-                                    }
+                                    win.cancelSidebarEdit();
+                                    win.go({ kind: "page", page: "reset" });
                                 }
                             }
                             FButton {
                                 Layout.fillWidth: true
-                                text: win.editingSidebar ? I18n.tr("Save") : I18n.tr("Reset")
-                                variant: win.editingSidebar ? "filled" : "text"
-                                onClicked: {
-                                    if (win.editingSidebar) {
-                                        win.saveSidebar();
-                                    } else {
-                                        search.text = "";
-                                        win.go({ kind: "page", page: "reset" });
-                                    }
-                                }
+                                text: I18n.tr("Save")
+                                onClicked: win.saveSidebar()
                             }
                         }
                     }
