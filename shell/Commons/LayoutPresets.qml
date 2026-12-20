@@ -13,10 +13,10 @@ Singleton {
 
     readonly property var flamenco: ({
         appearance: { palette: "noir", mode: "dark", accentOverride: "#897bff", screenFrame: true, frameWidth: 6, frameRadius: 15, blendPanels: true, roundness: 1, panelOpacity: 0.98, motionStyle: "expressive", panelEffect: "bloom", pageEffect: "slide" },
-        bar: { position: "top", style: "attached", length: "full", height: 48, margin: 0, radius: 0, border: false, workspaceStyle: "pills", batteryStyle: "pill", statsStyle: "text", statsTemp: false, clockLayout: "time", clockAlign: "right",
+        bar: { position: "top", style: "attached", length: "full", height: 48, margin: 0, radius: 0, border: false, workspaceStyle: "pills", batteryStyle: "outline", batteryPercent: false, statsStyle: "text", statsTemp: false, clockLayout: "time", clockAlign: "right",
                startIcon: "distro", startLabel: "",
                left: ["launcher", "workspaces"], center: ["media"],
-               right: ["recording", "privacy", "tray", "network", "bluetooth", "audio", "battery", "notifications", "quicksettings", "clock"] },
+               right: ["recording", "privacy", "tray", "network", "bluetooth", "audio", "battery", "notifications", "clock", "quicksettings"] },
         control: { style: "grid", placement: "bar", align: "auto", width: 480, columns: 2, panelSpacing: 1 },
         dashboard: { style: "tabs", placement: "bar", width: 720, panelSpacing: 1.25, defaultTab: "overview" },
         visualizer: { style: "ribbon", colors: "accent", motion: "smooth" },

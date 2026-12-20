@@ -166,10 +166,11 @@ Singleton {
                 // battery indicator theme: icon | battery (shape, percent inside) | outline | cells | vertical | ring | pill | dot | text
                 property string batteryStyle: LayoutPresets.flamenco.bar.batteryStyle
                 property string batteryColors: "theme"  // theme (accent) | level (red → amber → green) | mono
-                property bool batteryPercent: true      // show the percent
+                property bool batteryPercent: LayoutPresets.flamenco.bar.batteryPercent  // show the percent
                 property int batteryLow: 15             // percent at which it turns red
                 property bool batteryBlink: true        // blink when nearly empty (10% below low) and not charging
-                property bool batteryChargeAnim: true   // a sweep through the fill while charging
+                property bool batteryChargeAnim: true
+                property string batteryChargeEffect: "classic"  // classic | line | pulse | dots
                 property string statsStyle: LayoutPresets.flamenco.bar.statsStyle  // CPU / RAM widget: text | rings (circular gauges)
                 property bool statsTemp: LayoutPresets.flamenco.bar.statsTemp  // CPU / RAM widget: the temperature too
                 // the start button (widget "launcher")

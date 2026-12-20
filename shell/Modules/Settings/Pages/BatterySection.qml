@@ -33,8 +33,22 @@ Group {
         }
     }
 
-    // the themes, each drawn as it would be in the bar
-    Item {
+    PreviewGrid {
+        choices: root.themes
+        percent: root.demoPct
+        charging: root.demoCharging
+        animate: root.b.batteryChargeAnim && (root.sample === "charging" || Power.activelyCharging)
+    }
+
+    component PreviewGrid: Item {
+        id: grid
+        required property var choices
+        required property real percent
+        required property bool charging
+        required property bool animate
+        property bool effects: false
+        readonly property var b: Settings.data.bar
+        readonly property string key: effects ? "batteryChargeEffect" : "batteryStyle"
         Layout.fillWidth: true
         Layout.leftMargin: Theme.sp4
         Layout.rightMargin: Theme.sp4
@@ -49,11 +63,11 @@ Group {
             readonly property real tileW: (width - spacing * (cols - 1)) / cols
 
             Repeater {
-                model: root.themes
+                model: grid.choices
                 Rectangle {
                     id: tile
                     required property var modelData
-                    readonly property bool on: (root.b.batteryStyle || "battery") === modelData.value
+                    readonly property bool on: grid.b[grid.key] === modelData.value
                     width: tiles.tileW
                     height: 92
                     radius: Theme.rLg
@@ -72,13 +86,14 @@ Group {
                         color: Theme.alpha(Theme.bg, 0.7)
                         BatteryGlyph {
                             anchors.centerIn: parent
-                            percent: root.demoPct
-                            charging: root.demoCharging
-                            theme: tile.modelData.value
-                            colors: root.b.batteryColors || "theme"
-                            showPercent: root.b.batteryPercent ?? true
-                            low: root.b.batteryLow || 15
-                            animate: root.b.batteryChargeAnim ?? true
+                            percent: grid.percent
+                            charging: grid.charging
+                            theme: grid.effects ? grid.b.batteryStyle : tile.modelData.value
+                            chargeEffect: grid.effects ? tile.modelData.value : grid.b.batteryChargeEffect
+                            colors: grid.b.batteryColors || "theme"
+                            showPercent: grid.b.batteryPercent ?? true
+                            low: grid.b.batteryLow || 15
+                            animate: grid.animate
                         }
                     }
                     Row {
@@ -104,7 +119,7 @@ Group {
                     }
                     StateLayer {
                         radius: parent.radius
-                        onClicked: root.b.batteryStyle = tile.modelData.value
+                        onClicked: grid.b[grid.key] = tile.modelData.value
                     }
                 }
             }
@@ -123,5 +138,27 @@ Group {
     SwitchRow { title: I18n.tr("Show the percent"); icon: "percent"; target: root.b; key: "batteryPercent" }
     SliderRow { title: I18n.tr("Low battery"); subtitle: I18n.tr("Turns red at this level"); icon: "battery_alert"; target: root.b; key: "batteryLow"; from: 5; to: 40; stepSize: 1; suffix: "%" }
     SwitchRow { title: I18n.tr("Blink when nearly empty"); subtitle: I18n.tr("Five points below low, while not charging"); icon: "emergency_home"; target: root.b; key: "batteryBlink" }
-    SwitchRow { title: I18n.tr("Charging animation"); subtitle: I18n.tr("A sweep through the fill (cells light up, the ring turns)"); icon: "bolt"; target: root.b; key: "batteryChargeAnim" }
+
+    Group {
+        title: I18n.tr("Charging Animation")
+        SwitchRow {
+            title: I18n.tr("Animate while charging")
+            subtitle: I18n.tr("Preview each effect at 71% charge")
+            icon: "bolt"
+            target: root.b
+            key: "batteryChargeAnim"
+        }
+        PreviewGrid {
+            effects: true
+            percent: 71
+            charging: true
+            animate: root.b.batteryChargeAnim
+            choices: [
+                { value: "classic", label: I18n.tr("Classic") },
+                { value: "line", label: I18n.tr("Line") },
+                { value: "pulse", label: I18n.tr("Pulse") },
+                { value: "dots", label: I18n.tr("Dots") }
+            ]
+        }
+    }
 }

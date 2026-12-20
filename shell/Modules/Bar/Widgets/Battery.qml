@@ -29,7 +29,8 @@ BarChip {
         colors: root.b.batteryColors || "theme"
         showPercent: (root.b.batteryPercent ?? true) && root.barLevel < 2
         low: root.b.batteryLow || 15
-        animate: root.b.batteryChargeAnim ?? true
+        animate: root.b.batteryChargeAnim && Power.activelyCharging
+        chargeEffect: root.b.batteryChargeEffect
         compact: Theme.barVertical
     }
 }

@@ -23,11 +23,14 @@ Item {
     property string colors: "theme"          // theme | level | mono
     property bool showPercent: true
     property int low: 15
-    property bool animate: true               // the charging sweep
+    property bool animate: true
+    property string chargeEffect: "classic"
     property real size: Theme.barHeight       // what it's sized from (the bar's thickness)
     property bool compact: false              // a vertical bar: the percent goes under it, without "%"
 
-    readonly property bool motionEnabled: animate && Theme.ambientMotion && Theme.areaSpeed("bar") > 0
+    readonly property bool motionEnabled: visible && charging && animate && Theme.ambientMotion && Theme.areaSpeed("bar") > 0
+    readonly property bool classicMotion: motionEnabled && chargeEffect === "classic"
+    readonly property string effect: motionEnabled ? chargeEffect : "off"
     readonly property real p: Math.max(0, Math.min(100, percent))
     readonly property bool isLow: p <= low && !charging
     readonly property color fill: {
@@ -73,8 +76,57 @@ Item {
         }
     }
 
+    // Keep the actual charge level and the bar layout stable during the animation.
+    property real phase: 0
+    NumberAnimation on phase {
+        running: ["line", "pulse", "dots"].includes(root.effect)
+        from: 0
+        to: 1
+        duration: 1600
+        loops: Animation.Infinite
+    }
+
+    Rectangle {
+        visible: root.effect === "line"
+        anchors.horizontalCenter: lay.horizontalCenter
+        anchors.top: lay.bottom
+        anchors.topMargin: 1
+        width: Math.max(root.size * 0.4, lay.width)
+        height: 2
+        radius: 1
+        color: Theme.alpha(root.fill, 0.2)
+        Rectangle {
+            width: parent.width * 0.38
+            height: parent.height
+            radius: 1
+            color: root.fill
+            x: (parent.width - width) * root.phase
+            opacity: Math.sin(Math.PI * root.phase)
+        }
+    }
+
+    Row {
+        visible: root.effect === "dots"
+        anchors.horizontalCenter: lay.horizontalCenter
+        anchors.top: lay.bottom
+        anchors.topMargin: 1
+        spacing: 3
+        Repeater {
+            model: root.effect === "dots" ? 3 : 0
+            Rectangle {
+                required property int index
+                width: 3
+                height: 3
+                radius: 1.5
+                color: root.fill
+                opacity: 0.6 + 0.4 * Math.cos(2 * Math.PI * (root.phase - index / 3))
+            }
+        }
+    }
+
     Grid {
         id: lay
+        opacity: root.effect === "pulse" ? 0.77 + 0.23 * Math.cos(2 * Math.PI * root.phase) : 1
         anchors.centerIn: parent
         columns: root.compact ? 1 : 2
         spacing: root.compact ? 1 : root.theme === "text" ? 2 : 4
@@ -130,7 +182,7 @@ Item {
                     radius: Math.max(1, parent.radius - 2)
                     color: root.fill
                     Behavior on width { Anim {} }
-                    Sweep { on: root.charging && root.motionEnabled && root.visible }
+                    Sweep { on: root.classicMotion }
                 }
                 Row {
                     visible: !body.parent.slim
@@ -205,7 +257,7 @@ Item {
                             Behavior on opacity { Anim {} }
                             // charging: the cells light up one after another
                             SequentialAnimation on scale {
-                                running: root.charging && root.motionEnabled && root.visible
+                                running: root.classicMotion
                                 loops: Animation.Infinite
                                 PauseAnimation { duration: index * 160 }
                                 NumberAnimation { to: 0.7; duration: 200 }
@@ -283,13 +335,14 @@ Item {
                 readonly property color col: root.fill
                 readonly property color track: Theme.alpha(Theme.text, 0.15)
                 property real spin: 0
+                readonly property real angle: root.classicMotion ? spin : 0
                 onVChanged: requestPaint()
                 onColChanged: requestPaint()
                 onTrackChanged: requestPaint()
-                onSpinChanged: requestPaint()
+                onAngleChanged: requestPaint()
                 onWidthChanged: requestPaint()
                 NumberAnimation on spin {
-                    running: root.charging && root.motionEnabled && root.visible
+                    running: root.classicMotion
                     from: 0
                     to: Math.PI * 2
                     duration: 2400
@@ -306,7 +359,7 @@ Item {
                     ctx.arc(c, c, r, 0, Math.PI * 2);
                     ctx.stroke();
                     if (v > 0) {
-                        const start = -Math.PI / 2 + (root.charging && root.animate ? spin : 0);
+                        const start = -Math.PI / 2 + angle;
                         ctx.strokeStyle = col;
                         ctx.beginPath();
                         ctx.arc(c, c, r, start, start + Math.PI * 2 * v);
@@ -381,7 +434,7 @@ Item {
                 color: root.fill
                 clip: true
                 Behavior on width { Anim {} }
-                Sweep { on: root.charging && root.motionEnabled && root.visible }
+                Sweep { on: root.classicMotion }
                 ChargeLabel {
                     x: capLabel.x
                     y: capLabel.y
@@ -405,7 +458,7 @@ Item {
             border.width: root.charging ? 2 : 0
             border.color: Theme.alpha(root.fill, 0.4)
             SequentialAnimation on scale {
-                running: root.charging && root.motionEnabled && root.visible
+                running: root.classicMotion
                 loops: Animation.Infinite
                 NumberAnimation { to: 1.35; duration: 700; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
@@ -461,7 +514,7 @@ Item {
                     radius: parent.radius
                     color: root.fill
                     Behavior on width { Anim {} }
-                    Sweep { on: root.charging && root.motionEnabled && root.visible }
+                    Sweep { on: root.classicMotion }
                 }
             }
         }

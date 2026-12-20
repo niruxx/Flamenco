@@ -13,7 +13,8 @@ Singleton {
     readonly property var device: UPower.displayDevice
     readonly property bool hasBattery: device?.isLaptopBattery ?? false
     readonly property real percent: Math.round((device?.percentage ?? 0) * 100)
-    readonly property bool charging: device?.state === UPowerDeviceState.Charging || device?.state === UPowerDeviceState.FullyCharged
+    readonly property bool activelyCharging: device?.state === UPowerDeviceState.Charging
+    readonly property bool charging: activelyCharging || device?.state === UPowerDeviceState.FullyCharged
     readonly property string icon: {
         if (charging)
             return "battery_charging_full";
