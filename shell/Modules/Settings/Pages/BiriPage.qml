@@ -24,7 +24,7 @@ CompactPage {
     ]
     readonly property string app: Biri.selectedApp
     readonly property var rule: p.apps?.[app] ?? ({})
-    Component.onCompleted: { requestedPane = Biri.pane; Biri.refresh(); }
+    Component.onCompleted: { requestedPane = Biri.pane; Biri.refresh(); Displays.refresh(); }
     Connections {
         target: Biri
         function onPaneChanged() { page.requestedPane = Biri.pane; }
@@ -259,6 +259,49 @@ CompactPage {
                     subtitle: I18n.tr("Shell panels and notifications remain visible.")
                     checked: !!spec.isolated
                     onFlipped: Biri.edit("outputs", output, {isolated: !checked})
+                }
+            }
+        }
+    }
+    Group {
+        pane: "devices"
+        title: I18n.tr("Color profiles")
+        eligible: Displays.outputs.some(o => o.hdrSupported || (page.p.outputs?.[o.name]?.hdr ?? "off") !== "off")
+        Repeater {
+            model: Quickshell.screens
+            delegate: ColumnLayout {
+                required property var modelData
+                readonly property string output: modelData.name
+                readonly property var spec: page.p.outputs?.[output] ?? ({})
+                SettingRow {
+                    visible: !!Displays.outputs.find(o => o.name === output)?.hdrSupported || (spec.hdr ?? "off") !== "off"
+                    title: output + " · " + I18n.tr("HDR10 (PQ)")
+                    subtitle: I18n.tr("Auto switches for fullscreen HDR content. Restart Biri after enabling HDR for the first time.")
+                    FDropdown {
+                        options: [{value:"off", label:I18n.tr("Off")}, {value:"auto", label:I18n.tr("Auto")}, {value:"on", label:I18n.tr("Always on")}]
+                        current: spec.hdr ?? "off"
+                        onSelected: v => Biri.edit("outputs", output, {hdr:v})
+                    }
+                }
+                SliderRow {
+                    visible: (spec.hdr ?? "off") !== "off"
+                    title: I18n.tr("SDR brightness in HDR")
+                    subtitle: I18n.tr("The standard SDR white level is 203 nits.")
+                    icon: "brightness_6"
+                    id: whiteSlider
+                    property real v
+                    Binding {
+                        target: whiteSlider
+                        property: "v"
+                        value: spec.referenceLuminance ?? 203
+                    }
+                    target: whiteSlider
+                    key: "v"
+                    from: 80
+                    to: 400
+                    stepSize: 1
+                    suffix: " nits"
+                    onEdited: Biri.edit("outputs", output, {referenceLuminance: Math.round(target.v)})
                 }
             }
         }

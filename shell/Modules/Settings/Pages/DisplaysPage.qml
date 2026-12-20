@@ -454,24 +454,6 @@ CompactPage {
         }
 
         SettingRow {
-            visible: page.sel?.enabled ?? false
-            title: I18n.tr("High dynamic range (HDR)")
-            subtitle: (page.selInfo?.hdrPq === true ? I18n.tr("Display advertises HDR10 (PQ).")
-                : page.selInfo?.hdrPq === false ? I18n.tr("Display does not advertise HDR10 (PQ).")
-                : I18n.tr("Display HDR capability unknown."))
-                + (Niri.hyprland ? "" : " " + I18n.tr("Niri has no HDR output control."))
-            icon: "hdr_on"
-            FDropdown {
-                visible: Niri.hyprland
-                implicitWidth: 180
-                current: page.sel?.colorMode ?? "auto"
-                options: [{value: "auto", label: I18n.tr("Automatic")}, {value: "srgb", label: "SDR (sRGB)"}]
-                    .concat(page.selInfo?.hdrPq === false ? [] : [{value: "hdr", label: "HDR"}, {value: "hdredid", label: "HDR (EDID)"}])
-                onSelected: v => page.update(page.selected, {colorMode: v, bitDepth: v.startsWith("hdr") ? 10 : 8})
-            }
-        }
-
-        SettingRow {
             visible: !!page.sel?.enabled && !!page.sel?.maxBpc
             title: I18n.tr("Maximum color depth")
             subtitle: I18n.tr("Bits per channel limit. Increasing it does not enable HDR.")
@@ -504,6 +486,87 @@ CompactPage {
                 text: page.sel ? page.sel.x + ", " + page.sel.y : ""
                 mono: true
                 dim: true
+            }
+        }
+    }
+
+    Group {
+        pane: "displays"
+        eligible: !!page.sel?.enabled
+        title: I18n.tr("Color profiles")
+        SettingRow {
+            visible: page.sel?.enabled ?? false
+            title: Niri.hyprland ? I18n.tr("Color profile") : I18n.tr("High dynamic range (HDR)")
+            subtitle: page.selInfo?.hdrSupported
+                ? (page.selInfo.hdrMode ? I18n.tr("HDR10 (PQ) supported. Changes save immediately. Restart Biri after first enabling HDR.")
+                    : I18n.tr("HDR10 (PQ) supported. Configure it under Biri → Devices."))
+                : (page.selInfo?.hdrPq === true ? I18n.tr("Display advertises HDR10 (PQ).")
+                : page.selInfo?.hdrPq === false ? I18n.tr("Display does not advertise HDR10 (PQ).")
+                : I18n.tr("Display HDR capability unknown."))
+                + (Niri.hyprland ? "" : " " + I18n.tr("The compositor does not report HDR support for this output."))
+            icon: "hdr_on"
+            FDropdown {
+                visible: !!page.selInfo?.hdrMode
+                enabled: !page.dirty && !Displays.busy && !Displays.confirming
+                implicitWidth: 180
+                current: page.selInfo?.hdrMode ?? "off"
+                options: [{value:"off", label:I18n.tr("Off")}, {value:"auto", label:I18n.tr("Auto")}, {value:"on", label:I18n.tr("Always on")}]
+                onSelected: v => Displays.setHdr(page.selected, v)
+            }
+            FDropdown {
+                visible: Niri.hyprland
+                implicitWidth: 180
+                current: page.sel?.colorMode ?? "auto"
+                options: [{value: "auto", label: I18n.tr("Automatic")}, {value: "srgb", label: "SDR (sRGB)"},
+                    {value:"wide", label:"BT.2020"}, {value:"edid", label:"EDID"}, {value:"dcip3", label:"DCI-P3"},
+                    {value:"dp3", label:"Display P3"}, {value:"adobe", label:"Adobe RGB"}]
+                    .concat(page.selInfo?.hdrPq === false ? [] : [{value: "hdr", label: "HDR"}, {value: "hdredid", label: "HDR (EDID)"}])
+                onSelected: v => page.update(page.selected, {colorMode: v, bitDepth: v.startsWith("hdr") ? 10 : 8})
+            }
+        }
+
+        SliderRow {
+            readonly property bool hypr: Niri.hyprland
+            visible: hypr ? ["hdr", "hdredid"].includes(page.sel?.colorMode)
+                          : ["auto", "on"].includes(page.selInfo?.hdrMode)
+            enabled: !Displays.busy && !Displays.confirming && (hypr || !page.dirty)
+            title: I18n.tr("SDR brightness in HDR")
+            subtitle: I18n.tr("Adjust the desktop white level without changing HDR highlights.")
+            icon: "brightness_6"
+            id: hdrSlider
+            property real v
+            Binding {
+                target: hdrSlider
+                property: "v"
+                value: hdrSlider.hypr ? (page.sel?.sdrBrightness ?? 1) : (page.selInfo?.referenceLuminance ?? 203)
+            }
+            target: hdrSlider
+            key: "v"
+            from: hypr ? 0.1 : 80
+            to: hypr ? 2 : 400
+            stepSize: hypr ? 0.01 : 1
+            factor: hypr ? 100 : 1
+            suffix: hypr ? "%" : " nits"
+            onEdited: {
+                if (hypr) {
+                    page.update(page.selected, {sdrBrightness: Number(target.v.toFixed(2))});
+                } else {
+                    whiteSave.output = page.selected;
+                    whiteSave.mode = page.selInfo.hdrMode;
+                    whiteSave.nits = Math.round(target.v);
+                    whiteSave.restart();
+                }
+            }
+            Timer {
+                id: whiteSave
+                property string output
+                property string mode
+                property int nits
+                interval: 400
+                onTriggered: {
+                    if (Displays.outputs.some(o => o.name === output && o.hdrMode === mode))
+                        Displays.setHdr(output, mode, nits);
+                }
             }
         }
     }

@@ -74,6 +74,8 @@ Open **Settings → Biri** or run `flamenco settings biri`.
 - **Apps** assigns effects, floating above fullscreen and startup scratchpads by exact app ID. Right-click a floating window in the bar or dock to keep it on all workspaces.
 - **Devices** controls output scrolling, compositor isolation and named keyboard layouts. Automatic scrolling follows logical screen orientation. Isolation leaves shell notifications and panels visible.
 
+On HDR-capable Biri builds, **Devices → Color profiles** shows **HDR10 (PQ)** for supported monitors. Choose **Auto** to switch for fullscreen HDR content or **Always on** for a mixed SDR and HDR desktop. Use **SDR brightness in HDR** to adjust desktop white from 80 to 400 nits. Start with **203 nits**. Restart Biri after enabling HDR for the first time so applications can discover color management. Choose **Off** to remove the profile’s HDR setting.
+
 `flamenco biri status` checks the running compositor. Builds lacking the floating-window visibility action omit that control. Outside the dedicated profile only runtime actions are offered. Biri preferences stay in its own KDL file. General Flamenco preferences such as the wallpaper remain shared.
 
 ### 3. Configure niri
@@ -747,7 +749,7 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
    - scale, with the effective size shown
    - orientation (normal, 90°, 180°, 270°) and the flip button
    - variable refresh rate, on displays that support it
-   - HDR capability from the display’s CTA metadata. Hyprland offers automatic, SDR, HDR and HDR with EDID primaries. Niri exposes a maximum bits-per-channel limit on supported versions. Raising that limit alone cannot enable HDR.
+   - HDR capability from the display’s CTA metadata. Under **Color profiles**, Hyprland offers automatic, SDR and wide-gamut presets, HDR and HDR with EDID primaries. In either HDR mode, adjust **SDR brightness in HDR** from 10% to 200% and click **Apply**. In a regular niri session running an HDR-capable Biri build, select Off, Auto or Always on here. Auto and Always on expose the SDR brightness slider in nits. Changes save immediately. Restart Biri after first enabling HDR. In the dedicated Flamenco Biri session, use **Biri → Devices** instead. Niri exposes a maximum bits-per-channel limit on supported versions. Raising that limit alone cannot enable HDR.
 3. **Apply:** changes take effect immediately. A **Keep these display settings?** prompt appears on every screen. Press **Keep changes** (or `Enter`) to save them, or **Revert** (or `Esc`). If you do nothing for 15 seconds, the previous settings come back on their own, so a mode your monitor can't show won't strand you.
 
 **Set primary** saves the selected enabled display immediately. It becomes the fallback screen for Flamenco panels and the preferred XWayland output where supported. Niri also focuses it at the next login. Finish any pending layout edits before setting the primary.

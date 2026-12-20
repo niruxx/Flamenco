@@ -3,7 +3,8 @@
 # Builds from this local checkout:  cd packaging/arch && makepkg -si
 pkgname=flamenco-shell
 pkgver=1.0.0rc1
-pkgrel=1
+pkgrel=2
+options=(!debug)
 pkgdesc="Quickshell desktop shell for niri, with Qt and GTK app theming"
 arch=('any')
 url="https://github.com/niruxx/flamenco-shell"

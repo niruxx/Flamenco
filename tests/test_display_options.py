@@ -27,6 +27,45 @@ class DisplayOptionsTests(unittest.TestCase):
         self.assertFalse(cli["edid_hdr_pq"](edid))
         self.assertIsNone(cli["edid_hdr_pq"](edid[:144]))
 
+    def test_biri_hdr_modes(self):
+        text = 'output "DP-2" {\n    scale 1.5\n}\n'
+        for mode in ("auto", "on", "off"):
+            text = cli["output_hdr_text"](text, "DP-2", mode)
+            block = cli["kdl_block"](text, "output", "DP-2")
+            self.assertEqual(cli["output_hdr_mode"](text, block), mode)
+            self.assertIn("scale 1.5", text)
+            self.assertEqual(cli["output_hdr_text"](text, "DP-2", mode), text)
+        nested = 'output "DP-2" {\n    hdr {\n        reference-luminance 160\n    }\n}\n'
+        updated = cli["output_hdr_text"](nested, "DP-2", "on")
+        self.assertIn('hdr mode="on"', updated)
+        self.assertIn('reference-luminance 160', updated)
+        self.assertNotIn('reference-luminance', cli["output_hdr_text"](updated, "DP-2", "off"))
+
+    def test_hdr_brightness(self):
+        write = cli["output_hdr_text"]
+        original = 'output "A" {\n    hdr mode="auto" // keep\n    scale 2\n}\n'
+        text = write(original, "A", "auto", 160)
+        self.assertIn('hdr mode="auto" { reference-luminance 160; } // keep', text)
+        text = write(text, "A", "on", 255)
+        self.assertEqual(text.count("reference-luminance"), 1)
+        self.assertIn("scale 2", text)
+        self.assertEqual(cli["output_hdr_white"](text, cli["kdl_block"](text, "output", "A")), 255)
+        self.assertEqual(write(text, "A", "on", 255), text)
+        inline = 'output "A" { scale 2; hdr mode="on"; position x=0 y=0; }'
+        self.assertEqual(write(inline, "A", "on", 203),
+                         inline.replace('mode="on"', 'mode="on" { reference-luminance 203; }'))
+        for invalid in (0, 10001, True, "200"):
+            with self.assertRaises(ValueError):
+                write(original, "A", "auto", invalid)
+
+    def test_hypr_brightness(self):
+        output = dict(name="DP-2", scale=1, colorMode="hdr", bitDepth=10, sdrBrightness=1.25)
+        self.assertIn("sdrbrightness, 1.25", cli["hypr_monitor_line"](output))
+        self.assertIn("sdrbrightness = 1.25", cli["lua_monitor"](output))
+        output["colorMode"] = "srgb"
+        for writer in ("hypr_monitor_line", "lua_monitor"):
+            self.assertNotIn("sdrbrightness", cli[writer](output))
+
     def test_color_modes(self):
         output = dict(name="DP-2", scale=1, colorMode="hdredid", bitDepth=10)
         self.assertIn("cm, hdredid, bitdepth, 10", cli["hypr_monitor_line"](output))

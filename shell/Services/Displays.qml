@@ -52,6 +52,11 @@ Singleton {
         preferenceWriter.command = [Paths.bin, "display", "primary", name];
         preferenceWriter.running = true;
     }
+    function setHdr(name, mode, white) {
+        if (busy || confirming) return;
+        preferenceWriter.command = [Paths.bin, "display", "hdr", name, mode].concat(white === undefined ? [] : [String(white)]);
+        preferenceWriter.running = true;
+    }
     function setAppOutput(name) {
         if (busy || confirming || Niri.hyprland)
             return;
@@ -61,7 +66,11 @@ Singleton {
     Process {
         id: preferenceWriter
         onExited: code => {
-            if (command[2] === "app-output") {
+            if (command[2] === "hdr") {
+                root.status = code === 0 ? I18n.tr("HDR preference saved. Restart Biri to refresh color management.")
+                    : I18n.tr("Could not save HDR settings. Check the output configuration.");
+                root.refresh();
+            } else if (command[2] === "app-output") {
                 if (code === 0)
                     Settings.data.displays.appOutput = command[3] === "--default" ? "" : command[3];
                 root.status = code === 0 ? I18n.tr("New app display saved.")
@@ -87,6 +96,7 @@ Singleton {
                     y: o.y,
                     maxBpc: o.maxBpc,
                     colorMode: o.colorMode,
+                    sdrBrightness: o.sdrBrightness,
                     bitDepth: o.bitDepth,
                     vrr: o.vrrEnabled,
                     vrrSupported: o.vrrSupported

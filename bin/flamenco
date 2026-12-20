@@ -1626,6 +1626,7 @@ def display_list(raw_json: str | None = None) -> list[dict]:
             "vrrEnabled": bool(o.get("vrr_enabled")),
             "physical": o.get("physical_size"),
             "maxBpc": o.get("max_bpc"),
+            "hdrSupported": bool(o.get("hdr_supported")),
         })
     return sorted(result, key=lambda d: (d["x"], d["y"], d["name"]))
 
@@ -1696,7 +1697,74 @@ def app_output_config_text(text: str, name: str) -> str:
     return f"{marker}\nwindow-rule {{ open-on-output {kdl_quote(name)}; }}\n" + text
 
 
-def display_save(spec: list[dict], primary: str = "", *, app_output: str | None = None) -> int:
+def output_hdr_node(text, block):
+    if block:
+        start = block[1] + 1
+        body = text[start:block[2]]
+        # Treat inline KDL node separators as line breaks without changing offsets.
+        nodes = kdl_mask(body).replace(";", "\n")
+        for a, b in kdl_top_nodes(nodes, "hdr"):
+            return start + a, start + b
+    return None
+
+
+def output_hdr_mode(text, block):
+    node = output_hdr_node(text, block)
+    if not node:
+        return "off"
+    header = text[node[0]:node[1]].split("{", 1)[0]
+    return "on" if re.search(r'\bmode\s*=\s*"on"', header) else "auto"
+
+
+def hdr_white_match(node):
+    return re.search(r"\breference-luminance\s+(\d+(?:\.\d+)?)", kdl_mask(node))
+
+
+def output_hdr_white(text, block):
+    node = output_hdr_node(text, block)
+    match = hdr_white_match(text[slice(*node)]) if node else None
+    return float(match[1]) if match else 203
+
+
+def output_hdr_text(text, name, mode, white=None):
+    if white is not None:
+        if mode == "off" or type(white) is not int or not 1 <= white <= 10000:
+            raise ValueError("Invalid SDR reference luminance")
+        text = output_hdr_text(text, name, mode)
+        a, b = output_hdr_node(text, kdl_block(text, "output", name))
+        old = text[a:b]
+        match = hdr_white_match(old)
+        if match:
+            return text[:a + match.start(1)] + str(white) + text[a + match.end(1):]
+        pos = kdl_mask(old).find("{")
+        if pos >= 0:
+            return text[:a + pos + 1] + f" reference-luminance {white}; " + text[a + pos + 1:]
+        pos = a + len(old.split("//", 1)[0].rstrip().rstrip(";").rstrip())
+        return text[:pos] + f" {{ reference-luminance {white}; }}" + text[pos:]
+
+    if mode not in ("off", "auto", "on"):
+        raise ValueError("Invalid HDR mode")
+    block = kdl_block(text, "output", name)
+    if output_hdr_mode(text, block) == mode:
+        return text
+    node = output_hdr_node(text, block)
+    if node:
+        a, b = node
+        if mode == "off":
+            return text[:a] + text[b:]
+        old = text[a:b]
+        updated, count = re.subn(r'\bmode\s*=\s*"(?:auto|on)"', f'mode="{mode}"', old, count=1)
+        if not count:
+            updated = old.replace("hdr", f'hdr mode="{mode}"', 1)
+        return text[:a] + updated + text[b:]
+    line = f'hdr mode="{mode}"'
+    if not block:
+        return text.rstrip() + f'\n\noutput {kdl_quote(name)} {{\n    {line}\n}}\n'
+    pos = block[1] + 1
+    return text[:pos] + "\n" + block_indent(text, block) + line + "\n" + text[pos:]
+
+
+def display_save(spec: list[dict], primary: str = "", *, app_output: str | None = None, hdr=None) -> int:
     if not NIRI_CONFIG.is_file():
         die(f"{NIRI_CONFIG} not found")
     text = NIRI_CONFIG.read_text()
@@ -1704,7 +1772,9 @@ def display_save(spec: list[dict], primary: str = "", *, app_output: str | None 
     if not backup.exists():
         backup.parent.mkdir(parents=True, exist_ok=True)
         backup.write_text(text)
-    if app_output is not None:
+    if hdr is not None:
+        new = output_hdr_text(text, *hdr)
+    elif app_output is not None:
         new = app_output_config_text(text, app_output)
     else:
         new = primary_config_text(text, primary) if primary else display_config_text(text, spec)
@@ -1816,6 +1886,17 @@ def cmd_display(args: list[str]) -> int:
     sub = args[0] if args else "list"
     hypr = compositor() == "hyprland" and "--from" not in args
     niri = compositor() == "niri" and "--from" not in args
+    if sub == "hdr":
+        if not niri or len(args) not in (3, 4) or args[2] not in ("off", "auto", "on"):
+            die("usage: flamenco display hdr OUTPUT off|auto|on [NITS]")
+        if NIRI_CONFIG == BIRI_CONFIG:
+            die("Use Biri profile settings for HDR.")
+        if not any(o["name"] == args[1] and o["hdrSupported"] for o in display_list()):
+            die("This output does not report HDR support.")
+        white = int(args[3]) if len(args) == 4 and re.fullmatch(r"[0-9]{1,5}", args[3]) else None
+        if len(args) == 4 and (args[2] == "off" or not white or white > 10000):
+            die("Invalid SDR reference luminance")
+        return display_save([], hdr=(args[1], args[2], white))
     if sub == "app-output":
         if not niri or len(args) != 2:
             die("usage on niri: flamenco display app-output OUTPUT|--default")
@@ -1871,9 +1952,11 @@ def cmd_display(args: list[str]) -> int:
                 config = NIRI_CONFIG.read_text()
                 for out in outs:
                     block = kdl_block(config, "output", out["name"])
-                    if block and block_line_values(config, block, ["focus-at-startup"]):
+                    if out.get("hdrSupported") and NIRI_CONFIG != BIRI_CONFIG:
+                        out["hdrMode"] = output_hdr_mode(config, block)
+                        out["referenceLuminance"] = output_hdr_white(config, block)
+                    if not primary and block and block_line_values(config, block, ["focus-at-startup"]):
                         primary = out["name"]
-                        break
             if not primary and os.environ.get("DISPLAY") and shutil.which("xrandr"):
                 primary = next((line.split()[0] for line in run_out(["xrandr", "--query"]).splitlines()
                                 if " connected primary " in line), "")
@@ -2027,6 +2110,14 @@ def biri_render(text, p, ring_path):
         if axis not in ("vertical", "horizontal"):
             raise ValueError("Invalid axis")
         body = f'    layout {{ main-axis "{axis}"; }}'
+        hdr = spec.get("hdr", "off")
+        if hdr not in ("off", "auto", "on"):
+            raise ValueError("Invalid HDR mode")
+        if hdr != "off":
+            white = spec.get("referenceLuminance", 203)
+            if type(white) is not int or not 1 <= white <= 10000:
+                raise ValueError("Invalid SDR reference luminance")
+            body += f'\n    hdr mode="{hdr}" {{ reference-luminance {white}; }}'
         if spec.get("isolated"):
             body += "\n    isolated"
         end = block[2]
@@ -10646,6 +10737,13 @@ def hypr_apply_cursor(theme: str, size: int):
         subprocess.run(["hyprctl", "setcursor", theme, str(size)], capture_output=True)
 
 
+def hypr_hdr_brightness(o):
+    value = o.get("sdrBrightness")
+    if o.get("colorMode") in ("hdr", "hdredid") and type(value) in (int, float) and 0 < value <= 10:
+        return value
+    return None
+
+
 def hypr_monitor_line(o: dict) -> str:
     if not o.get("enabled", True):
         return f"monitor = {o['name']}, disable"
@@ -10659,6 +10757,8 @@ def hypr_monitor_line(o: dict) -> str:
         line += f", cm, {o['colorMode']}"
         if o.get("bitDepth") in (8, 10):
             line += f", bitdepth, {o['bitDepth']}"
+        if (brightness := hypr_hdr_brightness(o)) is not None:
+            line += f", sdrbrightness, {brightness}"
     return line
 
 
@@ -10686,6 +10786,7 @@ def hypr_display_list() -> list[dict]:
                     "current": cur if enabled else None, "enabled": enabled, "x": mo.get("x", 0), "y": mo.get("y", 0),
                     "logicalW": round((mo["height"] if rot else mo["width"]) / scale),
                     "logicalH": round((mo["width"] if rot else mo["height"]) / scale),
+                    "sdrBrightness": mo.get("sdrBrightness", mo.get("sdrbrightness")),
                     "colorMode": str(mo.get("colorManagementPreset") or mo.get("cm") or "auto").lower(),
                     "bitDepth": 10 if "101010" in str(mo.get("currentFormat", "")) else 8,
                     "scale": scale, "transform": tf, "vrrSupported": True, "vrrEnabled": bool(mo.get("vrr")), "physical": None})
@@ -11086,6 +11187,8 @@ def lua_monitor(o: dict) -> str:
         parts.append(f"cm = {lua_str(o['colorMode'])}")
         if o.get("bitDepth") in (8, 10):
             parts.append(f"bitdepth = {o['bitDepth']}")
+        if (brightness := hypr_hdr_brightness(o)) is not None:
+            parts.append(f"sdrbrightness = {brightness}")
     return "hl.monitor({ " + ", ".join(parts) + " })"
 
 

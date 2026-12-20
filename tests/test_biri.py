@@ -30,6 +30,28 @@ class BiriTests(unittest.TestCase):
     def tearDown(self):
         self.assertEqual(self.vanilla.read_text(), "// user's original file")
 
+    def test_hdr_profile(self):
+        render = self.cli["biri_render"]
+        base = 'output "DP-1" {\n    scale 2\n}\n'
+        spec = {"hdr": "auto"}
+        profile = {"outputs": {"DP-1": spec}}
+        text = render(base, profile, None)
+        self.assertIn('hdr mode="auto" { reference-luminance 203; }', text)
+        spec.update(hdr="on", referenceLuminance=160)
+        text = render(text, profile, None)
+        self.assertEqual(text.count("hdr mode="), 1)
+        self.assertIn('hdr mode="on" { reference-luminance 160; }', text)
+        spec["hdr"] = "off"
+        text = render(text, profile, None)
+        self.assertNotIn("hdr mode=", text)
+        self.assertIn("scale 2", text)
+        for mode, white in [("invalid", 203), ("auto", 0), ("on", True), ("on", "203;")]:
+            spec.update(hdr=mode, referenceLuminance=white)
+            with self.assertRaises(ValueError):
+                render(text, profile, None)
+        outputs = self.cli["display_list"]('[{"name":"DP-1","hdr_supported":true},{"name":"DP-2"}]')
+        self.assertEqual([o["hdrSupported"] for o in outputs], [True, False])
+
     def test_vanilla(self):
         self.assertEqual(self.cli["NIRI_CONFIG"], self.vanilla)
         self.assertNotIn("BIRI", self.cli["build_niri_config"](""))
