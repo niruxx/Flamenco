@@ -128,6 +128,7 @@ Singleton {
                 property string style: LayoutPresets.flamenco.bar.style
                 property var freePos: ({ x: 0.3, y: 0.04 }) // freeroam: where the bar is (top-left, as shares of the screen)
                 property int margin: LayoutPresets.flamenco.bar.margin  // px from the screen edge (-1: the windows' gap, so they line up)
+                property int islandRadius: 15
                 property int radius: LayoutPresets.flamenco.bar.radius  // corner radius in px (-1: the theme's roundness)
                 property real spacing: 1              // between widgets: 0.6 compact · 1 normal · 1.5 roomy
                 property bool border: LayoutPresets.flamenco.bar.border  // a thin outline (floating, islands)
@@ -802,7 +803,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 23
+    readonly property int currentVersion: 24
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -947,6 +948,9 @@ Singleton {
                 if (l.maxResults === 8) l.maxResults = defaults.maxResults;
             }
         }
+        // Islands used to inherit the attached bar's square corners.
+        if (v < 24 && adapter.bar.style === "islands" && adapter.bar.radius !== 0)
+            adapter.bar.islandRadius = adapter.bar.radius;
         adapter.configVersion = currentVersion;
     }
 

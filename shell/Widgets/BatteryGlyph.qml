@@ -8,7 +8,7 @@ import qs.Widgets
 //   outline   a slim battery outline, the percent beside it
 //   cells     a battery of five cells
 //   vertical  an upright battery
-//   ring      a ring gauge, the percent (or a bolt) inside
+//   ring      a ring gauge with the percent or battery icon inside
 //   pill      a capsule filling up, the percent inside
 //   dot       a dot in the level's color and the percent
 //   text      just the percent (with a bolt while charging)
@@ -152,7 +152,7 @@ Item {
     Component {
         id: iconC
         FIcon {
-            icon: root.charging ? "battery_charging_full" : root.p >= 95 ? "battery_full" : "battery_" + Math.max(0, Math.min(6, Math.floor(root.p / 15))) + "_bar"
+            icon: root.p >= 95 ? "battery_full" : "battery_" + Math.max(0, Math.min(6, Math.floor(root.p / 15))) + "_bar"
             size: Math.round(root.size * 0.5)
             rotation: root.compact ? 0 : 90
             fill: 1
@@ -187,14 +187,6 @@ Item {
                 Row {
                     visible: !body.parent.slim
                     anchors.centerIn: parent
-                    FIcon {
-                        visible: root.charging
-                        anchors.verticalCenter: parent.verticalCenter
-                        icon: "bolt"
-                        size: Math.round(body.height * 0.8)
-                        fill: 1
-                        color: root.fillText
-                    }
                     FText {
                         visible: root.showPercent
                         anchors.verticalCenter: parent.verticalCenter
@@ -205,16 +197,6 @@ Item {
                         style: Text.Outline
                         styleColor: Theme.alpha(Theme.shadow, 0.25)
                     }
-                }
-                FIcon {
-                    visible: body.parent.slim && root.charging
-                    anchors.centerIn: parent
-                    icon: "bolt"
-                    size: Math.round(body.height * 1.1)
-                    fill: 1
-                    color: Theme.text
-                    style: Text.Outline
-                    styleColor: Theme.bg
                 }
             }
             Rectangle {
@@ -308,16 +290,6 @@ Item {
                     color: root.fill
                     Behavior on height { Anim {} }
                 }
-                FIcon {
-                    visible: root.charging
-                    anchors.centerIn: parent
-                    icon: "bolt"
-                    size: Math.round(vbody.width * 1.05)
-                    fill: 1
-                    color: Theme.text
-                    style: Text.Outline
-                    styleColor: Theme.bg
-                }
             }
         }
     }
@@ -368,15 +340,15 @@ Item {
                 }
             }
             FIcon {
-                visible: root.charging || !root.showPercent
+                visible: !root.showPercent
                 anchors.centerIn: parent
-                icon: root.charging ? "bolt" : "battery_full"
+                icon: "battery_full"
                 size: Math.round(parent.width * 0.5)
                 fill: 1
                 color: root.charging ? root.fill : Theme.textDim
             }
             FText {
-                visible: !root.charging && root.showPercent
+                visible: root.showPercent
                 anchors.centerIn: parent
                 text: Math.round(root.p)
                 font.pixelSize: Math.max(7, Math.round(parent.width * (root.p >= 100 ? 0.3 : 0.38)))
@@ -387,19 +359,10 @@ Item {
 
     component ChargeLabel: Row {
         id: label
-        required property bool charging
         required property string percent
         required property color tint
         required property real size
         spacing: 1
-        FIcon {
-            visible: label.charging
-            anchors.verticalCenter: parent.verticalCenter
-            icon: "bolt"
-            size: Math.round(label.size * 0.72)
-            fill: 1
-            color: label.tint
-        }
         FText {
             visible: text !== ""
             anchors.verticalCenter: parent.verticalCenter
@@ -422,7 +385,6 @@ Item {
             ChargeLabel {
                 id: capLabel
                 anchors.centerIn: parent
-                charging: root.charging
                 percent: root.showPercent ? String(Math.round(root.p)) : ""
                 size: cap.height
                 tint: Theme.text
@@ -438,7 +400,6 @@ Item {
                 ChargeLabel {
                     x: capLabel.x
                     y: capLabel.y
-                    charging: capLabel.charging
                     percent: capLabel.percent
                     size: cap.height
                     tint: root.fillText

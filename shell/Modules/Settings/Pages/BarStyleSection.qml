@@ -11,6 +11,7 @@ Group {
     id: root
     title: I18n.tr("Style")
     readonly property var b: Settings.data.bar
+    readonly property string radiusKey: b.style === "islands" ? "islandRadius" : "radius"
     readonly property var styles: [
         { value: "islands", label: I18n.tr("Islands"), hint: I18n.tr("Separate floating groups") },
         { value: "floating", label: I18n.tr("Floating"), hint: I18n.tr("One rounded bar") },
@@ -192,7 +193,7 @@ Group {
     SettingRow {
         visible: !Theme.barFlush && root.b.style !== "minimal"
         title: I18n.tr("Corner radius")
-        subtitle: (root.b.radius ?? -1) < 0 ? I18n.tr("Following Appearance → Corner roundness") : I18n.tr("Its own rounding (never more than fully round ends)")
+        subtitle: Theme.barRadiusSetting < 0 ? I18n.tr("Following Appearance → Corner roundness") : I18n.tr("Its own rounding (never more than fully round ends)")
         icon: "rounded_corner"
         Row {
             spacing: 8
@@ -202,18 +203,18 @@ Group {
                 from: 0
                 to: 28
                 stepSize: 1
-                value: (root.b.radius ?? -1) < 0 ? Theme.barRadius : root.b.radius
+                value: Theme.barRadiusSetting < 0 ? Theme.barRadius : Theme.barRadiusSetting
                 showValue: true
-                valueText: (root.b.radius ?? -1) < 0 ? "auto" : Math.round(value) + " px"
-                onMoved: v => root.b.radius = Math.round(v)
+                valueText: Theme.barRadiusSetting < 0 ? "auto" : Math.round(value) + " px"
+                onMoved: v => root.b[root.radiusKey] = Math.round(v)
             }
             FIconButton {
-                visible: (root.b.radius ?? -1) >= 0
+                visible: Theme.barRadiusSetting >= 0
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "link"
                 size: 30
                 iconSize: 16
-                onClicked: root.b.radius = -1
+                onClicked: root.b[root.radiusKey] = -1
             }
         }
     }

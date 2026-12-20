@@ -256,7 +256,8 @@ Singleton {
     readonly property int barIconSm: Math.min(barItem, Math.round(16 * (barCfg.iconScale ?? 1)))
     readonly property int barSpacing: Math.round(Math.max(2, barInset * 0.8) * ((barCfg.spacing ?? 1) > 0 ? barCfg.spacing : 1))
     // the bar's own corner radius: its setting (px), else the theme's, never more than a full round end
-    readonly property int barRadius: Math.min((barCfg.radius ?? -1) >= 0 ? Math.round(barCfg.radius * scale) : rLg, Math.floor(barHeight / 2))
+    readonly property int barRadiusSetting: barStyle === "islands" ? (barCfg.islandRadius ?? 15) : (barCfg.radius ?? -1)
+    readonly property int barRadius: Math.min(barRadiusSetting >= 0 ? Math.round(barRadiusSetting * scale) : rLg, Math.floor(barHeight / 2))
 
     // ── Motion ──
     readonly property real speed: a.animSpeed
