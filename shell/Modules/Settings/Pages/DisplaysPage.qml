@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs as Dialogs
 import Quickshell.Io
 import qs.Commons
 import qs.Services
@@ -494,6 +495,43 @@ CompactPage {
         pane: "displays"
         eligible: !!page.sel?.enabled
         title: I18n.tr("Color profiles")
+        SettingRow {
+            id: iccRow
+            readonly property string profile: page.selInfo?.iccProfile ?? "off"
+            visible: page.selInfo?.iccProfile !== undefined
+            enabled: !page.dirty && !Displays.busy && !Displays.confirming
+            title: I18n.tr("ICC profile")
+            icon: "palette"
+            subtitle: (profile === "auto" ? I18n.tr("Biri matches this display by monitor or connector name in the user ICC folder.")
+                : profile === "off" ? I18n.tr("Choose an RGB profile for this display.") : profile)
+                + " " + I18n.tr("Changes save immediately. HDR bypasses SDR calibration.")
+            FDropdown {
+                implicitWidth: 180
+                current: ["off", "auto"].includes(iccRow.profile) ? iccRow.profile : "file"
+                options: [{value: "off", label: I18n.tr("Off")},
+                    {value: "auto", label: I18n.tr("Automatic")},
+                    {value: "file", label: I18n.tr("Choose file…")}]
+                onSelected: v => {
+                    if (v === "file") {
+                        iccDialog.outputName = page.selected;
+                        iccDialog.open();
+                    } else {
+                        Displays.setIcc(page.selected, v);
+                    }
+                }
+            }
+            Dialogs.FileDialog {
+                id: iccDialog
+                property string outputName
+                title: I18n.tr("Choose an ICC profile") + " · " + outputName
+                nameFilters: ["ICC (*.icc *.icm *.ICC *.ICM)"]
+                onAccepted: {
+                    const url = selectedFile.toString();
+                    if (url.startsWith("file:///"))
+                        Displays.setIcc(outputName, decodeURIComponent(url.slice(7)));
+                }
+            }
+        }
         SettingRow {
             visible: page.sel?.enabled ?? false
             title: Niri.hyprland ? I18n.tr("Color profile") : I18n.tr("High dynamic range (HDR)")

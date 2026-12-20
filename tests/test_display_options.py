@@ -18,6 +18,32 @@ class DisplayOptionsTests(unittest.TestCase):
         self.assertEqual(cli["kdl_mask"](result).count("focus-at-startup"), 1)
         self.assertEqual(cli["primary_config_text"](result, "B"), result)
 
+    def test_icc_per_display(self):
+        write = cli["output_icc_text"]
+        original = ('output "DP-1" { icc-profile "auto"; scale 2; }\n'
+                    'output "DP-2" {\n    // icc-profile "unused"\n    hdr mode="on"\n}\n')
+        path = '/home/user/Displays/Panel "A"; RGB.icm'
+        text = write(original, "DP-2", path)
+        for name, expected in (("DP-1", "auto"), ("DP-2", path)):
+            block = cli["kdl_block"](text, "output", name)
+            self.assertEqual(cli["output_icc_profile"](text, block), expected)
+        self.assertEqual(write(text, "DP-2", path), text)
+        text = write(text, "DP-2", "auto")
+        self.assertIn('hdr mode="on"', text)
+        self.assertIn('// icc-profile "unused"', text)
+        text = write(text, "DP-1", "off")
+        self.assertIn('scale 2;', text)
+        self.assertEqual(text.count('icc-profile "auto"'), 1)
+
+    def test_icc_new_output_and_comments(self):
+        write = cli["output_icc_text"]
+        self.assertEqual(write("", "A", "off"), "")
+        text = write("", "A", "auto")
+        self.assertIn('icc-profile "auto"', text)
+        text = text.replace('"auto"', '"auto" // measured')
+        self.assertIn('// measured', write(text, "A", "off"))
+        self.assertIn('icc-profile "~/Panel.icc" // measured', write(text, "A", "~/Panel.icc"))
+
     def test_hdr_capability(self):
         edid = bytearray(256)
         edid[126] = 1

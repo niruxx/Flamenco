@@ -48,6 +48,7 @@
   flamenco keyboard get | defaults | functions | layouts | apply --json SPEC
   flamenco launch APP_ID       start a desktop app (used by app shortcuts)
   flamenco printers [--json] | default NAME | test NAME | cancel ID|all | service ACTION | add
+  flamenco display icc OUTPUT off|auto|PATH
   flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | virtual-create --json SPEC | virtual-remove NAME | fallback
   flamenco pointer get | apply --json SPEC   mouse / touchpad speed, acceleration, scrolling, tapping
   flamenco screenshot [region|screen|window] [--delay N] [--no-save]   niri's own screenshot tools
@@ -1697,6 +1698,59 @@ def app_output_config_text(text: str, name: str) -> str:
     return f"{marker}\nwindow-rule {{ open-on-output {kdl_quote(name)}; }}\n" + text
 
 
+def display_icc_supported():
+    # Probe the installed parser, since Biri and upstream use the same binary name.
+    if not shutil.which("niri"):
+        return False
+    try:
+        result = subprocess.run(["niri", "validate", "-c", "/dev/stdin"],
+                                input='output "DP-1" { icc-profile "auto"; }\n',
+                                text=True, capture_output=True, timeout=3)
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def output_icc_node(text, block):
+    if block:
+        start = block[1] + 1
+        body = text[start:block[2]]
+        for a, b in kdl_top_nodes(kdl_mask(body).replace(";", "\n"), "icc-profile"):
+            return start + a, start + b
+    return None
+
+
+def output_icc_profile(text, block):
+    node = output_icc_node(text, block)
+    return kdl_string_arg(text[slice(*node)]) if node else "off"
+
+
+def output_icc_text(text, name, profile):
+    block = kdl_block(text, "output", name)
+    node = output_icc_node(text, block)
+    if node:
+        a, b = node
+        old = text[a:b]
+        value = re.search(r'"(?:[^"\\]|\\.)*"', old)
+        if not value:
+            die("Cannot edit the existing ICC profile entry.")
+        if profile == "off":
+            if text[b:b+1] == ";":
+                return text[:a] + text[b+1:]
+            comment = old[value.end():]
+            if comment.strip():
+                return text[:a] + old[:old.index("icc-profile")] + comment.lstrip() + text[b:]
+            return text[:a] + text[b + int(text[b:b+1] == "\n"):]
+        return text[:a + value.start()] + kdl_quote(profile) + text[a + value.end():]
+    if profile == "off":
+        return text
+    line = "icc-profile " + kdl_quote(profile)
+    if not block:
+        return text.rstrip() + f'\n\noutput {kdl_quote(name)} {{\n    {line}\n}}\n'
+    pos = block[1] + 1
+    return text[:pos] + "\n" + block_indent(text, block) + line + "\n" + text[pos:]
+
+
 def output_hdr_node(text, block):
     if block:
         start = block[1] + 1
@@ -1764,7 +1818,7 @@ def output_hdr_text(text, name, mode, white=None):
     return text[:pos] + "\n" + block_indent(text, block) + line + "\n" + text[pos:]
 
 
-def display_save(spec: list[dict], primary: str = "", *, app_output: str | None = None, hdr=None) -> int:
+def display_save(spec: list[dict], primary: str = "", *, app_output: str | None = None, hdr=None, icc=None) -> int:
     if not NIRI_CONFIG.is_file():
         die(f"{NIRI_CONFIG} not found")
     text = NIRI_CONFIG.read_text()
@@ -1772,7 +1826,9 @@ def display_save(spec: list[dict], primary: str = "", *, app_output: str | None 
     if not backup.exists():
         backup.parent.mkdir(parents=True, exist_ok=True)
         backup.write_text(text)
-    if hdr is not None:
+    if icc is not None:
+        new = output_icc_text(text, *icc)
+    elif hdr is not None:
         new = output_hdr_text(text, *hdr)
     elif app_output is not None:
         new = app_output_config_text(text, app_output)
@@ -1886,6 +1942,24 @@ def cmd_display(args: list[str]) -> int:
     sub = args[0] if args else "list"
     hypr = compositor() == "hyprland" and "--from" not in args
     niri = compositor() == "niri" and "--from" not in args
+    if sub == "icc":
+        if not niri or len(args) != 3 or not display_icc_supported():
+            die("Usage on ICC-capable Biri: flamenco display icc OUTPUT off|auto|PATH")
+        name, profile = args[1:]
+        if not any(o["name"] == name and o["physical"] for o in display_list()):
+            die("Select a connected physical output.")
+        if profile not in ("off", "auto"):
+            path = Path(profile).expanduser()
+            if not path.is_absolute() or not path.is_file() or any(ord(c) < 32 for c in profile):
+                die("Select an existing ICC profile.")
+            try:
+                with path.open("rb") as f:
+                    header = f.read(128)
+            except OSError as e:
+                die(str(e))
+            if header[36:40] != b"acsp" or header[16:20] != b"RGB ":
+                die("Select an RGB ICC profile.")
+        return display_save([], icc=(name, profile))
     if sub == "hdr":
         if not niri or len(args) not in (3, 4) or args[2] not in ("off", "auto", "on"):
             die("usage: flamenco display hdr OUTPUT off|auto|on [NITS]")
@@ -1950,8 +2024,11 @@ def cmd_display(args: list[str]) -> int:
             primary = ""
             if niri and NIRI_CONFIG.is_file():
                 config = NIRI_CONFIG.read_text()
+                icc_supported = display_icc_supported()
                 for out in outs:
                     block = kdl_block(config, "output", out["name"])
+                    if icc_supported and out.get("physical"):
+                        out["iccProfile"] = output_icc_profile(config, block)
                     if out.get("hdrSupported") and NIRI_CONFIG != BIRI_CONFIG:
                         out["hdrMode"] = output_hdr_mode(config, block)
                         out["referenceLuminance"] = output_hdr_white(config, block)

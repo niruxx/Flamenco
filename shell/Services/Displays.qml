@@ -52,6 +52,12 @@ Singleton {
         preferenceWriter.command = [Paths.bin, "display", "primary", name];
         preferenceWriter.running = true;
     }
+    function setIcc(name, profile) {
+        if (busy || confirming || !outputs.some(o => o.name === name && o.iccProfile !== undefined))
+            return;
+        preferenceWriter.command = [Paths.bin, "display", "icc", name, profile];
+        preferenceWriter.running = true;
+    }
     function setHdr(name, mode, white) {
         if (busy || confirming) return;
         preferenceWriter.command = [Paths.bin, "display", "hdr", name, mode].concat(white === undefined ? [] : [String(white)]);
@@ -66,7 +72,11 @@ Singleton {
     Process {
         id: preferenceWriter
         onExited: code => {
-            if (command[2] === "hdr") {
+            if (command[2] === "icc") {
+                root.status = code === 0 ? I18n.tr("ICC preference saved.")
+                    : I18n.tr("Could not save the ICC profile. Check the RGB profile and display configuration.");
+                root.refresh();
+            } else if (command[2] === "hdr") {
                 root.status = code === 0 ? I18n.tr("HDR preference saved. Restart Biri to refresh color management.")
                     : I18n.tr("Could not save HDR settings. Check the output configuration.");
                 root.refresh();
