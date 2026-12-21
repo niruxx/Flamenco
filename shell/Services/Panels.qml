@@ -81,7 +81,7 @@ Singleton {
         // Keep existing calendar IPC commands and bindings working.
         if (name === "calendar") {
             name = "control";
-            controlDetail = "";
+            controlDetail = "calendar";
         }
         widgetsEdit = false;
         noteOrigin(from);
@@ -94,8 +94,10 @@ Singleton {
     }
 
     function toggle(name, s, from) {
-        if (name === "calendar")
-            name = "control";
+        if (name === "calendar") {
+            openControl("calendar", s, from);
+            return;
+        }
         const sc = targetScreen(s);
         if (current === name && screen === sc) {
             close();
@@ -108,7 +110,7 @@ Singleton {
 
     // Keep bar, dock and edge shortcuts pointed at the same Quick Settings pages.
     function openDashboard(tab, s, from) {
-        if (!tab || ["calendar", "home", "overview"].includes(tab))
+        if (!tab || ["home", "overview"].includes(tab))
             openControl("", s, from);
         else if (tab === "wellbeing" && !Wellbeing.enabled)
             openSettings("wellbeing");

@@ -16,10 +16,10 @@ Variants {
         cardPadding: Math.round(Theme.sp4 * panel.spacingScale)
         hAlign: Settings.data.control.align === "auto" ? "right" : Settings.data.control.align
         followOrigin: Settings.data.control.align === "auto"
-        readonly property bool dashboard: ["media", "weather", "system", "wellbeing"].includes(detail)
+        readonly property bool dashboard: ["calendar", "media", "weather", "system", "wellbeing"].includes(detail)
         readonly property bool wide: Settings.data.dashboard.style === "hub" && modelData.width >= 1100 * Theme.scale
         readonly property int detailWidth: wide ? 1120 : Math.max(560, Settings.data.dashboard.width)
-        cardWidth: Math.round((dashboard ? Math.max(detailWidth, qs.width) : Math.max(340, qs.width)) * Theme.scale)
+        cardWidth: Math.round((dashboard && detail !== "calendar" ? Math.max(detailWidth, qs.width) : Math.max(340, qs.width)) * Theme.scale)
         exclusiveKeyboard: dashboard
         onDetailChanged: if (shouldShow) resetScroll()
         onOpened: resetScroll()

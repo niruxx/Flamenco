@@ -21,7 +21,7 @@ BarChip {
     implicitHeight: !vertical ? cross : length
     Behavior on implicitHeight { enabled: root.vertical; Anim { area: "bar" } }
     Accessible.role: Accessible.Button
-    Accessible.name: I18n.tr("Live activities") + (Activities.count ? " · " + Activities.title + " " + Activities.time : "")
+    Accessible.name: I18n.tr("Live activities") + (Activities.count ? " · " + Activities.title + " " + Activities.time : " · " + I18n.tr("Calendar"))
     Accessible.onPressAction: clicked()
     padding: 4
     radius: Theme.rLg

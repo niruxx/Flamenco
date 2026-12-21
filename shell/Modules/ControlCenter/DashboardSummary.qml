@@ -33,6 +33,17 @@ ColumnLayout {
         FText {
             Layout.fillWidth: true
             text: Time.date
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: I18n.tr("Calendar") + " · " + text
+            function openCalendar() { Panels.controlDetail = "calendar"; }
+            Accessible.onPressAction: openCalendar()
+            Keys.onReturnPressed: openCalendar()
+            Keys.onSpacePressed: openCalendar()
+            FocusRing { anchors.margins: -Theme.sp1 }
+            HoverHandler { id: dateHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: parent.openCalendar() }
+            color: dateHover.hovered ? Theme.accent : Theme.text
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }

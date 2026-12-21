@@ -5,6 +5,7 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 import qs.Modules.ControlCenter
+import qs.Modules.Calendar
 
 Variants {
     model: Quickshell.screens
@@ -12,19 +13,14 @@ Variants {
     OverlayPanel {
         id: panel
         name: "activities"
-        cardWidth: Math.round(376 * Theme.scale)
+        cardWidth: Math.round(720 * Theme.scale)
         cardPadding: Theme.sp4
         bottomDrawer: Theme.barFlush && !Theme.barVertical
         exclusiveKeyboard: true
-        property bool editing: false
-        onOpened: {
-            resetScroll();
-            editing = !ActivityClock.active && !Activities.count;
-        }
+        onOpened: resetScroll()
         function start(seconds) {
             ActivityClock.start(seconds, labelField.text);
             labelField.text = "";
-            editing = false;
         }
 
         ColumnLayout {
@@ -59,61 +55,6 @@ Variants {
                     icon: "close"
                     accessibleName: I18n.tr("Close")
                     onClicked: Panels.close()
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: ActivityClock.active
-                spacing: Theme.sp3
-                FText {
-                    text: ActivityClock.display
-                    font.pixelSize: Math.round(26 * Theme.scale)
-                    font.weight: Font.DemiBold
-                    color: ActivityClock.finished ? Theme.accent : Theme.text
-                }
-                Rectangle {
-                    visible: ActivityClock.countdown
-                    Layout.fillWidth: true
-                    implicitHeight: 5
-                    radius: 3
-                    color: Theme.alpha(Theme.text, 0.18)
-                    Rectangle {
-                        width: parent.width * ActivityClock.progress
-                        height: parent.height
-                        radius: parent.radius
-                        color: Theme.accent
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.sp2
-                    FButton {
-                        visible: !ActivityClock.finished
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        radius: height / 2
-                        text: ActivityClock.running ? I18n.tr("Pause") : I18n.tr("Resume")
-                        onClicked: ActivityClock.toggle()
-                    }
-                    FButton {
-                        visible: ActivityClock.countdown
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        radius: height / 2
-                        variant: "tonal"
-                        text: I18n.tr("+1 min")
-                        onClicked: ActivityClock.extend()
-                    }
-                    FButton {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        radius: height / 2
-                        color: Theme.mix(Theme.surface, Theme.error, 0.26)
-                        variant: "tonal"
-                        text: ActivityClock.finished ? I18n.tr("Done") : ActivityClock.countdown ? I18n.tr("Cancel") : I18n.tr("Reset")
-                        onClicked: ActivityClock.cancel()
-                    }
                 }
             }
 
@@ -168,54 +109,153 @@ Variants {
                     onTriggered: Audio.toggleGroupMute(modelData)
                 }
             }
-            FButton {
-                visible: !ActivityClock.active && !panel.editing
+
+            Rectangle {
                 Layout.fillWidth: true
-                variant: "tonal"
-                icon: "timer"
-                text: I18n.tr("Timer or stopwatch")
-                onClicked: panel.editing = true
+                implicitHeight: 1
+                color: Theme.border
             }
-            ColumnLayout {
-                visible: !ActivityClock.active && panel.editing
+
+            GridLayout {
+                id: tools
                 Layout.fillWidth: true
-                spacing: Theme.sp2
-                FTextField {
-                    id: labelField
+                readonly property bool wide: width >= 610 * Theme.scale
+                columns: wide ? 3 : 1
+                columnSpacing: Theme.sp4
+                rowSpacing: Theme.sp3
+
+                Loader {
                     Layout.fillWidth: true
-                    placeholder: I18n.tr("Label (optional)")
-                    input.maximumLength: 60
-                    onAccepted: duration.focusInput()
+                    Layout.preferredWidth: 340 * Theme.scale
+                    Layout.alignment: Qt.AlignTop
+                    active: panel.visible
+                    sourceComponent: CalendarView {}
                 }
-                RowLayout {
+
+                Rectangle {
+                    Layout.fillWidth: !tools.wide
+                    Layout.fillHeight: tools.wide
+                    implicitWidth: 1
+                    implicitHeight: 1
+                    color: Theme.border
+                }
+
+                ColumnLayout {
                     Layout.fillWidth: true
-                    FTextField {
-                        id: duration
-                        readonly property int seconds: ActivityClock.parseDuration(text)
+                    Layout.preferredWidth: 300 * Theme.scale
+                    Layout.alignment: Qt.AlignTop
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        icon: "timer"
-                        text: "5:00"
-                        placeholder: "mm:ss"
-                        input.maximumLength: 7
-                        onAccepted: if (seconds) panel.start(seconds)
+                        visible: ActivityClock.active
+                        spacing: Theme.sp3
+                        FText {
+                            text: ActivityClock.display
+                            font.pixelSize: Math.round(26 * Theme.scale)
+                            font.weight: Font.DemiBold
+                            color: ActivityClock.finished ? Theme.accent : Theme.text
+                        }
+                        Rectangle {
+                            visible: ActivityClock.countdown
+                            Layout.fillWidth: true
+                            implicitHeight: 5
+                            radius: 3
+                            color: Theme.alpha(Theme.text, 0.18)
+                            Rectangle {
+                                width: parent.width * ActivityClock.progress
+                                height: parent.height
+                                radius: parent.radius
+                                color: Theme.accent
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.sp2
+                            FButton {
+                                visible: !ActivityClock.finished
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                radius: height / 2
+                                text: ActivityClock.running ? I18n.tr("Pause") : I18n.tr("Resume")
+                                onClicked: ActivityClock.toggle()
+                            }
+                            FButton {
+                                visible: ActivityClock.countdown
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                radius: height / 2
+                                variant: "tonal"
+                                text: I18n.tr("+1 min")
+                                onClicked: ActivityClock.extend()
+                            }
+                            FButton {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                radius: height / 2
+                                color: Theme.mix(Theme.surface, Theme.error, 0.26)
+                                variant: "tonal"
+                                text: ActivityClock.finished ? I18n.tr("Done") : ActivityClock.countdown ? I18n.tr("Cancel") : I18n.tr("Reset")
+                                onClicked: ActivityClock.cancel()
+                            }
+                        }
                     }
-                    FButton {
-                        text: I18n.tr("Start timer")
-                        disabled: !duration.seconds
-                        onClicked: panel.start(duration.seconds)
+                    ColumnLayout {
+                        visible: !ActivityClock.active
+                        Layout.fillWidth: true
+                        spacing: Theme.sp2
+                        RowLayout {
+                            FIcon { icon: "timer"; color: Theme.accent }
+                            FText {
+                                text: I18n.tr("Timer")
+                                font.pixelSize: Theme.fsLg
+                                font.weight: Font.Bold
+                            }
+                        }
+                        FTextField {
+                            id: labelField
+                            Layout.fillWidth: true
+                            placeholder: I18n.tr("Label (optional)")
+                            input.maximumLength: 60
+                            onAccepted: duration.focusInput()
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            FTextField {
+                                id: duration
+                                readonly property int seconds: ActivityClock.parseDuration(text)
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                icon: "timer"
+                                text: "5:00"
+                                placeholder: "mm:ss"
+                                input.maximumLength: 7
+                                onAccepted: if (seconds) panel.start(seconds)
+                            }
+                            FButton {
+                                text: I18n.tr("Start timer")
+                                disabled: !duration.seconds
+                                onClicked: panel.start(duration.seconds)
+                            }
+                        }
+                        FText {
+                            text: I18n.tr("Enter minutes or mm:ss")
+                            font.pixelSize: Theme.fsXs
+                            dim: true
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.topMargin: Theme.sp2
+                            Layout.bottomMargin: Theme.sp2
+                            implicitHeight: 1
+                            color: Theme.border
+                        }
+                        FButton {
+                            icon: "play_arrow"
+                            Layout.fillWidth: true
+                            text: I18n.tr("Start stopwatch")
+                            variant: "tonal"
+                            onClicked: panel.start(0)
+                        }
                     }
-                }
-                FText {
-                    text: I18n.tr("Enter minutes or mm:ss")
-                    font.pixelSize: Theme.fsXs
-                    dim: true
-                }
-                FButton {
-                    Layout.fillWidth: true
-                    text: I18n.tr("Start stopwatch")
-                    variant: "tonal"
-                    onClicked: panel.start(0)
                 }
             }
         }
