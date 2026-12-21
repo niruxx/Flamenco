@@ -1,0 +1,35 @@
+name: Regression
+
+on:
+  push:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: arch
+            image: archlinux:latest
+          - target: debian
+            image: debian:stable
+          - target: fedora
+            image: fedora:latest
+          - target: nix
+            image: debian:stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test in a clean container
+        run: |
+          docker run --rm --volume "$GITHUB_WORKSPACE:/src:ro" --workdir /src \
+            "${{ matrix.image }}" bash tools/ci/check.sh "${{ matrix.target }}"

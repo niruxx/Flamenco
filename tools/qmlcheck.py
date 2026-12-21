@@ -45,8 +45,10 @@ ClippingWrapperRectangle WrapperRectangle WrapperItem WrapperMouseArea ElapsedTi
 SoundEffect MediaPlayer AudioOutput VideoOutput Video DesktopEntries PopupAnchor ColorQuantizer Retainable
 PathAttribute PathPercent PathInterpolator Path RectangularShadow RotationAnimator OpacityAnimator ScaleAnimator XAnimator YAnimator
 """.split())
+NON_VISUAL = {"JsonObject", "JsonAdapter", "Singleton", "QtObject", "Scope", "Variants", "Timer", "Process",
+                "Connections", "IpcHandler", "FileView", "LazyLoader", "Component", "ShellRoot"}
 # objects that aren't QQuickItems; a Behavior directly inside them crashes Qt 6.12
-NON_ITEM = {"Singleton", "Scope", "ShellRoot", "PanelWindow", "FloatingWindow", "PopupWindow", "Variants", "LazyLoader",
+NON_ITEM = NON_VISUAL | {"Singleton", "Scope", "ShellRoot", "PanelWindow", "FloatingWindow", "PopupWindow", "Variants", "LazyLoader",
             "QtObject", "WlSessionLock", "WlSessionLockSurface", "Popup", "OverlayPanel", "TrayMenu", "TrayTooltip"}
 # types with no default property: a child object declared inside one fails to load
 # JavaScript reserved and future-reserved words; QML rejects them as identifiers
@@ -61,7 +63,7 @@ NO_DEFAULT = {"Timer", "WheelHandler", "TapHandler", "HoverHandler", "DragHandle
               "Process", "StdioCollector", "SplitParser", "Socket", "FontLoader", "SystemClock", "IdleMonitor"}
 # shell files whose root object is one of those (and that don't add a default property)
 for f in files:
-    body = re.sub(r'(?m)^\s*(import|pragma)\b.*$|/\*.*?\*/|//[^\n]*', '', f.read_text(), flags=re.S)
+    body = re.sub(r'(?m)^\s*(import|pragma)\b[^\n]*$|/\*.*?\*/|//[^\n]*', '', f.read_text(), flags=re.S)
     m = re.search(r'([A-Z]\w*)\s*\{', body)
     if m and m.group(1) in NO_DEFAULT and "default property" not in body:
         NO_DEFAULT.add(f.stem)
@@ -109,14 +111,12 @@ for f in files:
                "opacity", "scale", "rotation", "anchors", "clip", "implicitWidth", "implicitHeight", "baseline",
                "transform", "antialiasing", "smooth"}
     # only inside visual objects: settings, services and the like don't have these
-    NON_ITEM = {"JsonObject", "JsonAdapter", "Singleton", "QtObject", "Scope", "Variants", "Timer", "Process",
-                "Connections", "IpcHandler", "FileView", "LazyLoader", "Component", "ShellRoot"}
     if not f.relative_to(root).as_posix().startswith("Compat/"):
         stack = []
         for m in re.finditer(r'([A-Z][\w.]*)\s*(?:on\s+[\w.]+\s*)?\{|\{|\}|\bproperty\s+[\w<>.]+\s+(\w+)', code):
             t = m.group(0)
             if m.group(2):
-                if m.group(2) in BUILTIN and stack and stack[-1] not in NON_ITEM:
+                if m.group(2) in BUILTIN and stack and stack[-1] not in NON_VISUAL:
                     report(f, f"{line(m.start())}: a new property can't be called '{m.group(2)}' in {stack[-1]} (it already has one)")
             elif t == "}":
                 if stack:

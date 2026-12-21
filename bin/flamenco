@@ -145,6 +145,7 @@ def shell_dir() -> Path:
     here = Path(__file__).resolve().parent
     candidates = [
         os.environ.get("FLAMENCO_SHELL_DIR"),
+        here / "shell",
         here.parent / "shell",
         here.parent / "share/flamenco-shell/shell",
         XDG_DATA / "flamenco-shell/shell",

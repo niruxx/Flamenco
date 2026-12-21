@@ -19,8 +19,9 @@ CompactPage {
     readonly property var l: Settings.data.lock
     readonly property bool canArrange: !LoginLayout.shared || (LoginLayout.ready && !LoginLayout.locked)
     component LayoutSwitch: SwitchRow {
-        enabled: page.canArrange
-        target: LoginLayout.ready ? LoginLayout : page.l
+        required property var owner
+        enabled: owner.canArrange
+        target: LoginLayout.ready ? LoginLayout : owner.l
         onEdited: if (LoginLayout.ready) LoginLayout.save()
     }
     Group {
@@ -58,9 +59,9 @@ CompactPage {
                 }
             }
         }
-        LayoutSwitch { visible: page.l.backend === "flamenco"; title: I18n.tr("Clock and date"); icon: "schedule"; key: "showClock" }
-        LayoutSwitch { visible: page.l.backend === "flamenco"; title: I18n.tr("Status indicators"); icon: "wifi"; key: "showStatus" }
-        LayoutSwitch { visible: page.l.backend === "flamenco"; title: I18n.tr("Session buttons"); icon: "power_settings_new"; key: "showActions" }
+        LayoutSwitch { owner: page; visible: page.l.backend === "flamenco"; title: I18n.tr("Clock and date"); icon: "schedule"; key: "showClock" }
+        LayoutSwitch { owner: page; visible: page.l.backend === "flamenco"; title: I18n.tr("Status indicators"); icon: "wifi"; key: "showStatus" }
+        LayoutSwitch { owner: page; visible: page.l.backend === "flamenco"; title: I18n.tr("Session buttons"); icon: "power_settings_new"; key: "showActions" }
 
         Repeater {
             model: page.l.backend === "flamenco" ? Quickshell.screens : []
@@ -175,7 +176,7 @@ CompactPage {
     Group {
         pane: "lock-screen"
         title: I18n.tr("Appearance")
-        LayoutSwitch { title: I18n.tr("Media controls on lock screen"); icon: "music_note"; key: "showMedia" }
+        LayoutSwitch { owner: page; title: I18n.tr("Media controls on lock screen"); icon: "music_note"; key: "showMedia" }
         TextRow { title: I18n.tr("Avatar image"); subtitle: I18n.tr("Or choose a picture in Users"); icon: "account_circle"; target: Settings.data.general; key: "avatar"; placeholder: I18n.tr("~/.face") }
     }
 

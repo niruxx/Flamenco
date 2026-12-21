@@ -14,7 +14,7 @@ install:
 	install -m 755 bin/flamenco $(SHARE)/flamenco
 	install -d $(PREFIX)/share/sounds
 	cp -r data/sounds/flamenco $(PREFIX)/share/sounds/
-	ln -sf $(SHARE)/flamenco $(BIN)/flamenco
+	ln -sf ../share/flamenco-shell/flamenco $(BIN)/flamenco
 	install -Dm644 data/flamenco-settings.desktop $(PREFIX)/share/applications/flamenco-settings.desktop
 	install -Dm644 data/flamenco-settings.svg $(PREFIX)/share/icons/hicolor/scalable/apps/flamenco-settings.svg
 	@echo "Installed. Add the output of 'flamenco niri-config' to ~/.config/niri/config.kdl"
@@ -33,3 +33,8 @@ uninstall:
 
 run:
 	./bin/flamenco run --fg
+
+.PHONY: check
+check:
+	python3 tools/qmlcheck.py
+	python3 -m unittest discover -v -s tests

@@ -39,8 +39,8 @@ LoginWidgetCard {
         component Hand: Rectangle {
             property real turn      // degrees clockwise from 12
             property real length
-            x: root.size / 2 - width / 2
-            y: root.size / 2 - length
+            x: parent.width / 2 - width / 2
+            y: parent.height / 2 - length
             height: length + 10
             radius: width / 2
             antialiasing: true

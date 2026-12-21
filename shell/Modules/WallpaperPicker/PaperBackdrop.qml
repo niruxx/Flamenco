@@ -43,22 +43,24 @@ Item {
     }
     onPathChanged: load()
 
+    function startFade() { fade.restart(); }
     component Layer: SafeImage {
+        required property Item backdrop
         id: layer
         anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
-        sourceSize: Qt.size(root.width, root.height)
-        z: root.incoming === layer ? 1 : 0
-        opacity: root.incoming === layer ? root.blend : 1
-        scale: root.motion ? 1 + 0.045 * root.confirmation : 1
+        sourceSize: Qt.size(backdrop.width, backdrop.height)
+        z: backdrop.incoming === layer ? 1 : 0
+        opacity: backdrop.incoming === layer ? backdrop.blend : 1
+        scale: backdrop.motion ? 1 + 0.045 * backdrop.confirmation : 1
         onStatusChanged: {
-            if (status !== Image.Ready || root.incoming !== layer) return;
-            if (!root.duration || root.current.status !== Image.Ready) root.swap();
-            else fade.restart();
+            if (status !== Image.Ready || backdrop.incoming !== layer) return;
+            if (!backdrop.duration || backdrop.current.status !== Image.Ready) backdrop.swap();
+            else backdrop.startFade();
         }
     }
-    Layer { id: first }
-    Layer { id: second }
+    Layer { id: first; backdrop: root }
+    Layer { id: second; backdrop: root }
     Rectangle {
         z: 2
         anchors.fill: parent

@@ -1,0 +1,45 @@
+"""Regression coverage for staged installs, without touching the user's prefix."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class InstallTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.env = {"HOME": tmp.name, "PATH": os.environ["PATH"]}
+        self.prefix = self.home / "stage"
+        self.make("install")
+
+    def make(self, target):
+        subprocess.run(["make", target, f"PREFIX={self.prefix}"], check=True,
+                       cwd=ROOT, env=self.env, stdout=subprocess.DEVNULL)
+
+    def test_relocated_cli_uses_bundled_template_without_writing(self):
+        prefix = self.prefix.rename(self.home / "relocated")
+        template = prefix / "share/flamenco-shell/niri/config.kdl"
+        with template.open("a") as stream:
+            stream.write("\n// staged template marker\n")
+        result = subprocess.run([prefix / "bin/flamenco", "niri-config", "--print"],
+                                cwd=self.home, env=self.env, check=True,
+                                text=True, stdout=subprocess.PIPE)
+        self.assertIn("staged template marker", result.stdout)
+        self.assertFalse((self.home / ".config/niri/config.kdl").exists())
+
+    def test_reinstall_and_uninstall_preserve_unrelated_files(self):
+        other = self.prefix / "share/applications/other.desktop"
+        other.write_text("keep")
+        self.make("install")
+        self.assertFalse((self.prefix / "share/flamenco-shell/shell/shell").exists())
+        self.make("uninstall")
+        for path in ("bin/flamenco", "share/flamenco-shell", "share/sounds/flamenco",
+                     "share/applications/flamenco-settings.desktop",
+                     "share/icons/hicolor/scalable/apps/flamenco-settings.svg"):
+            self.assertFalse(os.path.lexists(self.prefix / path), path)
+        self.assertEqual(other.read_text(), "keep")

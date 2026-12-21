@@ -18,6 +18,8 @@
 
 The default layout puts workspaces on the left, media in the middle and system controls on the right. Open Settings to move the bar to another edge, change its widgets or switch layouts. You can keep your colors when you change layouts.
 
+Contributions made with AI and LLMs are welcome. Read the [AI usage policy](docs/ai-usage.md) and [pre-merge regression checklist](docs/regression-tests.md).
+
 ## Getting started
 
 Install Quickshell, Python 3 and your compositor. Flamenco bundles its fonts and icons. See the [dependency list](docs/guide.md#getting-started) for optional features such as Wi-Fi controls, clipboard history and live wallpapers.
