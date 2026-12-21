@@ -15,7 +15,7 @@ Singleton {
     readonly property var cfg: Settings.data.windows
     readonly property var keys: ["gaps", "struts", "centerColumn", "defaultWidth", "focusRing", "focusRingWidth", "border",
         "borderWidth", "activeColor", "inactiveColor", "borderActiveColor", "borderInactiveColor", "gradient", "gradientTo",
-        "gradientAngle", "cornerRadius", "shadows", "focusFollowsMouse", "warpMouse",
+        "gradientAngle", "cornerRadius", "shadows", "focusFollowsMouse", "focusOutputsOnly", "warpMouse",
         "hideCursorTyping", "hideCursorAfter", "preferNoCsd", "hotCorners", "skipHotkeyOverlay", "workspaceBackForth", "floating"]
     property string status: ""
     property bool failed: false
@@ -23,13 +23,16 @@ Singleton {
     // a change made before the compositor config was read in; applied right after
     property bool pending: false
 
+    property bool outputsOnlySupported: false
+    property bool loaded: false
+
     function load() {
-        if (!cfg.imported && !getter.running)
+        if (!loaded && !getter.running)
             getter.running = true;
     }
 
     function queue() {
-        if (cfg.imported) {
+        if (cfg.imported && (loaded || Niri.hyprland)) {
             applyDelay.restart();
         } else {
             // reading the config first keeps settings this page doesn't show
@@ -126,6 +129,17 @@ Singleton {
             onStreamFinished: {
                 try {
                     const d = JSON.parse(text);
+                    root.outputsOnlySupported = !!d.outputsOnlySupported;
+                    root.loaded = true;
+                    if (root.cfg.imported) {
+                        if (root.outputsOnlySupported)
+                            root.cfg.focusOutputsOnly = !!d.focusOutputsOnly;
+                        if (root.pending) {
+                            root.pending = false;
+                            root.queue();
+                        }
+                        return;
+                    }
                     for (const k of root.keys)
                         if (d[k] !== undefined) {
                             // On Hyprland, the shell setting is authoritative. This lets the

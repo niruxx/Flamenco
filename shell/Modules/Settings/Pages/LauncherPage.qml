@@ -46,7 +46,7 @@ CompactPage {
         title: I18n.tr("Search")
         ChoiceRow {
             title: I18n.tr("View")
-            subtitle: (page.l.view || "list") === "grid" ? I18n.tr("Apps as a grid with categories until you type, then the list of results") : I18n.tr("Alphabetical list with pinned apps first")
+            subtitle: (page.l.view || "list") === "grid" ? I18n.tr("Apps as a grid with categories until you type, then the list of results") : I18n.tr("List with categories and sorting. Hold an app to organize folders.")
             icon: "apps"
             target: page.l
             key: "view"
@@ -55,7 +55,7 @@ CompactPage {
         }
         SettingRow {
             title: I18n.tr("Pinned apps")
-            subtitle: (page.l.pinned || []).length ? (page.l.pinned || []).map(id => Apps.all.find(e => e.id === id)?.name ?? id).join(", ") + ". First when nothing's typed" : I18n.tr("Alt+P or right-click an app in the launcher pins it; pinned apps come first")
+            subtitle: (page.l.pinned || []).length ? (page.l.pinned || []).map(id => Apps.all.find(e => e.id === id)?.name ?? id).join(", ") + ". Shown in the Pinned filter" : I18n.tr("Alt+P or right-click an app in the launcher pins it; the default order puts pins first")
             icon: "keep"
             FButton { visible: (page.l.pinned || []).length > 0; text: I18n.tr("Unpin all"); variant: "text"; onClicked: page.l.pinned = [] }
         }
@@ -91,7 +91,7 @@ CompactPage {
         title: I18n.tr("Clipboard history")
         SettingRow {
             title: !Clipboard.available ? I18n.tr("Needs cliphist and wl-clipboard") : Clipboard.othersWatching ? I18n.tr("Recorded by something else") : Clipboard.watching ? I18n.tr("Recording") : I18n.tr("Off")
-            subtitle: !Clipboard.available ? "sudo pacman -S cliphist wl-clipboard" : Clipboard.othersWatching ? I18n.tr("A wl-paste … cliphist store started elsewhere (your compositor config) keeps it") : Clipboard.entries.length + " items. Add \"Clipboard history\" to the bar (Settings → Bar) for a button that opens it."
+            subtitle: !Clipboard.available ? "sudo pacman -S cliphist wl-clipboard" : Clipboard.othersWatching ? I18n.tr("A wl-paste … cliphist store started elsewhere (your compositor config) keeps it") : Clipboard.entries.length + " " + I18n.tr("items")
             icon: "content_paste"
             FButton {
                 text: I18n.tr("Open")
@@ -106,10 +106,41 @@ CompactPage {
         SwitchRow {
             visible: !Clipboard.othersWatching
             title: I18n.tr("Keep a clipboard history")
-            subtitle: I18n.tr("Flamenco records what you copy, text and images, with cliphist")
+            subtitle: I18n.tr("Record copied text and images with cliphist")
             icon: "history"
             target: Settings.data.clipboard
             key: "watch"
+        }
+        SwitchRow {
+            title: I18n.tr("Show clipboard icon in the bar")
+            subtitle: I18n.tr("Hiding the icon keeps the shortcut available.")
+            icon: "content_paste"
+            target: Settings.data.clipboard
+            key: "showBarIcon"
+        }
+        SettingRow {
+            id: clipboardKeys
+            property string warning: ""
+            title: I18n.tr("Clipboard history shortcut")
+            icon: "keyboard"
+            subtitle: warning || Keyboard.status || I18n.tr("Click to record a shortcut. Press Esc to cancel.")
+            onVisibleChanged: if (visible) Keyboard.load()
+            Component.onCompleted: if (visible) Keyboard.load()
+
+            RowLayout {
+                enabled: Keyboard.bindingsLoaded
+                FKeyRecorder {
+                    implicitWidth: recording ? 300 : 200
+                    value: Keyboard.clipboardShortcut?.key ?? ""
+                    onRecorded: combo => clipboardKeys.warning = Keyboard.setClipboardKey(combo)
+                }
+                FIconButton {
+                    icon: "close"
+                    accessibleName: I18n.tr("Clear clipboard shortcut")
+                    disabled: !Keyboard.clipboardShortcut
+                    onClicked: clipboardKeys.warning = Keyboard.setClipboardKey("")
+                }
+            }
         }
         SliderRow { title: I18n.tr("Items to keep"); icon: "format_list_numbered"; target: Settings.data.clipboard; key: "maxItems"; from: 50; to: 2000; stepSize: 50 }
         SettingRow {

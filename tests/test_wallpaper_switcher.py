@@ -1,0 +1,92 @@
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@unittest.skipUnless(shutil.which("qs") and os.getenv("WAYLAND_DISPLAY"), "requires Quickshell on Wayland")
+class WallpaperPickerTest(unittest.TestCase):
+    def test_card_click_and_space(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shell = root / "shell"
+            shutil.copytree(ROOT / "shell", shell)
+            (root / "flamenco").mkdir()
+            folder = root / "images"
+            folder.mkdir()
+            from PIL import Image
+            for i, color in enumerate(["red", "blue", "green", "orange", "pink"]):
+                Image.new("RGB", (80, 50), color).save(folder / f"{i}.png")
+            (root / "flamenco/settings.json").write_text(json.dumps({
+                "configVersion": 25, "wallpaper": {"dir": str(folder), "current": str(folder / "0.png"),
+                "picker": "cardpaper", "duration": 500, "perScreen": True}}))
+            (shell / "shell.qml").write_text("""
+import Quickshell
+import qs.Modules.WallpaperPicker
+ShellRoot { WallpaperCarousel {} }
+""")
+            picker = shell / "Modules/WallpaperPicker/WallpaperCarousel.qml"
+            # Keep input inside the test shell without grabbing the desktop keyboard.
+            source = picker.read_text().replace("import QtQuick\n", "import QtQuick\nimport QtTest\n", 1)
+            source = source.replace("shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None", "WlrKeyboardFocus.None")
+            source = source.replace("        id: win", """
+        id: win
+        mask: Region {}
+        Component.onCompleted: contentItem.opacity = 0
+        TestEvent { id: input }
+        Timer {
+            interval: 180
+            running: win.modelData === Quickshell.screens[0]
+            repeat: true
+            property int step: 0
+            function check(ok, why) {
+                if (!ok) {
+                    console.error("FAILED", step, why);
+                    Qt.quit();
+                }
+            }
+            onTriggered: {
+                if (step === 0) {
+                    if (!Settings.ready || win.files.length < 5) return;
+                    Panels.open("wallpaper", win.screenName);
+                } else if (step === 3 || step === 12) {
+                    const i = step === 3 ? 1 : 3;
+                    const card = view.itemAtIndex(i);
+                    check(!!card, "neighbor");
+                    input.mouseClick(card, card.width * 0.8, card.height / 2, Qt.LeftButton, Qt.NoModifier, 1);
+                    check(win.applied === win.files[i] && win.selected === win.files[i], "click");
+                } else if (step === 4 || step === 13) {
+                    check(backdrop.item.confirmation > 0, "animation");
+                    check(backdrop.item.blend > 0 && backdrop.item.blend < 1, "crossfade");
+                } else if (step === 7 || step === 16) {
+                    const i = step === 7 ? 2 : 4;
+                    view.currentIndex = i;
+                    check(win.applied !== win.files[i], "browse");
+                    keys.handleKey({key: Qt.Key_Space, isAutoRepeat: false});
+                    check(win.applied === win.files[i], "space");
+                } else if (step === 10) {
+                    Settings.data.wallpaper.picker = "stacked";
+                } else if (step === 17) {
+                    win.apply(1);
+                } else if (step === 21) {
+                    check(win.applied === win.files[1], "last selection");
+                    check(String(backdrop.item.current.path) === Wallpapers.stillUrl(win.applied), "final image");
+                    console.log("PICKER_OK");
+                    Qt.quit();
+                }
+                step++;
+            }
+        }""", 1)
+            picker.write_text(source)
+            env = dict(os.environ, XDG_CONFIG_HOME=tmp, XDG_CACHE_HOME=tmp, XDG_STATE_HOME=tmp,
+                       FLAMENCO_BIN="/usr/bin/true")
+            result = subprocess.run(["timeout", "6", "qs", "-p", str(shell)], env=env, text=True, timeout=10,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertIn("PICKER_OK", result.stdout)
+            self.assertNotRegex(result.stdout, "FAILED|TypeError|ReferenceError|Binding loop")

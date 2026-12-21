@@ -45,14 +45,20 @@ Variants {
         // this screen's own widgets (Settings → Bar → Layout for), else the shared layout
         readonly property var layout: (cfg.perScreen || {})[modelData.name] ?? cfg
 
-        // Supply the shortcut without rewriting the user's per-screen layouts.
+        // Respect explicit placements, including per-screen custom layouts.
         readonly property var rightWidgets: {
-            const right = layout.right ?? cfg.right;
-            if (!Settings.data.ai.enabled || right.includes("assistant")
-                || (layout.left ?? cfg.left).includes("assistant")
-                || (layout.center ?? cfg.center).includes("assistant"))
-                return right;
-            return right.concat(["assistant"]);
+            const right = (layout.right ?? cfg.right).slice();
+            const placed = id => right.includes(id) || (layout.left ?? cfg.left).includes(id)
+                || (layout.center ?? cfg.center).includes(id);
+            const clip = Settings.data.clipboard;
+            if (clip.showBarIcon && !placed("clipboard") && (clip.watch || Clipboard.othersWatching
+                    || (Panels.current === "clipboard" && Panels.screen === modelData.name))) {
+                const bell = right.indexOf("notifications");
+                right.splice(bell < 0 ? right.length : bell, 0, "clipboard");
+            }
+            if (Settings.data.ai.enabled && !placed("assistant"))
+                right.push("assistant");
+            return right;
         }
         onRightWidgetsChanged: refit()
 

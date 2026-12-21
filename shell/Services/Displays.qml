@@ -59,6 +59,12 @@ Singleton {
         preferenceWriter.command = [Paths.bin, "display", option, name, profile];
         preferenceWriter.running = true;
     }
+    function setLease(name, on) {
+        if (busy || confirming || Niri.hyprland)
+            return;
+        preferenceWriter.command = [Paths.bin, "display", "drm-lease", name, on ? "on" : "off"];
+        preferenceWriter.running = true;
+    }
     function setHdr(name, mode, white) {
         if (busy || confirming) return;
         preferenceWriter.command = [Paths.bin, "display", "hdr", name, mode].concat(white === undefined ? [] : [String(white)]);
@@ -73,7 +79,11 @@ Singleton {
     Process {
         id: preferenceWriter
         onExited: code => {
-            if (["icc", "icc-intent", "hdr-icc"].includes(command[2])) {
+            if (command[2] === "drm-lease") {
+                root.status = code === 0 ? I18n.tr("VR headset preference saved.")
+                    : I18n.tr("Could not change DRM leasing. Keep another display enabled and check the compositor configuration.")
+                root.refresh();
+            } else if (["icc", "icc-intent", "hdr-icc"].includes(command[2])) {
                 root.status = code === 0 ? I18n.tr("ICC preference saved.")
                     : command[2] === "hdr-icc" ? I18n.tr("Could not save HDR calibration. Enable HDR and choose a full-range RGB PQ display profile with a cICP tag.")
                     : command[2] === "icc-intent" ? I18n.tr("Could not save the rendering intent. Check compositor support and configuration.")
@@ -101,7 +111,8 @@ Singleton {
     function specFrom(list) {
         return list.map(o => ({
                     name: o.name,
-                    enabled: o.enabled,
+                    enabled: o.enabled && !o.drmLease,
+                    drmLease: o.drmLease,
                     mode: o.current ?? o.modes.find(m => m.preferred) ?? o.modes[0] ?? null,
                     scale: o.scale || 1,
                     transform: o.transform,
@@ -141,6 +152,8 @@ Singleton {
             if (old && old.maxBpc === output.maxBpc) {
                 delete old.maxBpc;
                 delete output.maxBpc;
+            } else if (old && old.maxBpc === 0) {
+                old.maxBpc = outputs.find(o => o.name === old.name)?.liveBpc;
             }
         }
         apply(pendingSpec);

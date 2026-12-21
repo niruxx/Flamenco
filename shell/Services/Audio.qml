@@ -18,12 +18,13 @@ Singleton {
 
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
     readonly property var sources: Pipewire.nodes.values.filter(n => !n.isSink && !n.isStream && n.audio)
-    // apps currently playing audio (playback streams)
-    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio)
+    // PipeWire categorizes a playback stream by the sink it feeds.
+    // Capture streams read a source, so their isSink flag is false.
+    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio)
 
     // Apps recording audio: capture streams, minus ones that only listen to an
     // output's monitor (volume meters, visualizers like cava) and the shell itself.
-    readonly property var captures: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio)
+    readonly property var captures: Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio)
     // Not "recording you" either: effects and filters that sit on the mic all the time
     // (EasyEffects, echo cancelling, noise suppression), volume meters (pavucontrol's
     // "Peak detect", Plasma's applet…), and streams an app holds open but has paused
@@ -46,6 +47,8 @@ Singleton {
         const p = n?.properties ?? {};
         if (/quickshell/i.test(p["application.name"] ?? "") || /quickshell/i.test(p["application.process.binary"] ?? ""))
             return "Flamenco sounds";
+        if (/^webrtc voiceengine$/i.test(p["application.name"] || "") && p["application.process.binary"])
+            return p["application.process.binary"];
         return p["application.name"] || p["media.name"] || n?.description || n?.name || "App";
     }
     // what a stream is playing ("Song – Artist", a tab's title), when it says more than the app's name

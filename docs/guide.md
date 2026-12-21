@@ -34,7 +34,7 @@
 On Arch:
 
 ```sh
-paru -S quickshell niri \
+paru -S quickshell niri python-pillow \
         networkmanager brightnessctl matugen-bin cliphist wl-clipboard gammastep \
         adw-gtk-theme qt6-imageformats
 ```
@@ -198,6 +198,7 @@ Change the Flamenco shortcuts in **Settings → Keyboard** (see [Keyboard & shor
 | `Mod+T` / `Mod+Return` | Terminal |
 | `Mod+O` | niri overview |
 | `Alt+Tab` / `Alt+Shift+Tab` | App switcher |
+| `Meta+Ctrl+V` | Clipboard history |
 | `Super` (tap) | App launcher by default; choose the overview or turn it off in **Settings → Overview** |
 | `Mod+Q` | Close window |
 | `Mod+Shift+E` | Quit niri |
@@ -220,7 +221,7 @@ Every panel closes with `Esc` or a click outside it.
 | Notepad | opens the notepad | |
 | Audio visualizer | little bars that move with what's playing | needs `cava`; only runs while something plays |
 | Clock | Quick settings | |
-| Media | Quick settings → Media (click again to close) | Drag the wave to seek, click the playback button or middle-click to play/pause, and right-click for the next track |
+| Media and live activities | Click the hostname or current activity to open the feed | Middle-click to pause or resume the timer or music. Right-click a playing track to skip it. |
 | System tray | activate the app | right-click app menu, middle-click secondary action, scroll is passed to the app, hover for tooltip |
 | CPU / RAM | performance popout | middle-click opens `btop` |
 | Keyboard layout | next layout | only shown with more than one layout |
@@ -255,6 +256,12 @@ Flamenco uses a native release binding when Niri accepts it. Tapping Meta (Super
 
 ### Launcher
 
+Use the bottom-left tabs or press **Tab** and **Shift+Tab** in the search field. **All** keeps the usual launcher shortcuts. **Apps** limits results to applications. **Files** searches your home folder without a prefix. **Plugins** lists enabled launcher tools such as Calculator, Clipboard and Emoji. Select one to start using it.
+
+With the search field empty, use the header to filter by category or pinned apps, change the sort order, or switch between list and grid. **Default** puts pins first within the app list. You can also choose **Name A–Z**, **Name Z–A** or **Most used**.
+
+Hold an app icon or select it and press **F2**. Enter a name to create a folder, or choose an existing folder to move the app there. Open a folder with a click or Enter, then press Escape to go back. Hold a folder to rename it or ungroup its apps. Removing the last app clears the folder. Grouping only affects the launcher, and search still finds each app.
+
 Start typing to search apps. **Settings → Launcher** sets where it opens: center, top, bottom, any corner, or next to the bar. It also sets the launcher's width. Results are ranked by match quality and how often you launch each app.
 
 | Prefix | Mode |
@@ -268,6 +275,20 @@ Start typing to search apps. **Settings → Launcher** sets where it opens: cent
 
 Move with `↑`/`↓` (or `Ctrl+N`/`Ctrl+P`), launch with `Enter`, close with `Esc`.
 
+### Live activities
+
+Click the hostname in the bar or run `flamenco activities`. The feed shows the current track, apps playing audio, screen recording, microphone, camera and screen sharing. For a call, you can mute the app’s sound and the system microphone separately. Click the cover art for the full media player.
+
+Choose **Timer or stopwatch**. Add an optional label and enter minutes or `mm:ss` for a countdown. The bar shows the time in place of the hostname. Click the pause button there or open the feed to add a minute, cancel or reset. When time runs out, click **Done** to dismiss the timer or **+1 min** to resume it. One timer or stopwatch can run at a time.
+
+When several activities overlap, the bar shows the clock first, then recording, then music. The number beside it counts the other activities. The hostname returns when the feed is idle. To add this widget to a custom bar, choose **Media and live activities** in **Settings → Bar**.
+
+### Switcher layouts
+
+For the app switcher, **Profiles** puts a wide window preview between dimmed neighbors. The Active badge identifies the focused window. Live window previews are on by default for card and grid layouts. Turn them off under **Settings → App switcher → Window previews**. On Niri, the preview helper uses Python Pillow and keeps frames in memory only while the switcher is open. On Niri 25.11 and newer, Meta+Tab uses the system accent for the selection and the error color for urgent windows.
+
+Choose **CardPaper** or **Stacked** independently under **Settings → App switcher → Layout** and **Settings → Wallpaper → Switcher → Style**. CardPaper centers a tall card between tilted neighbors. Stacked overlaps wide cards. Use Alt+Tab to browse apps and release Alt to focus one. In the wallpaper picker, move the pointer above or below the cards to reveal controls and use the arrows to browse. Click any card to apply it immediately. **Space** or **Enter** applies the centered wallpaper. The background animates while the picker stays open. Press **Esc** to close it.
+
 ### Control center
 
 - **Sliders:** volume, microphone, brightness, and keyboard backlight when the keyboard has one. Click a slider's icon to mute (or switch the keyboard backlight off); click `›` to choose the output or input device.
@@ -276,6 +297,8 @@ Move with `↑`/`↓` (or `Ctrl+N`/`Ctrl+P`), launch with `Enter`, close with `E
 - **Power tile:** click to cycle power profiles. Its `›` arrow opens a page with Power saver, Balanced and Performance, plus battery details.
 - **Header:** your name and uptime on the left; settings, lock and power buttons in the top-right corner.
 - **Media card:** appears while something is playing. Drag the seek bar to move through the track (a bubble shows where you'll land), or click it to jump. Use the swap button to switch between players.
+
+- **Background apps** at the bottom lists recognized desktop apps and Flatpaks without an open window. The × stops that process or Flatpak instance. Unsaved work may be lost.
 
 **Customizing it:** in **Settings → Quick settings**:
 - **Where it opens:** next to its bar button (the default), or always left, center or right.
@@ -380,6 +403,8 @@ The same page has a duration slider, a greeting on/off switch, and **Preview** b
 | **Command** | Runs another locker instead, e.g. `hyprlock` or `swaylock -f` |
 
 With **Flamenco** selected, drag the clock, sign-in area, status indicators, session buttons or media player in the preview. **Reset layout** restores their positions. The preview always provides a spot for the enabled media player. On the lock screen it appears only with an active player. Each display keeps its desktop wallpaper.
+
+Flamenco preloads each display’s wallpaper and animates the controls into view on the secure lock screen. After authentication, the controls fade out together and the wallpaper fades back to your desktop. Turning off lock animations skips both transitions.
 
 Use **Lock now** to lock the session. Hold the eye to see the password, then release to hide it. Click the arrow or press Enter to submit. **Session** shows the account and display, with user switching where supported.
 
@@ -497,7 +522,7 @@ Before a UI download can be installed, Flamenco scans the staged asset with Clam
 
 **Settings → Security → Allow themes with shell scripts** is off by default. Enabling it requires confirmation and only applies to icon, cursor and GTK themes. Get themes flags bundles containing scripts for review. Flamenco removes execute permissions and never runs the scripts. Running a script manually can expose personal files or change your system. Turning the option off blocks future installs of these bundles and leaves existing files alone.
 
-The Security page also controls idle locking, locking before sleep, media on the lock screen, clipboard recording and saving screenshots to disk. Turning off clipboard recording leaves existing history and other clipboard managers alone.
+The Security page also controls idle locking, locking before sleep, media on the lock screen, clipboard recording and saving screenshots to disk. The default clipboard history shortcut is **Meta+Ctrl+V**. To change it, open **Settings → Launcher → Clipboard**, click the current shortcut and press a new combination. Press **Esc** to cancel or click **×** to clear the shortcut. When recording is enabled, the clipboard icon appears in the right section of the bar. Hide it under **Settings → Launcher → Clipboard → Show clipboard icon in the bar**. Hiding the icon keeps recording and the shortcut available. Turning off recording leaves existing history and other clipboard managers alone.
 
 Third-party plugin execution and installation have been removed. Existing plugin files are left untouched but are not loaded.
 
@@ -731,6 +756,10 @@ flamenco launch firefox            # the same command app shortcuts run on both 
 - **Mouse:** left-handed (swapped buttons)
 - **Touchpad:** tap to click, disable while typing, and off while a mouse is plugged in
 
+On supported Niri builds, adjust **Touchpad → Pinch sensitivity** from 0.1× to 5×. The default is 1×. Under **Mouse → Drawing tablet**, turn on **Map tablet to the focused window** to use the full tablet area for that window. Niri keeps your output mapping as a fallback.
+
+For monitor-only focus, open **Settings → Windows & Layout → Focus**, enable **Focus follows the mouse**, then turn on **Only between monitors**.
+
 The first time you open the page, it reads what your config already has. Changes are written into `input { mouse { … } touchpad { … } }` in `~/.config/niri/config.kdl`, or into `flamenco-input.conf` / `flamenco/input.lua` on Hyprland, and apply right away. Hyprland has one pointer speed for every device, so the mouse speed is used for touchpads too.
 
 ```sh
@@ -751,6 +780,8 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
    - scale, with the effective size shown
    - orientation (normal, 90°, 180°, 270°) and the flip button
    - variable refresh rate, on displays that support it
+   - **Maximum bits per channel** limits the selected output to 6, 8, 10, 12, 14 or 16 bits. Choose **Driver default** and keep the change to remove the limit.
+   - **VR headset (DRM lease)** immediately reserves the connector for VR apps on supported Niri builds. Keep another display enabled. Select the output marked **VR** and turn the switch off to release it.
    - **Color profiles → ICC profile** on ICC-capable Biri builds. Select a physical display and choose **Off**, **Automatic**, **sRGB Neutral**, **sRGB Warm**, **sRGB Night**, **sRGB Cool**, **sRGB Ice**, or **Choose file…** for an RGB `.icc` or `.icm` file. Neutral assumes an sRGB display. Warm reduces blue, and Night gives a stronger amber tint. Cool reduces red, and Ice gives a stronger blue tint. All four tinted presets also reduce green and can dim whites. For accurate color, use a profile measured for your display. Changes save immediately. Keep the file in place. Automatic searches `$XDG_DATA_HOME/icc` (normally `~/.local/share/icc`) for `Make Model Serial.icc`, then a connector name such as `DP-1.icc`, trying `.icm` after each `.icc`. If you add a file, switch Off and back to Automatic to refresh the match. HDR bypasses the SDR profile until SDR resumes.
    - **Rendering intent** applies to both ICC profiles. Biri defaults to **Relative colorimetric**. You can also choose **Absolute colorimetric**, **Perceptual**, or **Saturation**. The effect depends on the profile’s color tables.
    - **HDR ICC profile** uses a separate RGB display profile measured in HDR mode. Enable HDR with **Auto** or **Always on** first, then choose a full-range PQ profile with a `cICP` tag. The bundled sRGB presets are for SDR only. Set the HDR profile to **Off** to remove calibration while keeping HDR enabled. Turning HDR off also removes the HDR profile setting. **Limited ICC support** lists controls unavailable with the current compositor or configuration.
@@ -825,6 +856,10 @@ For a standalone command, use `flamenco game --id mygame -- /path/to/game` and e
   - **Border:** can have colors of its own, separate from the focus ring.
   - **Gradient:** the focused window can blend into a second color at an angle you choose. That's niri's `active-gradient`, or Hyprland's gradient border.
 - **Focus & pointer:** focus follows the mouse, move the pointer to a window focused from the keyboard, hide the pointer while typing or after some idle seconds, and skipping niri's shortcut cheat sheet at login.
+
+On supported Niri builds, adjust **Touchpad → Pinch sensitivity** from 0.1× to 5×. The default is 1×. Under **Mouse → Drawing tablet**, turn on **Map tablet to the focused window** to use the full tablet area for that window. Niri keeps your output mapping as a fallback.
+
+For monitor-only focus, open **Settings → Windows & Layout → Focus**, enable **Focus follows the mouse**, then turn on **Only between monitors**.
 
 The first time you open the page, it reads what your config already has. On niri, changes are written into `layout { … }`, `cursor`, `input`, `gestures` and `hotkey-overlay` in `~/.config/niri/config.kdl`. Window corners and named workspaces go into a marked block at the end of the file. On Hyprland they go into `flamenco-layout.conf` (or `flamenco/layout.lua`), which the config sources. Run `niri validate` if you've edited the config by hand too.
 

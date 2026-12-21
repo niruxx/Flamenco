@@ -90,6 +90,28 @@ Singleton {
         return cacheDir + "/live/" + Qt.md5(expand(path)) + ".jpg";
     }
 
+    // Quickshell also hands out icon provider URLs for names absent from
+    // the theme. Decode the name for a checked lookup, never as a file path.
+    function themeIconName(url) {
+        const match = String(url).match(/^image:\/\/icon\/([^?#]+)/);
+        if (!match)
+            return "";
+        try {
+            const name = decodeURIComponent(match[1]);
+            return /[\/\\:\x00]/.test(name) ? "" : name;
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function checkedIconUrl(url) {
+        const src = String(url || "");
+        if (!src.startsWith("image://icon/"))
+            return src;
+        const name = themeIconName(src);
+        return name && Quickshell.iconPath(name, true) ? src : "";
+    }
+
     // file:// URL for a path. Each segment is percent-encoded, so names with
     // spaces, #, % or ? still load.
     function toUrl(path) {

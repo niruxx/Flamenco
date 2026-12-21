@@ -25,7 +25,8 @@ CompactPage {
         }
         DropdownRow {
             title: I18n.tr("Layout")
-            subtitle: ({ cards: I18n.tr("Cards in a row, the picked one lifted"), grid: I18n.tr("Bigger cards in rows (↑ ↓ move a row)"), list: I18n.tr("One window per line, with its workspace"),
+            subtitle: ({ profiles: I18n.tr("A wide central preview with dimmed neighbors and an active window badge"),
+                    cardpaper: I18n.tr("Tall cards with tilted neighbors"), stacked: I18n.tr("Overlapping wide previews"), cards: I18n.tr("Cards in a row, the picked one lifted"), grid: I18n.tr("Bigger cards in rows (↑ ↓ move a row)"), list: I18n.tr("One window per line, with its workspace"),
                     icons: "Big app icons, the picked window's title under them", compact: "A slim pill of icons; the picked one opens up with its title",
                     fullmaterial: "The whole screen: a Material surface with your windows as big cards in a grid",
                     fullcards: "The whole screen: big cards in a row, the picked one forward and the rest set back",
@@ -33,7 +34,9 @@ CompactPage {
             icon: "view_quilt"
             target: Settings.data.switcher
             key: "layout"
-            options: [{ value: "cards", label: I18n.tr("Cards") }, { value: "grid", label: I18n.tr("Grid") }, { value: "list", label: I18n.tr("List") }, { value: "icons", label: I18n.tr("Icons") },
+            options: [{ value: "profiles", label: I18n.tr("Profiles") },
+                { value: "cardpaper", label: "CardPaper" }, { value: "stacked", label: I18n.tr("Stacked") },
+                { value: "cards", label: I18n.tr("Cards") }, { value: "grid", label: I18n.tr("Grid") }, { value: "list", label: I18n.tr("List") }, { value: "icons", label: I18n.tr("Icons") },
                 { value: "compact", label: I18n.tr("Compact") }, { value: "fullmaterial", label: I18n.tr("Full screen · Material") }, { value: "fullcards", label: I18n.tr("Full screen · Cards") },
                 { value: "android", label: I18n.tr("Android (Recents)") }]
         }
@@ -48,7 +51,7 @@ CompactPage {
         }
         SwitchRow {
             title: I18n.tr("Window previews")
-            subtitle: I18n.tr("A picture of each window on its card, where the compositor allows capturing windows (Hyprland does; niri may show icons). Not in a nested niri window.")
+            subtitle: I18n.tr("Show live windows while Alt+Tab is open. When capture is unavailable, show app icons.")
             icon: "preview"
             target: Settings.data.switcher
             key: "previews"

@@ -31,3 +31,23 @@ class NiriWindowTests(unittest.TestCase):
         text = flamenco.niri_windows_apply("", {"preferNoCsd": True})
         self.assertIn("prefer-no-csd", text)
         self.assertNotIn("open-maximized-to-edges", text)
+
+    def test_recent_colors_preserve_custom_switcher(self):
+        old = ('recent-windows {\n    debounce-ms 500\n'
+               '    highlight { active-color "#000000"; padding 14; }\n'
+               '    previews { max-height 420; }\n'
+               '    binds { Mod+Tab { next-window; } }\n}\n')
+        updated = flamenco.niri_recent_colors(old, "#112233", "#ff5533")
+        self.assertIn('active-color "#112233"; padding 14;', updated)
+        self.assertIn('urgent-color "#ff5533"', updated)
+        self.assertIn('previews { max-height 420; }', updated)
+        self.assertIn('Mod+Tab { next-window; }', updated)
+        self.assertEqual(flamenco.niri_recent_colors(updated, "#112233", "#ff5533"), updated)
+
+    def test_recent_colors_created_and_recolored(self):
+        text = flamenco.niri_recent_colors("layout { gaps 8; }\n", "#112233", "#ff5533")
+        updated = flamenco.niri_recent_colors(text, "#abcdef", "#aaaaaa")
+        self.assertEqual(updated.count("recent-windows"), 1)
+        self.assertIn('active-color "#abcdef"', updated)
+        self.assertIn('urgent-color "#aaaaaa"', updated)
+        self.assertNotIn("#112233", updated)

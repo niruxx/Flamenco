@@ -125,6 +125,13 @@ Variants {
                         visible: panel.grid || panel.qs.sections.media !== false
                         onOpenPlayer: Panels.controlDetail = "media"
                     }
+
+                    ListRow {
+                        icon: "apps"
+                        title: I18n.tr("Background apps") + " · " + background.apps.length
+                        onClicked: Panels.controlDetail = "background"
+                        FIcon { icon: "chevron_right" }
+                    }
                 }
 
                 Loader {
@@ -135,9 +142,14 @@ Variants {
                     visible: opacity > 0
                     enabled: panel.detail !== ""
                     active: panel.detail !== "" || opacity > 0
-                    sourceComponent: panel.detail === "wifi" ? wifiC : panel.detail === "bluetooth" ? btC : panel.detail === "audio" ? audioC : panel.detail === "mic" ? micC : panel.detail === "mixer" ? mixerC : panel.detail === "night" ? nightC : panel.detail === "vpn" ? vpnC : panel.detail === "power" ? powerC : null
+                    sourceComponent: panel.detail === "background" ? backgroundC : panel.detail === "wifi" ? wifiC : panel.detail === "bluetooth" ? btC : panel.detail === "audio" ? audioC : panel.detail === "mic" ? micC : panel.detail === "mixer" ? mixerC : panel.detail === "night" ? nightC : panel.detail === "vpn" ? vpnC : panel.detail === "power" ? powerC : null
                 }
             }
+        }
+
+        BackgroundApps {
+            id: background
+            watching: panel.shouldShow && (panel.detail === "" || panel.detail === "background")
         }
 
         Component {
@@ -301,6 +313,37 @@ Variants {
                     }
         }
 
+        Component {
+            id: backgroundC
+            DetailPage {
+                title: I18n.tr("Background apps")
+                onBack: Panels.controlDetail = ""
+                FText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    dim: true
+                    text: background.failed ? I18n.tr("Could not refresh or stop the app.")
+                        : background.apps.length ? I18n.tr("Stopping an app can discard unsaved changes.")
+                        : I18n.tr("No background apps found")
+                }
+                Repeater {
+                    model: background.apps
+                    ListRow {
+                        id: appRow
+                        required property var modelData
+                        title: modelData.name
+                        subtitle: modelData.app + " · PID " + modelData.pid
+                        icon: "apps"
+                        FIconButton {
+                            icon: "close"
+                            accessibleName: I18n.tr("Stop") + " " + appRow.title
+                            enabled: !background.busy
+                            onClicked: background.terminate(appRow.modelData)
+                        }
+                    }
+                }
+            }
+        }
         Component { id: wifiC; WifiPage { onBack: Panels.controlDetail = "" } }
         Component { id: btC; BluetoothPage { onBack: Panels.controlDetail = "" } }
         Component { id: audioC; AudioDevicesPage { onBack: Panels.controlDetail = ""; input: false } }

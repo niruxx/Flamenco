@@ -31,6 +31,7 @@
   flamenco ai providers | models P | test P [MODEL] | ask TEXT… | key set|delete P   AI assistant (Settings → AI)
   flamenco assistant           open the AI assistant
   flamenco clipboard           open the clipboard history
+  flamenco activities          open live activities, timer and stopwatch
   flamenco switcher next|prev  the app switcher (Alt+Tab)
   flamenco super-watch         detect a Super-only tap for the launcher
   flamenco antivirus status [--json] | update   ClamAV and isolated download scanning
@@ -1638,6 +1639,8 @@ def display_commands(spec: list[dict]) -> list[list[str]]:
     """niri msg invocations for a layout; outputs are switched on and moded before positioning."""
     cmds, later = [], []
     for o in spec:
+        if o.get("drmLease"):
+            continue
         base = ["niri", "msg", "output", o["name"]]
         if not o.get("enabled", True):
             cmds.append(base + ["off"])
@@ -1668,6 +1671,8 @@ def display_apply(spec: list[dict]) -> int:
 
 def display_config_text(text: str, spec: list[dict]) -> str:
     for o in spec:
+        if o.get("drmLease"):
+            continue
         wanted = {
             "off": None if o.get("enabled", True) else "off",
             "mode": f"mode {kdl_quote(fmt_mode(o['mode']))}" if o.get("mode") else None,
@@ -1675,8 +1680,13 @@ def display_config_text(text: str, spec: list[dict]) -> str:
             "transform": f"transform {kdl_quote(norm_transform(o.get('transform')))}",
             "position": f"position x={int(o.get('x', 0))} y={int(o.get('y', 0))}",
         }
-        if o.get("maxBpc") in BPC_VALUES:
-            wanted["max-bpc"] = f"max-bpc {o['maxBpc']}"
+        if o.get("enabled", True) and o.get("maxBpc") in (0, *BPC_VALUES):
+            block = kdl_block(text, "output", o["name"])
+            line = f"max-bpc {o['maxBpc']}" if o["maxBpc"] else None
+            if block:
+                text = set_setting(text, block, "max-bpc", line)
+            elif line:
+                wanted["max-bpc"] = line
         if o.get("vrrSupported") and "vrr" in o:
             wanted["variable-refresh-rate"] = "variable-refresh-rate" if o["vrr"] else None
         if not o.get("enabled", True):
@@ -1709,12 +1719,16 @@ ICC_INTENTS = ("relative-colorimetric", "absolute-colorimetric", "perceptual", "
 
 
 def display_icc_supported(option="icc"):
+    return niri_accepts('output "DP-1" { ' + ICC_PROBES[option] + '; }')
+
+
+def niri_accepts(snippet):
     # Probe the installed parser, since Biri and upstream use the same binary name.
     if not shutil.which("niri"):
         return False
     try:
         result = subprocess.run(["niri", "validate", "-c", "/dev/stdin"],
-                                input='output "DP-1" { ' + ICC_PROBES[option] + '; }\n',
+                                input=snippet + "\n",
                                 text=True, capture_output=True, timeout=3)
         return result.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
@@ -1730,7 +1744,7 @@ def hdr_child_block(text, block):
             return a, a + pos, b - 1
 
 
-def output_icc_node(text, block, key):
+def kdl_setting_node(text, block, key):
     if block:
         start = block[1] + 1
         body = text[start:block[2]]
@@ -1738,8 +1752,35 @@ def output_icc_node(text, block, key):
             return start + a, start + b
 
 
+def setting_line(text, block, key):
+    node = kdl_setting_node(text, block, key)
+    return text[slice(*node)].strip() if node else ""
+
+
+def set_setting(text, block, key, line):
+    """Edit one direct KDL child, including in semicolon-separated blocks."""
+    node = kdl_setting_node(text, block, key)
+    if node:
+        a, b = node
+        old = text[a:b]
+        indent = old[:len(old) - len(old.lstrip())]
+        comment = old.find("//")
+        if comment >= 0:
+            suffix = old[comment:]
+            return text[:a] + indent + (line + " " if line else "") + suffix + text[b:]
+        if line:
+            return text[:a] + indent + line + text[b:]
+        if text[b:b + 1] in (";", "\n"):
+            b += 1
+        return text[:a] + text[b:]
+    if not line:
+        return text
+    pos = block[1] + 1
+    return text[:pos] + "\n" + block_indent(text, block) + line + ("" if text[pos:pos+1] == "\n" else "\n") + text[pos:]
+
+
 def output_icc_profile(text, block, key="icc-profile"):
-    node = output_icc_node(text, block, key)
+    node = kdl_setting_node(text, block, key)
     if node:
         return kdl_string_arg(text[slice(*node)])
     return "relative-colorimetric" if key == "icc-intent" else "off"
@@ -1758,7 +1799,7 @@ def output_icc_text(text, name, profile, option="icc"):
                 return text
             pos = hdr[0] + len(text[slice(*hdr)].split("//", 1)[0].rstrip())
             return text[:pos] + " { icc-profile " + kdl_quote(profile) + "; }" + text[pos:]
-    node = output_icc_node(text, block, key)
+    node = kdl_setting_node(text, block, key)
     if node:
         a, b = node
         old = text[a:b]
@@ -1849,7 +1890,19 @@ def output_hdr_text(text, name, mode, white=None):
     return text[:pos] + "\n" + block_indent(text, block) + line + "\n" + text[pos:]
 
 
-def display_save(spec: list[dict], primary: str = "", *, app_output: str | None = None, hdr=None, icc=None) -> int:
+def leased_outputs(text):
+    return {kdl_string_arg(text[a:b]) for a, b in kdl_blocks(text, "output")
+            if setting_line(text[a:b], kdl_block(text[a:b], "output"), "drm-lease")}
+
+
+def lease_config_text(text, name, enabled):
+    block = kdl_block(text, "output", name)
+    if enabled and not block:
+        return text.rstrip() + f'\n\noutput {kdl_quote(name)} {{\n    drm-lease\n}}\n'
+    return set_setting(text, block, "drm-lease", "drm-lease" if enabled else None)
+
+
+def display_save(spec: list[dict], primary: str = "", *, app_output: str | None = None, hdr=None, icc=None, lease=None) -> int:
     if not NIRI_CONFIG.is_file():
         die(f"{NIRI_CONFIG} not found")
     text = NIRI_CONFIG.read_text()
@@ -1857,7 +1910,9 @@ def display_save(spec: list[dict], primary: str = "", *, app_output: str | None 
     if not backup.exists():
         backup.parent.mkdir(parents=True, exist_ok=True)
         backup.write_text(text)
-    if icc is not None:
+    if lease is not None:
+        new = lease_config_text(text, *lease)
+    elif icc is not None:
         new = output_icc_text(text, *icc)
     elif hdr is not None:
         new = output_hdr_text(text, *hdr)
@@ -1992,6 +2047,20 @@ def cmd_display(args: list[str]) -> int:
     sub = args[0] if args else "list"
     hypr = compositor() == "hyprland" and "--from" not in args
     niri = compositor() == "niri" and "--from" not in args
+    if sub == "drm-lease":
+        if not niri or len(args) != 3 or args[2] not in ("on", "off"):
+            die("usage: flamenco display drm-lease OUTPUT on|off")
+        if not niri_accepts('output "DP-1" { drm-lease; }'):
+            die("This compositor does not support DRM leasing.")
+        name, enabled = args[1], args[2] == "on"
+        if enabled:
+            outputs = display_list()
+            leased = leased_outputs(NIRI_CONFIG.read_text())
+            if not any(o["name"] == name and o["physical"] for o in outputs):
+                die("Select a physical output.")
+            if not any(o["enabled"] and o["name"] != name and o["name"] not in leased for o in outputs):
+                die("Keep at least one other display enabled.")
+        return display_save([], lease=(name, enabled))
     if sub in ICC_PROBES:
         if not niri or not display_icc_supported(sub):
             die(f"This compositor does not support {sub}. Use an ICC-capable Biri build.")
@@ -2088,9 +2157,19 @@ def cmd_display(args: list[str]) -> int:
             primary = ""
             if niri and NIRI_CONFIG.is_file():
                 config = NIRI_CONFIG.read_text()
+                can_lease = niri_accepts('output "DP-1" { drm-lease; }')
+                leased = leased_outputs(config) if can_lease else set()
+                # Leased connectors may disappear from the compositor's output list.
+                for name in sorted(leased - {o["name"] for o in outs}):
+                    outs.extend(display_list(json.dumps([{"name": name}])))
                 supported = {key for key in ICC_PROBES if display_icc_supported(key)}
                 for out in outs:
                     block = kdl_block(config, "output", out["name"])
+                    if can_lease and (out["physical"] or out["name"] in leased):
+                        out["drmLease"] = out["name"] in leased
+                    if out["maxBpc"] is not None:
+                        out["liveBpc"] = out["maxBpc"]
+                        out["maxBpc"] = int(kdl_num_arg(setting_line(config, block, "max-bpc"), 0))
                     if out.get("physical"):
                         if "icc" in supported:
                             out["iccProfile"] = output_icc_profile(config, block)
@@ -2621,6 +2700,7 @@ DEFAULT_SHORTCUTS = [
     {"key": "Mod+Escape", "type": "flamenco", "value": "power", "title": "Power menu"},
     {"key": "Mod+L", "type": "flamenco", "value": "lock", "title": "Lock the screen"},
     {"key": "Super+Alt+L", "type": "flamenco", "value": "lock", "title": "Lock the screen"},
+    {"key": "Mod+Ctrl+V", "type": "flamenco", "value": "clipboard", "title": "Clipboard history"},
     {"key": "Alt+Tab", "type": "flamenco", "value": "switcher-next", "title": "App switcher"},
     {"key": "Alt+Shift+Tab", "type": "flamenco", "value": "switcher-prev", "title": "App switcher (back)"},
 ]
@@ -2854,7 +2934,7 @@ def apply_keyboard_input(text: str, kb: dict) -> str:
 POINTER_DEFAULTS = {
     "mouseSpeed": 0.0, "mouseAccel": "adaptive", "mouseNatural": False, "mouseLeftHanded": False, "mouseScroll": 1.0,
     "touchSpeed": 0.0, "touchAccel": "adaptive", "touchNatural": True, "tap": True, "dwt": True,
-    "touchScroll": 1.0, "disableWithMouse": False,
+    "touchScroll": 1.0, "touchPinch": 1.0, "tabletFocusedWindow": False, "disableWithMouse": False,
 }
 POINTER_ACCEL = ("adaptive", "flat")
 
@@ -2871,7 +2951,7 @@ def pointer_norm(p: dict) -> dict:
     out.update({k: v for k, v in (p or {}).items() if k in POINTER_DEFAULTS})
     for k in ("mouseSpeed", "touchSpeed"):
         out[k] = round(_num(out[k], -1, 1, 0.0), 2)
-    for k in ("mouseScroll", "touchScroll"):
+    for k in ("mouseScroll", "touchScroll", "touchPinch"):
         out[k] = round(_num(out[k], 0.1, 5, 1.0), 2)
     for k in ("mouseAccel", "touchAccel"):
         out[k] = out[k] if out[k] in POINTER_ACCEL else "adaptive"
@@ -2888,7 +2968,8 @@ def pointer_settings(text: str) -> dict:
     prof = lambda v: (m.group(1) if (m := re.search(r'"([^"]*)"', v)) else "adaptive")
     for dev, pre in (("mouse", "mouse"), ("touchpad", "touch")):
         b = kdl_child_block(text, inp, dev) if inp else None
-        vals = block_line_values(text, b, keys) if b else {}
+        vals = {key: (*node, text[slice(*node)]) for key in keys
+                if (node := kdl_setting_node(text, b, key))}
         if "accel-speed" in vals:
             out[pre + "Speed"] = num(vals["accel-speed"][2], 0.0)
         if "accel-profile" in vals:
@@ -2902,6 +2983,8 @@ def pointer_settings(text: str) -> dict:
             out["tap"] = "tap" in vals
             out["dwt"] = "dwt" in vals
             out["disableWithMouse"] = "disabled-on-external-mouse" in vals
+    out["touchPinch"] = kdl_num_arg(setting_line(text, kdl_resolve(text, ["input", "touchpad"]), "pinch-sensitivity"), 1.0)
+    out["tabletFocusedWindow"] = bool(setting_line(text, kdl_resolve(text, ["input", "tablet"]), "map-to-focused-window"))
     return pointer_norm(out)
 
 
@@ -2915,7 +2998,6 @@ def apply_pointer_input(text: str, p: dict) -> str:
         if kdl_child_block(text, inp, dev) is None:
             pad = block_indent(text, inp)
             text = text[:inp[1] + 1] + f"\n{pad}{dev} {{\n{pad}}}" + text[inp[1] + 1:]
-        b = kdl_child_block(text, kdl_block(text, "input"), dev)
         wanted = {
             "accel-speed": f"accel-speed {p[pre + 'Speed']:g}" if p[pre + "Speed"] else None,
             "accel-profile": f'accel-profile "{p[pre + "Accel"]}"' if p[pre + "Accel"] != "adaptive" else None,
@@ -2927,8 +3009,16 @@ def apply_pointer_input(text: str, p: dict) -> str:
         else:
             wanted.update({"tap": flag(p["tap"], "tap"), "dwt": flag(p["dwt"], "dwt"),
                            "disabled-on-external-mouse": flag(p["disableWithMouse"], "disabled-on-external-mouse")})
-        text = set_block_lines(text, b, wanted)
-    return text
+        for key, line in wanted.items():
+            text = set_setting(text, kdl_resolve(text, ["input", dev]), key, line)
+    pinch = p["touchPinch"]
+    text = set_setting(text, kdl_resolve(text, ["input", "touchpad"]), "pinch-sensitivity",
+                       f"pinch-sensitivity {pinch:g}" if pinch != 1 else None)
+    if p["tabletFocusedWindow"]:
+        text, tablet = kdl_ensure(text, ["input", "tablet"])
+    else:
+        tablet = kdl_resolve(text, ["input", "tablet"])
+    return set_setting(text, tablet, "map-to-focused-window", flag(p["tabletFocusedWindow"], "map-to-focused-window"))
 
 
 def cmd_pointer(args: list[str]) -> int:
@@ -2940,6 +3030,8 @@ def cmd_pointer(args: list[str]) -> int:
             out = pointer_norm(d.get("pointer") or {})
         else:
             out = pointer_settings(NIRI_CONFIG.read_text() if NIRI_CONFIG.is_file() else "")
+            out["pinchSupported"] = niri_accepts("input { touchpad { pinch-sensitivity 1.2; }; }")
+            out["tabletWindowSupported"] = niri_accepts("input { tablet { map-to-focused-window; }; }")
         print(json.dumps(out))
         return 0
     if sub == "apply":
@@ -12915,6 +13007,109 @@ DEFAULT_CATEGORIES = [
 MIMEAPPS = XDG_CONFIG / "mimeapps.list"
 
 
+def background_apps(windows: list[dict]) -> list[dict]:
+    """Match desktop launchers to user processes, excluding window owners and helpers."""
+    procs = {}
+    for path in Path("/proc").iterdir():
+        if not path.name.isdigit():
+            continue
+        try:
+            if path.stat().st_uid != os.getuid():
+                continue
+            fields = (path / "stat").read_text(errors="replace").rsplit(")", 1)[1].split()
+            procs[int(path.name)] = (int(fields[1]), fields[19])
+        except (OSError, IndexError, ValueError):
+            continue
+
+    def ancestors(pid):
+        seen = set()
+        while pid in procs and pid not in seen:
+            seen.add(pid)
+            pid = procs[pid][0]
+        return seen
+
+    visible = {str(w.get("app_id") or "").lower() for w in windows}
+    protected = ancestors(os.getpid())
+    for w in windows:
+        protected.update(ancestors(w.get("pid")))
+
+    native = {}
+    names = {}
+    for directory in data_dirs():
+        for path in (directory / "applications").glob("*.desktop"):
+            entry = read_desktop(path)
+            if entry.get("Type") != "Application" or any(entry.get(k, "").lower() == "true" for k in ("Hidden", "NoDisplay")):
+                continue
+            names.setdefault(path.stem, entry.get("Name", path.stem))
+            try:
+                command = shlex.split(entry.get("Exec", ""))
+            except ValueError:
+                continue
+            if not command or entry.get("X-Flatpak"):
+                continue
+            exe = shutil.which(command[0])
+            if not exe:
+                continue
+            exe = os.path.realpath(exe)
+            # Shared runtimes don't identify the app using them.
+            if Path(exe).name.startswith(("python", "electron", "java", "node", "ruby", "perl")) or Path(exe).name in (
+                    "env", "sh", "dash", "bash", "zsh", "flatpak", "qs", "quickshell", "niri", "Hyprland", "systemctl", "xdg-open"):
+                continue
+            native.setdefault(exe, (path.stem, entry.get("StartupWMClass", "")))
+
+    candidates = {}
+    if shutil.which("flatpak"):
+        try:
+            output = subprocess.run(["flatpak", "ps", "--columns=instance,application,child-pid"],
+                                    capture_output=True, text=True, timeout=2).stdout
+            for line in output.splitlines():
+                row = line.split()
+                if len(row) == 3 and row[0].isdigit() and row[2].isdigit():
+                    candidates[int(row[2])] = (row[1], "", row[0])
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    for pid in procs:
+        try:
+            exe = os.readlink(f"/proc/{pid}/exe")
+            if exe in native and pid not in candidates:
+                candidates[pid] = (*native[exe], "")
+        except OSError:
+            continue
+
+    rows = []
+    for pid, (app, wmclass, instance) in candidates.items():
+        if pid not in procs or pid in protected or (ancestors(pid) - {pid}) & candidates.keys():
+            continue
+        if any(key and key.lower() in visible for key in (app, wmclass, app.split(".")[-1])):
+            continue
+        rows.append(dict(name=names.get(app, app), app=app, pid=pid, instance=instance,
+                         token=f"{pid}:{procs[pid][1]}:{instance}:{app}"))
+    return sorted(rows, key=lambda row: (row["name"].lower(), row["pid"]))
+
+
+def cmd_background_apps(args: list[str]) -> int:
+    windows = json.loads(args[0])
+    rows = background_apps(windows)
+    if len(args) == 1:
+        print(json.dumps(rows))
+        return 0
+    for row in rows:
+        if row["token"] != args[1]:
+            continue
+        if row["instance"]:
+            return subprocess.call(["flatpak", "kill", row["instance"]])
+        try:
+            with os.fdopen(os.pidfd_open(row["pid"]), "rb") as handle:
+                fields = Path(f'/proc/{row["pid"]}/stat').read_text(errors="replace").rsplit(")", 1)[1].split()
+                if fields[19] != row["token"].split(":")[1]:
+                    return 1
+                signal.pidfd_send_signal(handle.fileno(), signal.SIGTERM)
+            return 0
+        except OSError:
+            return 1
+    return 1
+
+
 def desktop_apps() -> dict[str, dict]:
     """desktop id → {name, icon, mime[], categories[]} for every visible application."""
     apps: dict[str, dict] = {}
@@ -13147,7 +13342,7 @@ WINDOW_DEFAULTS = {
     "activeColor": "#ff5d73", "inactiveColor": "#46343a", "cornerRadius": 12, "shadows": True,
     # the border's own colors ("" = the focus ring's), and a gradient on the focused window
     "borderActiveColor": "", "borderInactiveColor": "", "gradient": False, "gradientTo": "", "gradientAngle": 45,
-    "focusFollowsMouse": False, "warpMouse": False, "hideCursorTyping": False, "hideCursorAfter": 0,
+    "focusFollowsMouse": False, "focusOutputsOnly": False, "warpMouse": False, "hideCursorTyping": False, "hideCursorAfter": 0,
     "preferNoCsd": False, "hotCorners": True, "skipHotkeyOverlay": True, "screenshotPath": SHOT_PATH,
     "workspaceBackForth": False, "workspaces": [], "overviewCorners": ["top-left"],
     # window mode: every new window floats instead of tiling (Settings → Windows → Window mode)
@@ -13452,8 +13647,10 @@ def niri_windows_get(text: str) -> dict:
         out["hideCursorAfter"] = int(kdl_num_arg(cv.get("hide-after-inactive-ms", (0, 0, ""))[2], 0))
     inp = kdl_block(text, "input")
     if inp:
-        iv = block_line_values(text, inp, ("focus-follows-mouse", "warp-mouse-to-focus", "workspace-auto-back-and-forth"))
-        out["focusFollowsMouse"] = "focus-follows-mouse" in iv
+        iv = block_line_values(text, inp, ("warp-mouse-to-focus", "workspace-auto-back-and-forth"))
+        focus = setting_line(text, inp, "focus-follows-mouse")
+        out["focusFollowsMouse"] = bool(focus)
+        out["focusOutputsOnly"] = bool(re.search(r"\boutputs-only\s*=\s*true\b", kdl_mask(focus)))
         out["warpMouse"] = "warp-mouse-to-focus" in iv
         out["workspaceBackForth"] = "workspace-auto-back-and-forth" in iv
     out["overviewCorners"] = niri_hot_corners(text)
@@ -13567,8 +13764,9 @@ def niri_windows_apply(text: str, w: dict) -> str:
         "hide-after-inactive-ms": f"hide-after-inactive-ms {w['hideCursorAfter']}" if w["hideCursorAfter"] else None,
     })
     text, inp = kdl_ensure(text, ["input"])
-    text = set_block_lines(text, inp, {
-        "focus-follows-mouse": flag(w["focusFollowsMouse"], 'focus-follows-mouse max-scroll-amount="0%"'),
+    focus = "focus-follows-mouse outputs-only=true" if w["focusOutputsOnly"] else 'focus-follows-mouse max-scroll-amount="0%"'
+    text = set_setting(text, inp, "focus-follows-mouse", flag(w["focusFollowsMouse"], focus))
+    text = set_block_lines(text, kdl_block(text, "input"), {
         "warp-mouse-to-focus": flag(w["warpMouse"], "warp-mouse-to-focus"),
         "workspace-auto-back-and-forth": flag(w["workspaceBackForth"], "workspace-auto-back-and-forth"),
     })
@@ -13754,9 +13952,35 @@ def lua_workspace_scroll_lines(data: dict | None) -> list[str]:
     return lines
 
 
+def niri_recent_colors(text: str, accent: str, urgent: str) -> str:
+    """Only update the native Meta+Tab highlight, retaining user binds and preview settings."""
+    if not all(re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in (accent, urgent)):
+        raise ValueError("expected #RRGGBB switcher colors")
+    text, block = kdl_ensure(text, ["recent-windows", "highlight"])
+    _, start, end = block
+    body = text[start + 1:end]
+    pad = block_indent(text, block)
+    for key, color in (("active-color", accent), ("urgent-color", urgent)):
+        # Only replace the quoted argument, preserving comments and adjacent KDL nodes.
+        match = re.search(r"(?:^|[;\n])[ \t]*" + key + r"(?=\s)", kdl_mask(body))
+        if match:
+            arg = re.compile(r'[ \t]+"[^"\n]*"').match(body, match.end())
+            if not arg:
+                return text
+            body = body[:arg.start()] + " " + kdl_quote(color) + body[arg.end():]
+        else:
+            body = "\n" + pad + key + " " + kdl_quote(color) + ("" if body.startswith("\n") else "\n") + body
+    return text[:start + 1] + body + text[end:]
+
+
 def cmd_compositor(args: list[str]) -> int:
     sub = args[0] if args else "get"
     hypr = compositor() == "hyprland"
+    if sub == "recent-colors" and len(args) == 3:
+        if not hypr and NIRI_CONFIG.is_file() and niri_25_11_or_newer():
+            text = NIRI_CONFIG.read_text()
+            write_niri_config(niri_recent_colors(text, args[1], args[2]), text)
+        return 0
     if sub == "get":
         if hypr:
             d = (lua_read_json("layout") if hypr_lua() else hypr_read_json(HYPR_LAYOUT)).get("windows")
@@ -13765,6 +13989,7 @@ def cmd_compositor(args: list[str]) -> int:
         else:
             text = NIRI_CONFIG.read_text() if NIRI_CONFIG.is_file() else ""
             out = dict(window_norm(niri_windows_get(text)), imported=bool(text))
+            out["outputsOnlySupported"] = niri_accepts("input { focus-follows-mouse outputs-only=true; }")
         out["compositor"] = "hyprland" if hypr else "niri"
         print(json.dumps(out))
         return 0
@@ -13878,7 +14103,7 @@ def cmd_screenshot(args: list[str]) -> int:
 
 PANELS = {"launcher": "launcher", "control": "control", "notifications": "notifications",
           "calendar": "calendar", "wallpapers": "wallpapers", "power": "power", "widgets": "widgets",
-          "assistant": "assistant", "notepad": "notepad", "clipboard": "clipboard"}
+          "assistant": "assistant", "notepad": "notepad", "clipboard": "clipboard", "activities": "activities"}
 
 
 def main(argv: list[str]) -> int:
@@ -13978,6 +14203,8 @@ def main(argv: list[str]) -> int:
         return cmd_firewall(rest)
     if cmd == "fonts":
         return cmd_fonts(rest)
+    if cmd == "background-apps" and rest:
+        return cmd_background_apps(rest)
     if cmd == "sound":
         return cmd_sound(rest)
     if cmd == "portals":

@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.Commons
 
 // The app switcher (Alt+Tab): the windows, most recent first, picked while Alt
@@ -9,6 +10,25 @@ import qs.Commons
 // along; letting go of Alt, Enter or a click goes there, Esc cancels.
 Singleton {
     id: root
+
+    // Niri owns Meta+Tab. Sync just its highlights, independently of window borders.
+    readonly property string recentColors: Settings.ready && !Niri.hyprland && Quickshell.env("NIRI_SOCKET")
+        ? [Theme.palette.accent, Theme.palette.error].map(c => String(Qt.color(c)).slice(0, 7)).join(" ") : ""
+    onRecentColorsChanged: if (recentColors) paletteDelay.restart()
+    Timer {
+        id: paletteDelay
+        interval: 1200
+        onTriggered: {
+            if (!root.recentColors) return;
+            if (paletteWriter.running) {
+                restart();
+                return;
+            }
+            paletteWriter.command = [Paths.bin, "compositor", "recent-colors", ...root.recentColors.split(" ")];
+            paletteWriter.running = true;
+        }
+    }
+    Process { id: paletteWriter }
 
     property var list: []                 // the windows when it opened, in that order
     property int index: 0
@@ -83,7 +103,11 @@ Singleton {
         function onWindowsChanged() {
             if (!root.open)
                 return;
-            root.list = root.list.filter(w => Niri.windows.some(x => x.id === w.id));
+            // Replacing an unchanged model destroys its live preview delegates.
+            const remaining = root.list.filter(w => Niri.windows.some(x => x.id === w.id));
+            if (remaining.length === root.list.length)
+                return;
+            root.list = remaining;
             root.index = Math.min(root.index, Math.max(0, root.list.length - 1));
             if (root.list.length === 0)
                 root.cancel();

@@ -31,11 +31,39 @@ CompactPage {
         title: I18n.tr("Touchpad")
         SliderRow { title: I18n.tr("Pointer speed"); subtitle: Niri.hyprland ? I18n.tr("Hyprland uses the mouse speed for touchpads too") : "0% is the default; negative is slower"; icon: "speed"; target: page.pc; key: "touchSpeed"; from: -1; to: 1; stepSize: 0.05; factor: 100; suffix: "%"; onEdited: Pointer.queue() }
         ChoiceRow { title: I18n.tr("Acceleration"); icon: "trending_up"; target: page.pc; key: "touchAccel"; options: page.accel; onEdited: Pointer.queue() }
+        SliderRow {
+            visible: Pointer.pinchSupported
+            title: I18n.tr("Pinch sensitivity")
+            subtitle: I18n.tr("Scale pinch gestures sent to apps. The default is 1×.")
+            icon: "pinch"
+            target: page.pc
+            key: "touchPinch"
+            from: 0.1
+            to: 5
+            stepSize: 0.05
+            decimals: 2
+            suffix: "×"
+            onEdited: Pointer.queue()
+        }
         SliderRow { title: I18n.tr("Scroll speed"); icon: "swap_vert"; target: page.pc; key: "touchScroll"; from: 0.25; to: 3; stepSize: 0.05; decimals: 2; suffix: "×"; onEdited: Pointer.queue() }
         SwitchRow { title: I18n.tr("Natural scrolling"); icon: "unfold_more"; target: page.pc; key: "touchNatural"; onEdited: Pointer.queue() }
         SwitchRow { title: I18n.tr("Tap to click"); icon: "touch_app"; target: page.pc; key: "tap"; onEdited: Pointer.queue() }
         SwitchRow { title: I18n.tr("Disable while typing"); subtitle: I18n.tr("Ignore the touchpad for a moment after a key press"); icon: "keyboard_hide"; target: page.pc; key: "dwt"; onEdited: Pointer.queue() }
         SwitchRow { title: I18n.tr("Off when a mouse is plugged in"); icon: "mouse"; visible: !Niri.hyprland; target: page.pc; key: "disableWithMouse"; onEdited: Pointer.queue() }
+    }
+
+    Group {
+        pane: "mouse"
+        eligible: Pointer.tabletWindowSupported
+        title: I18n.tr("Drawing tablet")
+        SwitchRow {
+            title: I18n.tr("Map tablet to the focused window")
+            subtitle: I18n.tr("Use the full tablet area for the active window. Your output mapping is kept as a fallback.")
+            icon: "stylus"
+            target: page.pc
+            key: "tabletFocusedWindow"
+            onEdited: Pointer.queue()
+        }
     }
 
     FText {

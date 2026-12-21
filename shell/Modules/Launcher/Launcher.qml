@@ -74,22 +74,56 @@ Variants {
 
         property string query: ""
         readonly property var lc: Settings.data.launcher
-        readonly property string mode: query.startsWith("=") && lc.calculator ? "calc" : query.startsWith(">") ? "run" : query.startsWith(";") && lc.clipboard ? "clip"
+        property string tab: "all"
+        readonly property var tabs: [
+            {value: "all", label: I18n.tr("All")},
+            {value: "apps", label: I18n.tr("Apps")},
+            {value: "files", label: I18n.tr("Files")},
+            {value: "plugins", label: I18n.tr("Plugins")}
+        ].filter(t => t.value !== "files" || lc.files)
+        readonly property var tools: [
+            {prefix: "=", title: I18n.tr("Calculator"), icon: "calculate", enabled: lc.calculator},
+            {prefix: ">", title: I18n.tr("Run command"), icon: "terminal", enabled: true},
+            {prefix: ";", title: I18n.tr("Clipboard"), icon: "content_paste", enabled: lc.clipboard},
+            {prefix: ":", title: I18n.tr("Emoji"), icon: "mood", enabled: lc.emoji},
+            {prefix: "#", title: I18n.tr("Colors"), icon: "palette", enabled: lc.colors},
+            {prefix: "@", title: I18n.tr("Terminal sessions"), icon: "terminal", enabled: true}
+        ]
+        function switchTab(value) {
+            actionApp = null;
+            folderId = "";
+            tab = value;
+            resetGrid();
+            field.focusInput();
+        }
+        readonly property string mode: tab !== "all" ? tab : query.startsWith("=") && lc.calculator ? "calc" : query.startsWith(">") ? "run" : query.startsWith(";") && lc.clipboard ? "clip"
             : query.startsWith(":") && lc.emoji ? "emoji" : query.startsWith("#") && lc.colors ? "color" : query.startsWith("/") && (lc.files ?? true) ? "files" : query.startsWith("@") ? "mux"
             : "apps"
         property var emojis: []                // [[glyph, name], …] from `flamenco emoji`
-        readonly property string term: mode === "apps" ? query : query.slice(1).trim()
+        readonly property string term: tab !== "all" || mode === "apps" ? query : query.slice(1).trim()
         onTermChanged: {
-            if (mode === "files")
+            if (mode === "files") {
+                files = [];
                 fileTimer.restart();
+            }
         }
         property var clips: []
         property var files: []
         property var mux: ({ sessions: [], tools: [] })
         property var settingsIndex: []
         property string category: "all"
-        property bool pinnedOnly: false
+        property string folderId: ""
+        readonly property var folder: lc.folders.find(f => f.id === folderId) ?? null
+        readonly property bool pinnedOnly: category === "pinned"
+        readonly property bool browsing: mode === "apps" && !query && !actionApp
+        function openFolder(id) {
+            folderId = id;
+            resetGrid();
+            field.focusInput();
+        }
         function resetGrid() {
+            list.currentIndex = list.count ? 0 : -1;
+            list.positionViewAtBeginning();
             gridWheel.halt();
             appGrid.currentIndex = appGrid.count ? 0 : -1;
             appGrid.positionViewAtBeginning();
@@ -101,7 +135,7 @@ Variants {
             lastPointer = pos;
             return area.containsMouse && prev.x >= 0 && (Math.abs(pos.x - prev.x) >= 1 || Math.abs(pos.y - prev.y) >= 1);
         }
-        readonly property bool grid: (lc.view || "list") === "grid" && mode === "apps" && query === ""
+        readonly property bool grid: (lc.view || "list") === "grid" && browsing
         readonly property var pinned: lc.pinned || []
 
         // Settings → Launcher → Web search engine
@@ -133,21 +167,36 @@ Variants {
             const mine = e.categories ?? [];
             return c.cats.some(x => mine.includes(x));
         }
-        // Pins lead both views. The list is alphabetical, the optional grid ranks by usage.
         readonly property var gridApps: {
-            const all = grid ? Apps.search("") : Apps.all;
+            if (!browsing) return [];
+            const order = lc.sortOrder;
+            const frequent = order === "usage" || (order === "default" && grid);
+            const all = frequent ? Apps.search("") : Apps.all.slice();
+            if (order === "desc") all.reverse();
             const pins = pinned.map(id => all.find(e => e.id === id)).filter(Boolean);
-            if (grid && pinnedOnly)
-                return pins;
-            const ordered = pins.concat(all.filter(e => !pinned.includes(e.id)));
-            return grid && category !== "all" ? ordered.filter(e => inCategory(e, category)) : ordered;
+            const ordered = order === "default" ? pins.concat(all.filter(e => !pinned.includes(e.id))) : all;
+            if (folder) return ordered.filter(e => folder.apps.includes(e.id));
+            if (pinnedOnly) return order === "default" ? pins : ordered.filter(e => pinned.includes(e.id));
+            if (category !== "all") return ordered.filter(e => inCategory(e, category));
+            const grouped = new Set();
+            const byId = new Map(all.map(e => [e.id, e]));
+            const groups = lc.folders.map(f => {
+                const entries = f.apps.map(id => byId.get(id)).filter(Boolean);
+                entries.forEach(e => grouped.add(e.id));
+                return {isFolder: true, id: f.id, name: f.name, entries};
+            }).filter(f => f.entries.length);
+            if (order === "asc" || order === "desc")
+                groups.sort((a,b) => a.name.localeCompare(b.name) * (order === "asc" ? 1 : -1));
+            return groups.concat(ordered.filter(e => !grouped.has(e.id)));
         }
         function togglePin(e) {
-            if (!e)
+            if (!e || e.isFolder)
                 return;
             lc.pinned = pinned.includes(e.id) ? pinned.filter(x => x !== e.id) : [e.id].concat(pinned);
         }
         function appItem(e) {
+            if (e.isFolder)
+                return {kind: "folder", entry: e, title: e.name, subtitle: String(e.entries.length), icon: "folder"};
             return { kind: "app", entry: e, title: e.name, subtitle: e.genericName || e.comment || "", icon: e.icon, pinned: pinned.includes(e.id) };
         }
 
@@ -169,6 +218,9 @@ Variants {
                 return [{kind: "back", title: actionApp.name, icon: "arrow_back"}].concat(
                     Array.from(actionApp.actions, action => ({kind: "desktopAction", title: action.name,
                         action, icon: action.icon || actionApp.icon})));
+            if (mode === "plugins")
+                return tools.filter(t => t.enabled && (t.title.toLowerCase().includes(term.toLowerCase()) || t.prefix === term))
+                    .map(t => ({kind: "plugin", title: t.title, icon: t.icon, subtitle: t.prefix}));
             if (mode === "calc") {
                 const r = calc(term);
                 return r === null ? [] : [{ kind: "calc", title: String(r), subtitle: I18n.tr("Enter to copy · ") + term, icon: "calculate" }];
@@ -198,7 +250,7 @@ Variants {
             }
             if (mode === "files") {
                 if (!term)
-                    return [{ kind: "hint", title: I18n.tr("Search your files"), subtitle: I18n.tr("Type a name after /"), icon: "folder_open" }];
+                    return [{ kind: "hint", title: I18n.tr("Search your files"), subtitle: tab === "files" ? I18n.tr("Type a file name") : I18n.tr("Type a name after /"), icon: "folder_open" }];
                 return files.map(f => ({ kind: "file", path: f.path, title: f.name, subtitle: f.dir, icon: f.folder ? "folder" : "description" }));
             }
             if (mode === "mux") {
@@ -211,6 +263,8 @@ Variants {
             }
             if (term === "")
                 return grid ? [] : gridApps.map(e => appItem(e));
+            if (tab === "apps")
+                return Apps.search(term).slice(0, 40).map(e => appItem(e));
             // The search hint also accepts arithmetic without an explicit "=" prefix.
             if (lc.calculator && /[0-9)]\s*[-+*/%^]/.test(term)) {
                 const value = calc(term);
@@ -277,6 +331,16 @@ Variants {
         function activate(item) {
             if (!item)
                 return;
+            if (item.kind === "folder") {
+                openFolder(item.entry.id);
+                return;
+            }
+            if (item.kind === "plugin") {
+                query = field.text = item.subtitle;
+                switchTab("all");
+                field.input.cursorPosition = query.length;
+                return;
+            }
             if (item.kind === "back") {
                 backToApps();
                 return;
@@ -345,8 +409,13 @@ Variants {
         onModeChanged: {
             if (mode === "clip")
                 clipProc.running = true;
-            if (mode !== "files")
+            if (mode === "files")
+                fileTimer.restart();
+            else {
+                fileTimer.stop();
+                fileProc.running = false;
                 files = [];
+            }
             if (mode === "mux" && !muxProc.running)
                 muxProc.running = true;
             else if (mode === "emoji" && emojis.length === 0 && !emojiProc.running)
@@ -362,7 +431,8 @@ Variants {
             list.currentIndex = 0;
             list.positionViewAtBeginning();
             category = "all";
-            pinnedOnly = false;
+            tab = "all";
+            folderId = "";
             resetGrid();
             field.focusInput();
             if ((lc.searchSettings ?? true) && settingsIndex.length === 0 && !indexProc.running)
@@ -388,17 +458,23 @@ Variants {
             onTriggered: {
                 if (panel.mode !== "files" || !panel.term)
                     return;
-                fileProc.running = false;
+                if (fileProc.running) {
+                    restart();
+                    return;
+                }
+                fileProc.request = panel.term;
                 fileProc.command = [Paths.bin, "files", panel.term];
                 fileProc.running = true;
             }
         }
         Process {
             id: fileProc
+            property string request
             stdout: StdioCollector {
                 onStreamFinished: {
                     try {
-                        panel.files = JSON.parse(text);
+                        if (panel.mode === "files" && panel.term === fileProc.request)
+                            panel.files = JSON.parse(text);
                     } catch (e) {
                         panel.files = [];
                     }
@@ -436,7 +512,23 @@ Variants {
             }
         }
 
+        FolderEditor {
+            id: editor
+            parent: panel.card
+            config: panel.lc
+            onClosed: {
+                if (!panel.folder) panel.folderId = "";
+                panel.resetGrid();
+                field.focusInput();
+            }
+            Connections {
+                target: panel
+                function onShouldShowChanged() { if (!panel.shouldShow) editor.close(); }
+            }
+        }
+
         ColumnLayout {
+            id: contentColumn
             width: parent.width
             spacing: Math.round(12 * Theme.scale)
 
@@ -447,13 +539,75 @@ Variants {
                 implicitHeight: field.implicitHeight
             }
 
+            RowLayout {
+                id: gridHeader
+                visible: panel.browsing
+                Layout.fillWidth: true
+                spacing: Theme.sp2
+                FIconButton {
+                    visible: !!panel.folder
+                    icon: "arrow_back"
+                    accessibleName: I18n.tr("Back")
+                    onClicked: panel.openFolder("")
+                }
+                FText {
+                    visible: !!panel.folder
+                    text: panel.folder?.name ?? ""
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    font.bold: true
+                }
+                FDropdown {
+                    visible: !panel.folder
+                    Layout.preferredWidth: Math.min(contentColumn.width * 0.4, 180 * Theme.scale)
+                    Layout.minimumWidth: 0
+                    current: panel.category
+                    searchable: false
+                    options: [{value: "all", label: I18n.tr("All")}, {value: "pinned", label: I18n.tr("Pinned")}]
+                        .concat(panel.categories.slice(1).filter(c => Apps.all.some(e => panel.inCategory(e, c.id)))
+                        .map(c => ({value: c.id, label: c.label})))
+                    onSelected: value => {
+                        panel.category = value;
+                        panel.resetGrid();
+                        Qt.callLater(field.focusInput);
+                    }
+                }
+                Item { Layout.fillWidth: true; visible: !panel.folder }
+                FIcon { icon: "sort"; visible: contentColumn.width > 420 * Theme.scale; color: Theme.textDim }
+                FDropdown {
+                    Layout.preferredWidth: Math.min(contentColumn.width * 0.39, 170 * Theme.scale)
+                    Layout.minimumWidth: 0
+                    current: panel.lc.sortOrder
+                    options: [
+                        {value: "default", label: I18n.tr("Default")},
+                        {value: "asc", label: I18n.tr("Name A–Z")},
+                        {value: "desc", label: I18n.tr("Name Z–A")},
+                        {value: "usage", label: I18n.tr("Most used")}
+                    ]
+                    onSelected: value => {
+                        panel.lc.sortOrder = value;
+                        panel.resetGrid();
+                        Qt.callLater(field.focusInput);
+                    }
+                }
+                FIconButton {
+                    icon: panel.grid ? "view_list" : "grid_view"
+                    accessibleName: panel.grid ? I18n.tr("List") : I18n.tr("Grid")
+                    onClicked: {
+                        panel.lc.view = panel.grid ? "list" : "grid";
+                        panel.resetGrid();
+                        field.focusInput();
+                    }
+                }
+            }
+
             ListView {
                 id: list
                 Layout.fillWidth: true
                 readonly property int rowHeight: Math.round(44 * Theme.scale)
                 spacing: Math.round(8 * Theme.scale)
                 // Keep the search field visible on short screens.
-                readonly property int available: Math.max(rowHeight, panel.height - 2 * (Theme.edge + panel.cardPadding) - field.implicitHeight - Math.round(12 * Theme.scale))
+                readonly property int available: Math.max(rowHeight, panel.height - 2 * (Theme.edge + panel.cardPadding) - field.implicitHeight - tabsBar.implicitHeight - Math.round(24 * Theme.scale) - (gridHeader.visible ? gridHeader.implicitHeight + 12 * Theme.scale : 0))
                 implicitHeight: count ? Math.min(available, Math.min(count, panel.lc.maxResults) * (rowHeight + spacing) - spacing) : 0
                 clip: true
                 model: panel.results
@@ -565,6 +719,11 @@ Variants {
                             if (panel.pointerMoved(listMouse, mouse))
                                 list.currentIndex = row.index;
                         }
+                        onPressAndHold: mouse => {
+                            if (mouse.button === Qt.LeftButton && ["app", "folder"].includes(row.modelData.kind))
+                                editor.edit(row.modelData.entry);
+                            else mouse.accepted = false;
+                        }
                         // right-click pins or unpins an app
                         onClicked: mouse => {
                             if (mouse.button === Qt.RightButton) {
@@ -581,48 +740,12 @@ Variants {
                 }
             }
 
-            Item {
-                id: gridHeader
-                visible: panel.grid
-                Layout.fillWidth: true
-                implicitHeight: Theme.controlHeight
-                FSegmented {
-                    width: Math.min(parent.width * 0.55, 240 * Theme.scale)
-                    current: panel.pinnedOnly
-                    options: [
-                        { value: false, label: I18n.tr("All apps"), icon: "apps" },
-                        { value: true, label: I18n.tr("Pinned"), icon: "keep" }
-                    ]
-                    onSelected: value => {
-                        panel.pinnedOnly = value;
-                        panel.category = "all";
-                        panel.resetGrid();
-                        Qt.callLater(field.focusInput);
-                    }
-                }
-                FDropdown {
-                    anchors.right: parent.right
-                    visible: !panel.pinnedOnly
-                    width: Math.min(parent.width * 0.42, 190 * Theme.scale)
-                    implicitHeight: Theme.controlHeight
-                    current: panel.category
-                    searchable: false
-                    options: panel.categories.filter(c => c.id === "all" || Apps.all.some(e => panel.inCategory(e, c.id)))
-                        .map(c => ({ value: c.id, label: c.id === "all" ? I18n.tr("All categories") : c.label }))
-                    onSelected: value => {
-                        panel.category = value;
-                        panel.resetGrid();
-                        Qt.callLater(field.focusInput);
-                    }
-                }
-            }
-
             GridView {
                 id: appGrid
                 visible: panel.grid
                 Layout.fillWidth: true
                 readonly property int cols: Math.max(2, Math.floor((width - Theme.sp2) / (104 * Theme.scale)))
-                readonly property int rows: Math.max(1, Math.min(4, Math.floor((list.available - gridHeader.implicitHeight - 12 * Theme.scale) / cellHeight)))
+                readonly property int rows: Math.max(1, Math.min(4, Math.floor(list.available / cellHeight)))
                 cellWidth: Math.max(1, Math.floor((width - Theme.sp2) / cols))
                 cellHeight: Math.round(110 * Theme.scale)
                 Layout.preferredHeight: rows * cellHeight
@@ -654,6 +777,7 @@ Variants {
                     id: cell
                     required property var modelData
                     required property int index
+                    readonly property bool group: !!modelData.isFolder
                     readonly property bool pin: panel.pinned.includes(modelData.id)
                     readonly property bool selected: GridView.isCurrentItem
                     width: appGrid.cellWidth
@@ -683,10 +807,29 @@ Variants {
                                 implicitSize: parent.width
                                 name: cell.modelData.icon || ""
                                 fallback: ""
-                                visible: !missing
+                                visible: !cell.group && !missing
                             }
                             Rectangle {
-                                visible: gridIcon.missing
+                                visible: cell.group
+                                anchors.fill: parent
+                                radius: width / 2
+                                color: Theme.surfaceHighest
+                                Grid {
+                                    anchors.centerIn: parent
+                                    columns: 2
+                                    spacing: 2
+                                    Repeater {
+                                        model: cell.group ? cell.modelData.entries.slice(0, 4) : []
+                                        AppIcon {
+                                            required property var modelData
+                                            name: modelData.icon || ""
+                                            implicitSize: Math.round(17 * Theme.scale)
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                visible: !cell.group && gridIcon.missing
                                 anchors.fill: parent
                                 radius: Theme.rXl
                                 readonly property color tint: Qt.hsla(((cell.modelData.id || "a").split("")
@@ -735,17 +878,35 @@ Variants {
                             if (panel.pointerMoved(gridMouse, mouse))
                                 appGrid.currentIndex = cell.index;
                         }
-                        onClicked: mouse => mouse.button === Qt.RightButton ? panel.togglePin(cell.modelData) : panel.activate(panel.appItem(cell.modelData))
+                        onPressAndHold: mouse => {
+                            if (mouse.button === Qt.LeftButton) editor.edit(cell.modelData);
+                            else mouse.accepted = false;
+                        }
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton) {
+                                if (cell.group) editor.edit(cell.modelData);
+                                else panel.togglePin(cell.modelData);
+                            } else panel.activate(panel.appItem(cell.modelData));
+                        }
                     }
                 }
             }
 
             FText {
-                visible: list.count === 0 && panel.query !== ""
+                visible: !panel.grid && list.count === 0
                 Layout.alignment: Qt.AlignHCenter
                 Layout.margins: Theme.sp4
                 text: I18n.tr("No results")
                 dim: true
+            }
+
+            FSegmented {
+                id: tabsBar
+                Layout.alignment: Qt.AlignLeft
+                Layout.preferredWidth: Math.min(parent.width, panel.tabs.length * 84 * Theme.scale)
+                options: panel.tabs
+                current: panel.tab
+                onSelected: value => panel.switchTab(value)
             }
 
             Item {
@@ -764,7 +925,10 @@ Variants {
                 border.width: panel.topLeftDrawer ? 1 : 0
                 radius: Theme.rLg
                 icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : "search"
-                placeholder: I18n.tr("Search apps, > commands or math...")
+                placeholder: panel.tab === "apps" ? I18n.tr("Search apps…")
+                    : panel.tab === "files" ? I18n.tr("Search files…")
+                    : panel.tab === "plugins" ? I18n.tr("Search plugins…")
+                    : I18n.tr("Search apps, > commands or math...")
                 fontSize: panel.labelSize
                 onEdited: t => {
                     panel.actionApp = null;
@@ -774,6 +938,24 @@ Variants {
                 onAccepted: panel.grid ? panel.activate(panel.gridApps[appGrid.currentIndex] ? panel.appItem(panel.gridApps[appGrid.currentIndex]) : null) : panel.activate(panel.results[list.currentIndex])
                 onKeyPressed: event => {
                     const selected = panel.results[list.currentIndex];
+                    if (event.key === Qt.Key_Escape && panel.folder && panel.browsing) {
+                        panel.openFolder("");
+                        event.accepted = true;
+                        return;
+                    }
+                    if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                        const step = event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1;
+                        tabsBar.selectAt(tabsBar.index + step);
+                        event.accepted = true;
+                        return;
+                    }
+                    if (event.key === Qt.Key_F2) {
+                        const entry = panel.grid ? panel.gridApps[appGrid.currentIndex]
+                            : ["app", "folder"].includes(selected?.kind) ? selected.entry : null;
+                        if (entry) editor.edit(entry);
+                        event.accepted = true;
+                        return;
+                    }
                     if (panel.actionApp && (event.key === Qt.Key_Escape || event.key === Qt.Key_Left)) {
                         panel.backToApps();
                         event.accepted = true;

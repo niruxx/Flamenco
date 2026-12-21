@@ -20,10 +20,11 @@ IconImage {
     // Icons are small and cached, so this costs little.
     asynchronous: false
     source: {
-        if (name.startsWith("/") || name.startsWith("file:") || name.startsWith("image:"))
+        if (name.startsWith("/") || name.startsWith("file:"))
             return name.startsWith("/") ? "file://" + name : name;
-        // `true`: "" when the theme doesn't have it (a name alone always gives an address)
-        return (name ? Quickshell.iconPath(name, true) : "") || Quickshell.iconPath(fallback, true) || "";
+        const src = name.startsWith("image:") ? Paths.checkedIconUrl(name)
+            : name ? Quickshell.iconPath(name, true) : "";
+        return src || (fallback ? Quickshell.iconPath(fallback, true) : "");
     }
 
     Rectangle {

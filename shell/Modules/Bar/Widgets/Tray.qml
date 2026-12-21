@@ -52,13 +52,7 @@ BarFlow {
             height: width
 
             // an icon the theme doesn't have (Qt would draw its black and purple checkerboard)
-            readonly property bool missing: {
-                const src = String(img.source);
-                if (img.backer.status === Image.Error || src === "")
-                    return true;
-                const m = src.match(/^image:\/\/icon\/([^?]+)/);
-                return m !== null && Quickshell.iconPath(decodeURIComponent(m[1]), true) === "";
-            }
+            readonly property bool missing: img.backer.status === Image.Error || String(img.source) === ""
             FIcon {
                 visible: it.missing
                 anchors.centerIn: parent
@@ -77,7 +71,7 @@ BarFlow {
                         const [name, path] = icon.split("?path=");
                         return "file://" + path + "/" + name.slice(name.lastIndexOf("/") + 1);
                     }
-                    return icon;
+                    return Paths.checkedIconUrl(icon);
                 }
                 scale: area.containsMouse ? 1.15 : 1
                 Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }

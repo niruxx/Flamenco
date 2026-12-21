@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import qs.Commons
 import qs.Services
 import qs.Widgets
@@ -207,20 +206,15 @@ Item {
                     width: card.width - 2 * x
                     height: card.selected ? 147 : 99
                     radius: 5
-                    color: "#09090d"
-                    Loader {
+                    color: Theme.surfaceHigh
+                    WindowPreview {
                         id: shot
                         anchors.fill: parent
-                        readonly property var sourceWindow: card.visible && root.sw.shown && root.sw.previews
-                            ? ToplevelManager.toplevels.values.find(t => t.appId === card.modelData.app_id && t.title === card.modelData.title) ?? null : null
-                        active: !!sourceWindow
-                        sourceComponent: ScreencopyView {
-                            captureSource: shot.sourceWindow
-                            live: false
-                        }
+                        windowInfo: card.modelData
+                        capturing: root.sw.shown && root.sw.previews
                     }
                     AppIcon {
-                        visible: !shot.item?.hasContent
+                        visible: !shot.ready
                         anchors.centerIn: parent
                         implicitSize: card.selected ? 64 : 44
                         name: Apps.iconFor(card.modelData.app_id)

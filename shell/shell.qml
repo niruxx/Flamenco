@@ -47,7 +47,7 @@ ShellRoot {
         AutoMode.on;
         SuperKey.status;
         Clipboard.available;
-        // its one-time shortcut additions (Super+L, Alt+Tab) run at startup, not only once Settings → Keyboard opens
+        // its one-time shortcut additions (Super+L, Alt+Tab, Super+Ctrl+V) run at startup, not only once Settings → Keyboard opens
         Keyboard.cfg;
         // battery warnings, and the polkit agent (built here, not first from a Connections
         // target during loading, which DMS found could crash Quickshell)
@@ -76,6 +76,7 @@ ShellRoot {
     PolkitDialog {}
     WhatsNew {}
     Island {}
+    ActivityPanel {}
     BrowserPicker {}
     QrPanel {}
     TaskManager {}
@@ -131,6 +132,7 @@ ShellRoot {
     PanelIpc { target: "keys" }
     PanelIpc { target: "notepad" }
     PanelIpc { target: "clipboard" }
+    PanelIpc { target: "activities" }
 
     // the app switcher: `flamenco switcher next|prev` (Alt+Tab, Alt+Shift+Tab)
     IpcHandler {

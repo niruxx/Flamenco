@@ -19,7 +19,7 @@ Variants {
         readonly property bool here: modelData.name === Panels.targetScreen("")
 
         screen: modelData
-        visible: (cfg.enabled ?? false) && (cfg.place || "float") === "float" && here
+        visible: (cfg.enabled ?? false) && (cfg.place || "float") === "float" && here && Panels.current !== "activities"
         color: "transparent"
         anchors {
             top: win.atTop

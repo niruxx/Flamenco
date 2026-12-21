@@ -8,23 +8,35 @@ BarChip {
     id: root
     property string screenName
     property int barLevel: 0
-    property bool barVisible: barLevel < 3 && (Media.playing || SystemStats.hostname !== "")
+    property bool barVisible: barLevel < 3 && (Activities.count > 0 || SystemStats.hostname !== "")
+    readonly property bool showMedia: Activities.primary === "media"
+    readonly property bool showActivity: Activities.count > 0 && !showMedia
+    readonly property real length: showMedia ? (vertical ? controls.implicitHeight + 12 : controls.implicitWidth + padding * 2)
+        : showActivity ? activity.implicitWidth + 20 : hostLength
     readonly property int side: Math.max(12, cross - 6)
     readonly property bool showTrack: !vertical && barLevel < 1
     readonly property bool showProgress: showTrack && cross >= 26 && Media.length > 0
     readonly property real hostLength: Math.min(180, hostname.implicitWidth) + 24
-    implicitWidth: vertical ? cross : Media.playing ? controls.implicitWidth + padding * 2 : hostLength
-    implicitHeight: !vertical ? cross : Media.playing ? controls.implicitHeight + 12 : hostLength
+    implicitWidth: vertical ? cross : length
+    implicitHeight: !vertical ? cross : length
     Behavior on implicitHeight { enabled: root.vertical; Anim { area: "bar" } }
-    enabled: Media.playing
+    Accessible.role: Accessible.Button
+    Accessible.name: I18n.tr("Live activities") + (Activities.count ? " · " + Activities.title + " " + Activities.time : "")
+    Accessible.onPressAction: clicked()
     padding: 4
     radius: Theme.rLg
     interactiveContent: true
-    highlighted: Panels.current === "control" && Panels.controlDetail === "media"
+    highlighted: Panels.current === "activities" && Panels.screen === screenName
     color: Theme.alpha(Theme.accent, highlighted ? 0.26 : 0.13)
-    onClicked: Panels.openDashboard("media", screenName, root)
-    onMiddleClicked: Media.toggle()
-    onRightClicked: Media.next()
+    onClicked: Panels.toggle("activities", screenName, root)
+    onMiddleClicked: {
+        if (ActivityClock.active) ActivityClock.toggle();
+        else if (Media.active) Media.toggle();
+    }
+    onRightClicked: {
+        if (showMedia) Media.next();
+        else Panels.toggle("activities", screenName, root);
+    }
 
     Item {
         width: root.width
@@ -41,15 +53,70 @@ BarChip {
             elide: Text.ElideRight
             font.weight: Font.DemiBold
             font.pixelSize: Theme.fsSm
-            opacity: Media.playing ? 0 : 1
+            opacity: Activities.count > 0 ? 0 : 1
             scale: 0.9 + 0.1 * opacity
             Behavior on opacity { Anim { area: "bar"; motionRole: "feedback" } }
+        }
+
+        Row {
+            id: activity
+            anchors.centerIn: parent
+            rotation: root.vertical ? -90 : 0
+            visible: root.showActivity
+            spacing: Theme.sp2
+            FIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: Activities.icon
+                size: Math.min(Theme.barIconSm, root.side)
+                fill: 1
+                color: Activities.primary === "record" ? Theme.error : Theme.accent
+            }
+            FText {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.barLevel < 2 && (!Activities.time || root.showTrack)
+                text: Activities.title
+                width: Math.min(implicitWidth, 128 * Theme.scale)
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fsSm
+                font.weight: Font.DemiBold
+            }
+            FText {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !!Activities.time
+                text: Activities.time
+                font.pixelSize: Theme.fsSm
+                mono: true
+            }
+            FIconButton {
+                visible: ActivityClock.active && !ActivityClock.finished && root.showTrack
+                size: root.side
+                icon: ActivityClock.running ? "pause" : "play_arrow"
+                accessibleName: ActivityClock.running ? I18n.tr("Pause") : I18n.tr("Resume")
+                active: true
+                onClicked: ActivityClock.toggle()
+            }
+            FText {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: Activities.count > 1 && root.barLevel < 2
+                text: "+" + (Activities.count - 1)
+                color: Theme.accent
+                font.pixelSize: Theme.fsXs
+            }
+        }
+        Rectangle {
+            visible: ActivityClock.countdown
+            anchors.bottom: parent.bottom
+            height: 2
+            radius: 1
+            x: 10
+            width: Math.max(0, parent.width - 20) * ActivityClock.progress
+            color: Theme.accent
         }
 
         BarFlow {
             id: controls
             anchors.centerIn: parent
-            opacity: 1 - hostname.opacity
+            opacity: root.showMedia ? 1 : 0
             visible: opacity > 0
             scale: 0.9 + 0.1 * opacity
             spacing: root.vertical ? 3 : 8
@@ -114,7 +181,7 @@ BarChip {
             }
 
             Loader {
-                active: root.barVisible && root.visible && root.barLevel < 1 && Cava.available && Settings.data.visualizer.enabled && Media.playing
+                active: root.showMedia && root.barVisible && root.visible && root.barLevel < 1 && Cava.available && Settings.data.visualizer.enabled && Media.playing
                 visible: active
                 width: root.vertical ? root.side : 36
                 height: root.vertical ? 36 : root.side - 4
@@ -127,6 +194,12 @@ BarChip {
                 }
             }
 
+            FText {
+                visible: Activities.count > 1 && root.barLevel < 2
+                text: "+" + (Activities.count - 1)
+                color: Theme.accent
+                font.pixelSize: Theme.fsXs
+            }
             FIconButton {
                 size: root.side
                 icon: Media.playing ? "pause" : "play_arrow"

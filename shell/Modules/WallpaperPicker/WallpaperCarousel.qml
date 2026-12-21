@@ -12,7 +12,8 @@ import qs.Modules.Background
 // The wallpaper switcher as a carousel (Settings → Wallpaper → Switcher): the
 // wallpapers in a 3D cover flow over the selected one, blurred, with its colors
 // and name below. ← → browse, Enter applies, / searches, ↑ ↓ switch to Wallhaven / KDE Store / Live,
-// Esc closes. Click the centre card to apply it, another to bring it to the centre.
+// Esc closes. CardPaper and Stacked apply any clicked card or the centered
+// card with Space. Classic cover flow centers side cards before applying.
 Variants {
     model: Quickshell.screens
 
@@ -34,12 +35,21 @@ Variants {
         }
         readonly property string selected: files[view.currentIndex] ?? ""
         readonly property string applied: Wallpapers.forScreen(screenName)
-        readonly property real cardW: Math.round(Math.min(760, width * 0.42))
-        readonly property real cardH: Math.round(cardW * (modelData.height > 0 ? modelData.height / modelData.width : 9 / 16))
+        readonly property bool stacked: Settings.data.wallpaper.picker === "stacked"
+        readonly property bool paper: stacked || Settings.data.wallpaper.picker === "cardpaper"
+        readonly property real cardW: paper ? cardH * (stacked ? 1.2 : 0.58) : Math.round(Math.min(760, width * 0.42))
+        readonly property real cardH: paper ? Math.min(height * 0.53, width * (stacked ? 0.37 : 0.54)) : Math.round(cardW * (modelData.height > 0 ? modelData.height / modelData.width : 9 / 16))
 
-        function apply() {
-            if (selected)
-                Wallpapers.set(selected, screenName);
+        function apply(index = view.currentIndex) {
+            const path = files[index];
+            if (!path) return;
+            if (paper) {
+                view.currentIndex = index;
+                keys.forceActiveFocus();
+                Wallpapers.cfg.solid = false;
+                backdrop.item?.confirm();
+            }
+            Wallpapers.set(path, screenName);
         }
         function close() {
             Panels.close();
@@ -59,6 +69,13 @@ Variants {
             source = "folder";
             const i = Math.max(0, files.indexOf(applied));
             view.highlightMoveDuration = 0;
+            if (paper) {
+                spinIn.stop();
+                view.currentIndex = i;
+                view.highlightMoveDuration = Theme.motionDuration("move", "panels");
+                keys.forceActiveFocus();
+                return;
+            }
             view.currentIndex = files.length ? (i - 5 + files.length * 2) % files.length : 0;
             spinIn.target = i;
             spinIn.restart();
@@ -96,13 +113,22 @@ Variants {
         Item {
             anchors.fill: parent
             opacity: win.p
+            Loader {
+                id: backdrop
+                anchors.fill: parent
+                active: win.paper && win.visible
+                sourceComponent: PaperBackdrop {
+                    path: Wallpapers.stillUrl(win.selected || win.applied)
+                }
+            }
             BackdropLayer {
-                source: Wallpapers.stillUrl(win.selected || win.applied)
-                shown: true
+                visible: !win.paper
+                source: win.paper ? "" : Wallpapers.stillUrl(win.selected || win.applied)
+                shown: !win.paper
             }
             Rectangle {
                 anchors.fill: parent
-                color: Theme.alpha(Theme.dark ? Theme.shadow : Theme.bg, 0.35)
+                color: win.paper ? "#22000000" : Theme.alpha(Theme.dark ? Theme.shadow : Theme.bg, 0.35)
             }
             MouseArea {
                 anchors.fill: parent
@@ -114,7 +140,8 @@ Variants {
         Item {
             id: keys
             focus: true
-            Keys.onPressed: event => {
+            Keys.onPressed: event => handleKey(event)
+            function handleKey(event) {
                 const k = event.key;
                 if (k === Qt.Key_Escape)
                     win.close();
@@ -130,7 +157,9 @@ Variants {
                     view.currentIndex = 0;
                 else if (k === Qt.Key_End)
                     view.currentIndex = view.count - 1;
-                else if (k === Qt.Key_Return || k === Qt.Key_Enter)
+                else if (k === Qt.Key_Space && win.paper && win.source === "folder") {
+                    if (!event.isAutoRepeat) win.apply();
+                } else if (k === Qt.Key_Return || k === Qt.Key_Enter)
                     win.apply();
                 else if (k === Qt.Key_Up || k === Qt.Key_Down)
                     win.source = (k === Qt.Key_Down ? { folder: "wallhaven", wallhaven: "kde", kde: "live", live: "folder" } : { folder: "live", live: "kde", kde: "wallhaven", wallhaven: "folder" })[win.source];
@@ -151,9 +180,18 @@ Variants {
             opacity: win.p
             scale: 0.94 + 0.06 * win.p
 
+            // Leave the wallpaper unobstructed until the pointer leaves the cards.
+            HoverHandler { id: pointer }
+            readonly property bool showTools: !win.paper || win.source !== "folder"
+                || search.input.activeFocus || win.query !== ""
+                || (pointer.hovered && Math.abs(pointer.point.position.y - height / 2) > height * 0.29)
+
             // ── top: source, search, shuffle ──
             RowLayout {
                 id: top
+                opacity: parent.showTools ? 1 : 0
+                Behavior on opacity { Anim {} }
+                scale: Math.min(1, (parent.width - 24) / Math.max(1, implicitWidth))
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: Theme.barHeight + 40
@@ -229,17 +267,25 @@ Variants {
             }
 
             // ── the carousel ──
+            Rectangle {
+                visible: win.paper && win.source === "folder"
+                anchors.centerIn: parent
+                width: parent.width
+                height: parent.height * 0.6
+                color: Theme.alpha("#08080b", Theme.switcherOp)
+                border.color: "#22ffffff"
+            }
             PathView {
                 id: view
                 visible: win.source === "folder"
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: -40
+                anchors.verticalCenterOffset: win.paper ? 0 : -40
                 height: win.cardH + 80
                 // diffed, so a rescan doesn't send the carousel back to the first card
                 model: ScriptModel { values: win.files }
-                pathItemCount: Math.min(9, Math.max(1, win.files.length))
+                pathItemCount: Math.min(win.paper && !win.stacked ? 7 : 9, Math.max(1, win.files.length))
                 cacheItemCount: 4
                 preferredHighlightBegin: 0.5
                 preferredHighlightEnd: 0.5
@@ -251,7 +297,17 @@ Variants {
                 readonly property real c: width / 2
                 readonly property real cy: height / 2
                 readonly property real cw: win.cardW
-                path: Path {
+                path: win.paper ? paperPath : flowPath
+                PaperPath {
+                    id: paperPath
+                    cx: view.c
+                    cy: view.cy
+                    cardWidth: win.cardW
+                    cardCount: view.pathItemCount
+                    stacked: win.stacked
+                }
+                Path {
+                    id: flowPath
                     startX: view.c - view.cw * 1.77
                     startY: view.cy
                     PathAttribute { name: "rot"; value: 55 }
@@ -293,94 +349,129 @@ Variants {
                 }
                 WheelSteps { id: cardNotches; sideways: true }
 
-                delegate: Item {
-                    id: card
-                    required property string modelData
-                    required property int index
-                    readonly property bool centre: PathView.isCurrentItem
-                    width: win.cardW
-                    height: win.cardH
-                    z: PathView.zz ?? 0
-                    scale: PathView.s ?? 1
-                    opacity: PathView.op ?? 1
-                    transform: Rotation {
-                        origin.x: card.width / 2
-                        origin.y: card.height / 2
-                        axis { x: 0; y: 1; z: 0 }
-                        angle: card.PathView.rot ?? 0
-                    }
-
-                    // the glow around the centre card
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: -9
-                        radius: Theme.rXl + 9
-                        color: "transparent"
-                        border.width: 8
-                        border.color: Theme.alpha(Theme.accent, 0.55)
-                        opacity: card.centre ? 1 : 0
-                        Behavior on opacity { Anim {} }
-                    }
-                    ClippingRectangle {
-                        anchors.fill: parent
-                        radius: Theme.rXl
-                        color: Theme.surfaceHigh
-                        border.width: card.centre ? 2 : 0
-                        border.color: Theme.accent
-
+                delegate: win.paper ? paperDelegate : flowDelegate
+                Component {
+                    id: paperDelegate
+                    PaperCard {
+                        id: portrait
+                        required property string modelData
+                        required property int index
+                        width: win.cardW
+                        height: win.cardH
+                        stacked: win.stacked
+                        distance: PathView.distance ?? 0
                         SafeImage {
                             anchors.fill: parent
-                            path: Wallpapers.stillUrl(card.modelData)
+                            path: Wallpapers.stillUrl(portrait.modelData)
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
-                            sourceSize: Qt.size(720, 420)
-                            opacity: status === Image.Ready ? 1 : 0
-                            Behavior on opacity { Anim {} }
+                            sourceSize: Qt.size(960, 720)
                         }
-                        // the side cards a little darker
+                        LiveBadge {
+                            path: portrait.modelData
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: 10
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            acceptedButtons: Qt.LeftButton
+                            onClicked: win.apply(portrait.index)
+                        }
+                    }
+                }
+                Component {
+                    id: flowDelegate
+                    Item {
+                        id: card
+                        required property string modelData
+                        required property int index
+                        readonly property bool centre: PathView.isCurrentItem
+                        width: win.cardW
+                        height: win.cardH
+                        z: PathView.zz ?? 0
+                        scale: PathView.s ?? 1
+                        opacity: PathView.op ?? 1
+                        transform: Rotation {
+                            origin.x: card.width / 2
+                            origin.y: card.height / 2
+                            axis { x: 0; y: 1; z: 0 }
+                            angle: card.PathView.rot ?? 0
+                        }
+
+                        // the glow around the centre card
                         Rectangle {
                             anchors.fill: parent
-                            color: Theme.shadow
-                            opacity: card.centre ? 0 : 0.28
+                            anchors.margins: -9
+                            radius: Theme.rXl + 9
+                            color: "transparent"
+                            border.width: 8
+                            border.color: Theme.alpha(Theme.accent, 0.55)
+                            opacity: card.centre ? 1 : 0
                             Behavior on opacity { Anim {} }
                         }
-                    }
-                    LiveBadge {
-                        path: card.modelData
-                        big: true
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.margins: 12
-                    }
-                    Rectangle {
-                        visible: card.modelData === win.applied
-                        anchors.top: parent.top
-                        anchors.right: parent.right
-                        anchors.margins: 12
-                        width: badge.implicitWidth + 20
-                        height: 24
-                        radius: 12
-                        color: Theme.accent3
-                        FText {
-                            id: badge
-                            anchors.centerIn: parent
-                            text: "current"
-                            font.pixelSize: Theme.fsXs
-                            font.weight: Font.Bold
-                            color: Theme.onAccent
+                        ClippingRectangle {
+                            anchors.fill: parent
+                            radius: Theme.rXl
+                            color: Theme.surfaceHigh
+                            border.width: card.centre ? 2 : 0
+                            border.color: Theme.accent
+
+                            SafeImage {
+                                anchors.fill: parent
+                                path: Wallpapers.stillUrl(card.modelData)
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                sourceSize: Qt.size(720, 420)
+                                opacity: status === Image.Ready ? 1 : 0
+                                Behavior on opacity { Anim {} }
+                            }
+                            // the side cards a little darker
+                            Rectangle {
+                                anchors.fill: parent
+                                color: Theme.shadow
+                                opacity: card.centre ? 0 : 0.28
+                                Behavior on opacity { Anim {} }
+                            }
                         }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: card.centre ? win.apply() : view.currentIndex = card.index
+                        LiveBadge {
+                            path: card.modelData
+                            big: true
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.margins: 12
+                        }
+                        Rectangle {
+                            visible: card.modelData === win.applied
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: 12
+                            width: badge.implicitWidth + 20
+                            height: 24
+                            radius: 12
+                            color: Theme.accent3
+                            FText {
+                                id: badge
+                                anchors.centerIn: parent
+                                text: "current"
+                                font.pixelSize: Theme.fsXs
+                                font.weight: Font.Bold
+                                color: Theme.onAccent
+                            }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: card.centre ? win.apply() : view.currentIndex = card.index
+                        }
                     }
                 }
             }
 
             // a soft reflection under the centre card
             Item {
-                visible: win.source === "folder" && win.selected !== ""
+                visible: !win.paper && win.source === "folder" && win.selected !== ""
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: view.y + view.height / 2 + win.cardH / 2 + 12
                 width: win.cardW
@@ -499,7 +590,9 @@ Variants {
                 visible: win.source === "folder" && view.count > 0
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 36
+                anchors.bottomMargin: win.paper ? 12 : 36
+                opacity: parent.showTools ? 1 : 0
+                Behavior on opacity { Anim {} }
                 spacing: 10
 
                 FText {
@@ -513,6 +606,7 @@ Variants {
                 }
                 // its colors (click one to copy it)
                 Row {
+                    visible: !win.paper
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 8
                     Repeater {
@@ -549,15 +643,15 @@ Variants {
                         onClicked: Wallpapers.toggleFavorite(win.selected)
                     }
                     FButton {
-                        text: win.selected === win.applied ? I18n.tr("Applied") : I18n.tr("Apply")
+                        text: disabled ? I18n.tr("Applied") : I18n.tr("Apply")
                         icon: "check"
-                        disabled: win.selected === win.applied
+                        disabled: win.selected === win.applied && !(win.paper && Wallpapers.cfg.solid)
                         onClicked: win.apply()
                     }
                 }
                 FText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: "← → browse  ·  ↑ ↓ wallpapers / Wallhaven / KDE Store / Live  ·  Enter apply  ·  / search  ·  R shuffle  ·  F favorite  ·  click the centre card to apply"
+                    text: win.paper ? I18n.tr("← → browse  ·  Click a card or press Space to apply") : "← → browse  ·  ↑ ↓ wallpapers / Wallhaven / KDE Store / Live  ·  Enter apply  ·  / search  ·  R shuffle  ·  F favorite  ·  click the centre card to apply"
                     color: Qt.rgba(1, 1, 1, 0.6)
                     font.pixelSize: Theme.fsXs
                 }

@@ -22,7 +22,9 @@ Rectangle {
     property real level: 0
     readonly property bool media: (cfg.media ?? true) && Media.active
     readonly property bool hovered: hover.hovered
-    readonly property string showing: hovered && Media.active ? "full" : flash.running ? mode : media ? "media" : ""
+    readonly property bool activity: Activities.count > 0 && Activities.primary !== "media"
+    readonly property string showing: flash.running ? mode : activity ? "activity"
+        : hovered && media ? "full" : media ? "media" : ""
 
     function pop(m) {
         mode = m;
@@ -82,6 +84,22 @@ Rectangle {
         anchors.centerIn: parent
         width: 6; height: 6; radius: 3
         color: "#666666"
+    }
+    RowLayout {
+        visible: root.showing === "activity"
+        anchors.fill: parent
+        anchors.leftMargin: 14
+        anchors.rightMargin: 14
+        spacing: 10
+        FIcon { icon: Activities.icon; size: 18; color: Theme.accent }
+        FText {
+            Layout.fillWidth: true
+            text: Activities.title
+            color: "white"
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fsSm
+        }
+        FText { text: Activities.time; mono: true; color: "white"; font.pixelSize: Theme.fsSm }
     }
     // media, small
     RowLayout {
@@ -147,7 +165,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: 14
         spacing: 12
-        AppIcon { implicitSize: 40; name: root.note?.icon || root.note?.app || "" }
+        NotificationIcon { implicitSize: 40; name: root.note?.icon || root.note?.app?.toLowerCase() || ""; tint: "white" }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
@@ -174,7 +192,9 @@ Rectangle {
     }
     // a click (outside the hover controls): the notification center, or the media page
     TapHandler {
-        enabled: root.showing === "note" || root.showing === "media" || root.showing === ""
-        onTapped: root.showing === "note" ? Panels.toggle("notifications", root.screenName) : Panels.openDashboard("media", root.screenName)
+        enabled: ["note", "media", "activity", ""].includes(root.showing)
+        onTapped: root.showing === "note" ? Panels.toggle("notifications", root.screenName)
+            : root.showing === "media" ? Panels.openDashboard("media", root.screenName)
+            : Panels.toggle("activities", root.screenName)
     }
 }

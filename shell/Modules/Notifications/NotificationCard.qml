@@ -82,11 +82,11 @@ Item {
                     height: 30
                     radius: 15
                     color: Theme.alpha(root.critical ? Theme.error : Theme.accent, 0.16)
-                    AppIcon {
+                    NotificationIcon {
                         anchors.centerIn: parent
                         implicitSize: 18
                         name: root.appIcon || root.appName.toLowerCase()
-                        fallback: "dialog-information"
+                        tint: root.critical ? Theme.error : Theme.accent
                     }
                 }
                 FText {
@@ -128,12 +128,13 @@ Item {
 
                 ClippingRectangle {
                     id: img
-                    visible: root.image !== ""
+                    visible: attachment.status === Image.Ready
                     width: 48
                     height: 48
                     radius: Theme.rMd
                     color: Theme.surfaceHighest
                     Image {
+                        id: attachment
                         anchors.fill: parent
                         source: root.image
                         sourceSize: Qt.size(96, 96)

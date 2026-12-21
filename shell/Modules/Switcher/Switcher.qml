@@ -27,7 +27,7 @@ Variants {
         readonly property real p: pAnim.v
         readonly property int n: Switcher.list.length
         readonly property var cfg: Settings.data.switcher
-        readonly property string layout: ["cards", "grid", "list", "icons", "compact", "fullmaterial", "fullcards", "android"].includes(cfg.layout) ? cfg.layout : "cards"
+        readonly property string layout: ["profiles", "cardpaper", "stacked", "cards", "grid", "list", "icons", "compact", "fullmaterial", "fullcards", "android"].includes(cfg.layout) ? cfg.layout : "cards"
         // the full-screen ones: the sheet becomes the whole screen
         readonly property bool full: ["fullmaterial", "fullcards", "android"].includes(layout)
         readonly property string look: ["tonal", "filled", "outlined"].includes(cfg.look) ? cfg.look : "tonal"
@@ -36,7 +36,7 @@ Variants {
         readonly property var tints: [Theme.accent, Theme.accent2, Theme.accent3]
         // window pictures (cards and grid); never in a nested niri, whose old dmabuf
         // version makes capturing drop the whole shell
-        readonly property bool previews: (cfg.previews ?? false) && !Quickshell.screens.some(s => s.name === "winit")
+        readonly property bool previews: (cfg.previews ?? true) && !Quickshell.screens.some(s => s.name === "winit")
         readonly property var picked: Switcher.list[Switcher.index] ?? null
 
         // ── the style: Material 3 tonal, filled or outlined ──
@@ -130,7 +130,7 @@ Variants {
                     Switcher.step(rowStep);
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)
                     Switcher.activate();
-                else if (sheet.carousel && body.item?.search(event))
+                else if (win.layout === "cards" && body.item?.search(event))
                     event.accepted = true;
                 else if (k === Qt.Key_Delete && win.picked)
                     Niri.closeWindow(win.picked.id);
@@ -167,15 +167,17 @@ Variants {
             id: sheet
             visible: !win.backdropOnly
             HoverHandler { onPointChanged: if (win.shown) Switcher.activity() }
-            readonly property bool carousel: win.layout === "cards"
+            readonly property bool paper: ["cardpaper", "stacked"].includes(win.layout)
+            readonly property bool profiles: win.layout === "profiles"
+            readonly property bool carousel: profiles || paper || win.layout === "cards"
             readonly property bool slim: win.layout === "compact"
             anchors.centerIn: parent
-            width: carousel ? Math.min(1152, parent.width - 16) : win.full ? parent.width : Math.min(parent.width - 80, Math.max(body.implicitWidth, slim ? 0 : header.implicitWidth) + (slim ? 20 : 48))
-            height: carousel ? Math.min(482, parent.height - 16) : win.full ? parent.height : (slim ? 0 : header.height + 24) + body.implicitHeight + (slim ? 20 : 48)
-            radius: win.full && !carousel ? 0 : Theme.rXl
+            width: profiles ? Math.min(832 * Theme.scale, parent.width - 32, parent.height * 1.55) : paper ? parent.width : carousel ? Math.min(1152, parent.width - 16) : win.full ? parent.width : Math.min(parent.width - 80, Math.max(body.implicitWidth, slim ? 0 : header.implicitWidth) + (slim ? 20 : 48))
+            height: profiles ? width * 432 / 832 : paper ? parent.height * 0.6 : carousel ? Math.min(482, parent.height - 16) : win.full ? parent.height : (slim ? 0 : header.height + 24) + body.implicitHeight + (slim ? 20 : 48)
+            radius: profiles ? width / 52 : paper || win.full && !carousel ? 0 : Theme.rXl
             // full screen: Material's surface (or Android's dim backdrop) over everything
-            color: carousel ? Theme.alpha("#08080b", Theme.switcherOp) : win.layout === "android" ? Theme.alpha(Theme.shadow, 0.55) : win.full ? Theme.alpha(Theme.bg, Math.max(0.85, Theme.switcherOp)) : Theme.switcherBg
-            border.width: win.full ? 0 : 1
+            color: profiles ? Theme.alpha("#141218", Theme.switcherOp) : carousel ? Theme.switcherBg : win.layout === "android" ? Theme.alpha(Theme.shadow, 0.55) : win.full ? Theme.alpha(Theme.bg, Math.max(0.85, Theme.switcherOp)) : Theme.switcherBg
+            border.width: profiles || win.full ? 0 : 1
             border.color: carousel ? Theme.alpha(Theme.accent, 0.32) : Theme.alpha(Theme.border, 0.6)
             opacity: win.p
             scale: win.full ? 1.03 - 0.03 * win.p : 0.92 + 0.08 * win.p
@@ -246,7 +248,7 @@ Variants {
                 height: sheet.carousel ? sheet.height : win.full ? sheet.height - topY - 48 : implicitHeight
                 x: (sheet.width - width) / 2
                 y: sheet.carousel ? 0 : win.full ? topY : sheet.height - height - (sheet.slim ? 10 : 24)
-                sourceComponent: ({ cards: cardsC, grid: gridC, list: listC, icons: iconsC, compact: compactC,
+                sourceComponent: ({ profiles: paperC, cardpaper: paperC, stacked: paperC, cards: cardsC, grid: gridC, list: listC, icons: iconsC, compact: compactC,
                         fullmaterial: fullMaterialC, fullcards: fullCardsC, android: androidC })[win.layout]
             }
         }
@@ -287,28 +289,19 @@ Variants {
                         GradientStop { position: 0; color: Theme.alpha(sw.look === "filled" && card.sel ? Theme.onAccent : card.tint, card.sel ? 0.42 : 0.22) }
                         GradientStop { position: 1; color: Theme.alpha(card.tint, 0.06) }
                     }
-                    Loader {
-                        id: shot
+                    ClippingRectangle {
                         anchors.fill: parent
                         anchors.margins: 4
-                        readonly property var toplevel: sw.previews && sw.shown ? (ToplevelManager.toplevels.values.find(t => t.appId === card.w.app_id && t.title === card.w.title) ?? null) : null
-                        active: toplevel !== null
-                        sourceComponent: ClippingRectangle {
-                            readonly property bool got: pic.hasContent
-                            radius: 14
-                            color: "transparent"
-                            ScreencopyView {
-                                id: pic
-                                anchors.centerIn: parent
-                                readonly property real aspect: hasContent && sourceSize.height > 0 ? sourceSize.width / sourceSize.height : 16 / 10
-                                width: Math.min(parent.width, parent.height * aspect)
-                                height: width / aspect
-                                captureSource: shot.toplevel
-                                live: false
-                            }
+                        radius: 14
+                        color: "transparent"
+                        WindowPreview {
+                            id: shot
+                            anchors.fill: parent
+                            windowInfo: card.w
+                            capturing: sw.shown && sw.previews
                         }
                     }
-                    readonly property bool hasShot: shot.item?.got ?? false
+                    readonly property bool hasShot: shot.ready
                     AppIcon {
                         anchors.centerIn: parent.hasShot ? undefined : parent
                         anchors.left: parent.hasShot ? parent.left : undefined
@@ -379,6 +372,7 @@ Variants {
             TapHandler { onTapped: sw.pick(card.i) }
         }
 
+        Component { id: paperC; PaperWindows { sw: win } }
         Component {
             id: cardsC
             WindowCarousel { sw: win }
@@ -649,7 +643,6 @@ Variants {
                         required property var modelData
                         required property int index
                         readonly property bool sel: index === Switcher.index
-                        readonly property var toplevel: win.previews && win.shown ? (ToplevelManager.toplevels.values.find(t => t.appId === modelData.app_id && t.title === modelData.title) ?? null) : null
                         width: recents.cw
                         height: recents.height
                         scale: sel ? 1 : 0.86
@@ -685,15 +678,15 @@ Variants {
                                     GradientStop { position: 1; color: Theme.alpha(Theme.accent3, 0.08) }
                                 }
                             }
-                            ScreencopyView {
+                            WindowPreview {
+                                id: recPreview
                                 anchors.fill: parent
-                                captureSource: rec.toplevel
-                                live: false
-                                visible: rec.toplevel !== null && hasContent
+                                windowInfo: rec.modelData
+                                capturing: win.shown && win.previews
                             }
                             AppIcon {
                                 anchors.centerIn: parent
-                                visible: rec.toplevel === null
+                                visible: !recPreview.ready
                                 implicitSize: Math.round(recents.cw * 0.22)
                                 name: Apps.iconFor(rec.modelData.app_id)
                             }

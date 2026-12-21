@@ -33,7 +33,10 @@ Singleton {
 
     function norm(k) {
         const parts = String(k).trim().split("+");
-        const mods = parts.slice(0, -1).map(p => p.toLowerCase()).sort();
+        const mods = parts.slice(0, -1).map(p => {
+            const mod = p.trim().toLowerCase();
+            return mod === "super" || mod === "meta" ? "mod" : mod === "control" ? "ctrl" : mod;
+        }).sort();
         return mods.concat([String(parts[parts.length - 1]).toLowerCase()]).join("+");
     }
 
@@ -114,11 +117,48 @@ Singleton {
         cfg.switcherKeysAdded = true;
     }
 
+    // Run after keyboard get so bindings outside the managed block are known.
+    property bool bindingsLoaded: false
+    readonly property var clipboardShortcut: cfg.shortcuts.find(s => s.type === "flamenco" && s.value === "clipboard")
+
+    function setClipboardKey(key) {
+        const list = cfg.shortcuts.slice();
+        const index = list.findIndex(s => s.type === "flamenco" && s.value === "clipboard");
+        if (index >= 0 && norm(list[index].key) === norm(key))
+            return "";
+        if (key && (list.some(s => norm(s.key) === norm(key)) || conflictFor(key)))
+            return I18n.tr("Shortcut already in use. Try another combination.");
+        if (!key) {
+            if (index < 0)
+                return "";
+            list.splice(index, 1);
+        } else if (index >= 0) {
+            list[index] = Object.assign({}, list[index], {key});
+        } else {
+            list.push({key, type: "flamenco", value: "clipboard", title: I18n.tr("Clipboard history")});
+        }
+        cfg.clipboardKeyAdded = true;
+        setShortcuts(list);
+        return "";
+    }
+
+    function addClipboardKey() {
+        if (cfg.clipboardKeyAdded || !cfg.imported)
+            return;
+        const key = "Mod+Ctrl+V";
+        const list = cfg.shortcuts || [];
+        const occupied = s => norm(s.key) === norm(key);
+        if (!list.some(s => occupied(s) || (s.type === "flamenco" && s.value === "clipboard"))
+                && !others.some(occupied) && !replaced.some(occupied))
+            setShortcuts(list.concat([{key, type: "flamenco", value: "clipboard", title: I18n.tr("Clipboard history")}]));
+        cfg.clipboardKeyAdded = true;
+    }
+
     Timer {
-        running: Settings.ready && (!root.cfg.lockKeyAdded || !root.cfg.switcherKeysAdded)
+        running: Settings.ready && (!root.cfg.lockKeyAdded || !root.cfg.switcherKeysAdded || !root.cfg.clipboardKeyAdded)
         interval: 3000
         onTriggered: {
-            if (!root.cfg.imported) {
+            if (!root.cfg.imported || !root.cfg.clipboardKeyAdded) {
                 root.load();
                 return;
             }
@@ -173,6 +213,8 @@ Singleton {
                 }
                 root.addLockKey();
                 root.addSwitcherKeys();
+                root.addClipboardKey();
+                root.bindingsLoaded = true;
             }
         }
     }

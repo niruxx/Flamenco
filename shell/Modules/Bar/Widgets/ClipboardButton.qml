@@ -7,6 +7,8 @@ import qs.Widgets
 FIconButton {
     id: root
     property string screenName
+    property bool barVisible: Settings.data.clipboard.showBarIcon
+    accessibleName: I18n.tr("Clipboard history")
     icon: "content_paste"
     size: Theme.barItem
     active: Panels.current === "clipboard" && Panels.screen === screenName

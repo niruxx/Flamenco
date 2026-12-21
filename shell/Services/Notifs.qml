@@ -21,11 +21,16 @@ Singleton {
     }
 
     function entryFor(n) {
+        // libnotify sends -i as image-path. Keep named icons in history
+        // and reserve the thumbnail slot for actual image attachments.
+        const image = String(n.image || "");
+        const named = image.startsWith("image://icon/");
+        const icon = named ? Paths.themeIconName(image) : "";
         return {
             nid: n.id,
             appName: n.appName || "",
-            appIcon: n.appIcon || "",
-            image: n.image || "",
+            appIcon: icon || n.appIcon || "",
+            image: named ? "" : image,
             summary: n.summary || "",
             body: n.body || "",
             urgency: n.urgency === NotificationUrgency.Critical ? 2 : n.urgency === NotificationUrgency.Low ? 0 : 1,

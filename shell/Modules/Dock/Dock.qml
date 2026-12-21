@@ -39,8 +39,6 @@ Variants {
         readonly property bool attached: !unity && cfg.attachToFrame
         readonly property int margin: unity || attached ? 0 : cfg.margin
         readonly property int pad: unity ? 7 : 10
-        // Unity's launcher: dark glass with a touch of the palette's second color
-        readonly property color unityBg: Theme.alpha(Theme.unitySurface, 0.82 * cfg.opacity)
         readonly property int sepSize: 9
         readonly property int thickness: iconSize + pad * 2       // the dock body, across the edge
         readonly property int reach: margin + thickness + Math.ceil(iconSize * zoom) + 8
@@ -198,12 +196,10 @@ Variants {
             interval: Math.max(0, win.cfg.hideDelay)
         }
 
-        Rectangle {
+        DockSurface {
             id: dock
-
-            readonly property string edge: win.edge
-            readonly property bool alongTop: !win.vertical
-            readonly property int fillet: Math.min(Math.round(32 * Theme.scale * win.cfg.roundness), Math.floor(win.thickness / 2))
+            edge: win.edge
+            thickness: win.thickness
             RevealProgress {
                 id: slide
                 shown: win.revealed
@@ -225,28 +221,6 @@ Variants {
             // Unity: the whole edge
             width: win.vertical ? win.thickness : win.unity ? parent.width : row.width + win.pad * 2
             height: win.vertical ? (win.unity ? parent.height : row.height + win.pad * 2) : win.thickness
-            radius: win.unity ? 0 : Math.min(Theme.rXl * win.cfg.roundness, win.thickness / 2)
-            topLeftRadius: win.attached && (win.atTop || edge === "left") ? 0 : radius
-            topRightRadius: win.attached && (win.atTop || edge === "right") ? 0 : radius
-            bottomLeftRadius: win.attached && (edge === "bottom" || edge === "left") ? 0 : radius
-            bottomRightRadius: win.attached && (edge === "bottom" || edge === "right") ? 0 : radius
-            readonly property color background: win.attached ? Theme.barBg : Theme.panelBg
-            color: win.unity ? win.unityBg : Theme.alpha(background, background.a * win.cfg.opacity)
-            border.width: win.cfg.border && !win.unity && !win.attached ? 1 : 0
-            border.color: Theme.alpha(Theme.border, 0.6 * win.cfg.opacity)
-            FrameFillet { host: dock; visible: win.attached && dock.fillet > 0; first: true }
-            FrameFillet { host: dock; visible: win.attached && dock.fillet > 0; first: false }
-
-            // Unity: a faint line where the launcher meets the desktop
-            Rectangle {
-                visible: win.unity
-                x: win.edge === "left" ? parent.width - 1 : 0
-                y: win.atTop ? parent.height - 1 : 0
-                width: win.vertical ? 1 : parent.width
-                height: win.vertical ? parent.height : 1
-                color: Qt.rgba(1, 1, 1, 0.12)
-            }
-
             // eases when apps come and go; while magnifying it follows the icons
             // directly, which already animate, so it never lags behind them
             Behavior on width { enabled: !win.vertical && !win.magnifying; Anim { area: "dock"; easing.bezierCurve: Theme.curves.emphasizedDecel } }

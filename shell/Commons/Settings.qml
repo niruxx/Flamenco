@@ -252,14 +252,15 @@ Singleton {
 
             // Clipboard history (cliphist): the bar's clipboard button and the launcher's ";"
             property JsonObject clipboard: JsonObject {
+                property bool showBarIcon: true
                 property bool watch: true             // Flamenco records the history (wl-paste --watch cliphist store)
                 property int maxItems: 500            // entries cliphist keeps
             }
 
             // The app switcher (Alt+Tab)
             property JsonObject switcher: JsonObject {
-                property bool previews: false         // pictures of the windows on the cards, where the compositor allows it
-                property string layout: "cards"       // cards | grid | list | icons | compact
+                property bool previews: true         // pictures of the windows on the cards, where the compositor allows it
+                property string layout: "cards"       // cards, profiles, cardpaper, stacked, grid, list, icons, compact or full-screen styles
                 property string look: "tonal"         // Material 3: tonal | filled | outlined
             }
 
@@ -307,6 +308,8 @@ Singleton {
                 property string webEngine: "duckduckgo" // duckduckgo | google | bing | brave | startpage | ecosia | a URL with %s
                 property bool files: true             // "/" searches files in your home folder
                 property string view: LayoutPresets.flamenco.launcher.view          // grid | list (apps as a grid with categories, until you type)
+                property string sortOrder: "default"
+                property var folders: []              // [{ id, name, apps: [desktop ids] }]
                 property var pinned: []               // desktop ids, first when nothing's typed (Ctrl+P pins)
             }
 
@@ -427,7 +430,7 @@ Singleton {
                 // without one shows `current`, which also drives "colors from wallpaper".
                 property bool perScreen: false
                 property var screens: ({})
-                property string picker: "grid"       // the switcher: carousel (3D cover flow) | grid
+                property string picker: "grid"       // carousel | cardpaper | stacked | grid
                 // live wallpapers: videos (mp4, webm, mkv, mov) and GIFs in the folder play on the desktop
                 property bool live: true              // off: they show a still
                 property bool livePauseSaver: true    // still while the power profile is Power saver (they play on battery otherwise)
@@ -507,6 +510,7 @@ Singleton {
                 property string trackLayout: "global" // global | window
                 property var shortcuts: []            // [{ key, type: flamenco|app|command|niri, value, title, locked }]
                 property bool lockKeyAdded: false     // Super+L → lock was added once (0.20.1); removing it sticks
+                property bool clipboardKeyAdded: false
                 property bool switcherKeysAdded: false // Alt+Tab → app switcher was added once (0.31.0); removing it sticks
             }
 
@@ -524,6 +528,8 @@ Singleton {
                 property bool tap: true               // tap to click
                 property bool dwt: true               // disable while typing
                 property real touchScroll: 1.0
+                property real touchPinch: 1.0
+                property bool tabletFocusedWindow: false
                 property bool disableWithMouse: false // turn the touchpad off while a mouse is plugged in
             }
 
@@ -551,6 +557,7 @@ Singleton {
                 property bool shadows: true
                 // Hyprland should focus a window as soon as the pointer enters it;
                 // keep niri's existing default unless the user opts in there.
+                property bool focusOutputsOnly: false
                 property bool focusFollowsMouse: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
                 property bool warpMouse: false        // move the pointer to newly focused windows
                 property bool hideCursorTyping: false
@@ -807,7 +814,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 24
+    readonly property int currentVersion: 25
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -955,6 +962,9 @@ Singleton {
         // Islands used to inherit the attached bar's square corners.
         if (v < 24 && adapter.bar.style === "islands" && adapter.bar.radius !== 0)
             adapter.bar.islandRadius = adapter.bar.radius;
+        // Enable live Alt+Tab on existing installations once. Later opt-outs stick.
+        if (v < 25)
+            adapter.switcher.previews = true;
         adapter.configVersion = currentVersion;
     }
 

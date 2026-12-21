@@ -292,7 +292,7 @@ CompactPage {
                 model: page.ordered
                 FButton {
                     required property var modelData
-                    text: modelData.name + (!modelData.enabled ? " (off)" : modelData.name === Displays.primary ? " · " + I18n.tr("Primary") : "")
+                    text: modelData.name + (modelData.drmLease ? " · VR" : !modelData.enabled ? " (off)" : modelData.name === Displays.primary ? " · " + I18n.tr("Primary") : "")
                     icon: !modelData.enabled ? "desktop_access_disabled" : modelData.name === Displays.primary ? "star" : "monitor"
                     variant: page.selected === modelData.name ? "filled" : "tonal"
                     implicitHeight: 30
@@ -309,6 +309,23 @@ CompactPage {
         title: page.sel ? page.sel.name + (page.selInfo && (page.selInfo.make + page.selInfo.model) ? " · " + (page.selInfo.make + " " + page.selInfo.model).trim() : "") : ""
 
         SettingRow {
+            id: leaseRow
+            visible: page.selInfo?.drmLease !== undefined
+            readonly property bool lastScreen: !!page.sel?.enabled && page.draft.filter(o => o.enabled).length <= 1
+            title: I18n.tr("VR headset (DRM lease)")
+            subtitle: lastScreen ? I18n.tr("Enable another display before reserving this one for VR.")
+                : I18n.tr("Reserve this output for VR apps. It leaves the desktop immediately.")
+            icon: "view_in_ar"
+            FSwitch {
+                accessibleName: I18n.tr("VR headset (DRM lease)")
+                checked: !!page.selInfo?.drmLease
+                enabled: !leaseRow.lastScreen && !page.dirty && !Displays.busy && !Displays.confirming
+                onToggled: on => Displays.setLease(page.selected, on)
+            }
+        }
+
+        SettingRow {
+            visible: !page.selInfo?.drmLease
             title: I18n.tr("Enabled")
             subtitle: page.draft.filter(o => o.enabled).length <= 1 && page.sel?.enabled ? I18n.tr("The last enabled display can't be turned off") : ""
             icon: "power_settings_new"
@@ -455,14 +472,14 @@ CompactPage {
         }
 
         SettingRow {
-            visible: !!page.sel?.enabled && !!page.sel?.maxBpc
-            title: I18n.tr("Maximum color depth")
-            subtitle: I18n.tr("Bits per channel limit. Increasing it does not enable HDR.")
+            visible: !!page.sel?.enabled && page.sel?.maxBpc != null
+            title: I18n.tr("Maximum bits per channel")
+            subtitle: I18n.tr("Driver default removes the limit when you keep the settings. Increasing the limit does not enable HDR.")
             icon: "palette"
             FDropdown {
                 implicitWidth: 150
                 current: page.sel?.maxBpc ?? 0
-                options: [6, 8, 10, 12, 14, 16].map(b => ({value: b, label: b + " bpc"}))
+                options: [{value: 0, label: I18n.tr("Driver default")}].concat([6, 8, 10, 12, 14, 16].map(b => ({value: b, label: b + " bpc"})))
                 onSelected: v => page.update(page.selected, {maxBpc: v})
             }
         }

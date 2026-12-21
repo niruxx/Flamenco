@@ -118,7 +118,16 @@ CompactPage {
     Group {
         pane: "focus"
         title: I18n.tr("Focus & pointer")
-        SwitchRow { title: I18n.tr("Focus follows the mouse"); subtitle: I18n.tr("Hovering a window focuses it"); icon: "ads_click"; target: page.w; key: "focusFollowsMouse"; onEdited: Compositor.queue() }
+        SwitchRow { title: I18n.tr("Focus follows the mouse"); subtitle: page.w.focusOutputsOnly && Compositor.outputsOnlySupported ? I18n.tr("Focus follows the pointer across monitors") : I18n.tr("Hovering a window focuses it"); icon: "ads_click"; target: page.w; key: "focusFollowsMouse"; onEdited: Compositor.queue() }
+        SwitchRow {
+            visible: Compositor.outputsOnlySupported && page.w.focusFollowsMouse
+            title: I18n.tr("Only between monitors")
+            subtitle: I18n.tr("Keep the focused window when moving across the same monitor.")
+            icon: "monitor"
+            target: page.w
+            key: "focusOutputsOnly"
+            onEdited: Compositor.queue()
+        }
         SwitchRow { title: I18n.tr("Move the pointer with focus"); subtitle: I18n.tr("The pointer jumps to a window focused from the keyboard"); icon: "jump_to_element"; target: page.w; key: "warpMouse"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Hide the pointer while typing"); icon: "keyboard"; target: page.w; key: "hideCursorTyping"; onEdited: Compositor.queue() }
         SliderRow { title: I18n.tr("Hide the pointer when idle"); subtitle: I18n.tr("Off at 0"); icon: "timer"; target: page.w; key: "hideCursorAfter"; from: 0; to: 30; stepSize: 1; suffix: " s"; onEdited: Compositor.queue() }

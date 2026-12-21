@@ -166,11 +166,9 @@ PopupWindow {
             IconImage {
                 id: mrImg
                 // hidden when the theme doesn't have it, rather than Qt's checkerboard
-                readonly property var named: mr.image.match(/^image:\/\/icon\/([^?]+)/)
-                visible: mr.image !== "" && mr.check === "" && backer.status !== Image.Error
-                    && (named === null || Quickshell.iconPath(decodeURIComponent(named[1]), true) !== "")
+                visible: String(source) !== "" && mr.check === "" && backer.status !== Image.Error
                 implicitSize: 16
-                source: mr.image
+                source: Paths.checkedIconUrl(mr.image)
             }
             FText {
                 Layout.fillWidth: true
