@@ -12,36 +12,51 @@ QQC.Popup {
     readonly property var owner: config.folders.find(f => f.apps.includes(target?.id))
     property alias draft: nameField.text
     readonly property string title: draft.trim()
-    readonly property bool duplicate: config.folders.some(f => (!renaming || f.id !== target.id)
+    readonly property bool duplicate: config.folders.some(f => f.id !== target?.id
         && f.name.toLowerCase() === title.toLowerCase())
 
     function edit(entry) {
         target = entry;
         draft = renaming ? entry.name : "";
         open();
-        nameField.focusInput();
-        nameField.input.selectAll();
-    }
-
-    function save() {
-        if (!title || duplicate) return;
         if (renaming) {
-            config.folders = config.folders.map(f => f.id === target.id ? {id: f.id, name: title, apps: f.apps} : f);
-            close();
-        } else {
-            move("new");
+            nameField.focusInput();
+            nameField.input.selectAll();
         }
     }
 
+    function save() {
+        if (!renaming || !title || duplicate) return;
+        config.folders = config.folders.map(f => f.id === target.id ? {id: f.id, name: title, apps: f.apps} : f);
+        close();
+    }
+
+    function dropApp(app, onto) {
+        if (!app || app.isFolder || !onto || app.id === onto.id) return;
+        if (onto.isFolder) {
+            move(onto.id, app);
+            return;
+        }
+        // Only ungrouped apps in All can form a new pair.
+        if (config.folders.some(f => f.apps.includes(app.id) || f.apps.includes(onto.id))) return;
+        const base = I18n.tr("Folder");
+        let name = base;
+        let suffix = 2;
+        while (config.folders.some(f => f.name.toLowerCase() === name.toLowerCase()))
+            name = base + " " + suffix++;
+        const group = {id: "folder-" + Date.now(), name, apps: [onto.id, app.id]};
+        config.folders = config.folders.concat([group]);
+        edit({isFolder: true, id: group.id, name});
+    }
+
     // An app belongs to at most one folder. Removing the last member dissolves it.
-    function move(destination) {
+    function move(destination, app = target) {
+        if (!app || app.isFolder || (destination && !config.folders.some(f => f.id === destination))) return;
         const folders = config.folders.map(f => {
-            const ids = f.apps.filter(id => id !== target.id);
-            if (f.id === destination) ids.push(target.id);
+            const ids = f.apps.filter(id => id !== app.id);
+            if (f.id === destination) ids.push(app.id);
             return {id: f.id, name: f.name, apps: ids};
         }).filter(f => f.apps.length);
-        if (destination === "new")
-            folders.push({id: "folder-" + Date.now(), name: title, apps: [target.id]});
         config.folders = folders;
         close();
     }
@@ -68,22 +83,30 @@ QQC.Popup {
             }
             FIconButton { icon: "close"; accessibleName: I18n.tr("Cancel"); onClicked: editor.close() }
         }
+        FText {
+            Layout.fillWidth: true
+            visible: !editor.renaming && !editor.owner
+            wrapMode: Text.Wrap
+            text: I18n.tr("In All, drag an app over another app. Release when Create folder appears.")
+        }
         FTextField {
             id: nameField
+            visible: editor.renaming
             Layout.fillWidth: true
-            placeholder: I18n.tr("New folder name")
-            icon: "create_new_folder"
+            placeholder: I18n.tr("Folder name")
+            icon: "folder"
             input.maximumLength: 64
             onAccepted: editor.save()
         }
         FText {
-            visible: editor.duplicate
+            visible: editor.renaming && editor.duplicate
             text: I18n.tr("That folder name is already in use")
             font.pixelSize: Theme.fsSm
         }
         FButton {
             Layout.fillWidth: true
-            text: editor.renaming ? I18n.tr("Rename") : I18n.tr("Create folder")
+            visible: editor.renaming
+            text: I18n.tr("Rename")
             disabled: !editor.title || editor.duplicate
             onClicked: editor.save()
         }

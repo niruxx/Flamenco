@@ -272,10 +272,10 @@ Page {
                     color: pal ? pal.bg : Theme.surfaceHigh
                     border.width: sel ? 3 : 1
                     border.color: sel ? Theme.accent : Theme.border
-                    scale: tap.pressed ? 0.96 : 1
+                    scale: tap.pressed && Theme.spatialMotion() ? 0.96 : 1
 
                     Behavior on radius { Anim { easing.bezierCurve: Theme.curves.spring } }
-                    Behavior on scale { Anim { duration: Theme.durShort } }
+                    Behavior on scale { PressAnim { down: tap.pressed } }
 
                     Row {
                         x: 14

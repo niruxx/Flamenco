@@ -32,13 +32,14 @@ Rectangle {
     implicitHeight: Theme.controlHeight
     implicitWidth: row.implicitWidth + Theme.sp5 * 2
     radius: Theme.buttonRadius(width, height)
-    scale: sl.pressed && Theme.spatialMotion() ? 0.98 : 1
+    scale: sl.pressed && Theme.spatialMotion() ? 0.98 : sl.containsMouse && Theme.hoverZoom && enabled ? 1.015 : 1
     color: variant === "filled" ? Theme.accent : variant === "tonal" ? Theme.accentContainer : "transparent"
     border.width: variant === "outlined" ? 1 : 0
     border.color: Theme.border
     opacity: disabled ? 0.45 : 1
 
-    Behavior on scale { Anim { motionRole: "feedback" } }
+    Behavior on scale { PressAnim { down: sl.pressed } }
+    Behavior on opacity { Anim { motionRole: "fade" } }
     Behavior on color { CAnim {} }
 
     RowLayout {

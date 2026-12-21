@@ -40,6 +40,11 @@ ShellRoot { Launcher {} }
             }
             onTriggered: {
                 try {
+                    const area = {containsMouse: true, mapToItem: (_, x, y) => Qt.point(x, y)};
+                    check(!panel.pointerMoved(area, Qt.point(10, 10)), "initial hover");
+                    check(!panel.pointerMoved(area, Qt.point(10, 10)), "stationary pointer");
+                    check(panel.pointerMoved(area, Qt.point(10, 11)), "list hover");
+                    check(panel.pointerMoved(area, Qt.point(11, 11)), "grid hover");
                     const config = panel.lc;
                     config.view = "grid";
                     config.sortOrder = "asc";
@@ -47,7 +52,10 @@ ShellRoot { Launcher {} }
                     check(panel.gridApps[0] === a, "ascending");
                     config.sortOrder = "desc";
                     check(panel.gridApps[0] === Apps.all[Apps.all.length - 1], "descending");
-                    editor.edit(a);
+                    editor.dropApp(a, a);
+                    check(!config.folders.length, "ignore self drop");
+                    editor.dropApp(a, b);
+                    check(config.folders[0].apps.length === 2, "pair apps");
                     editor.draft = "Tools";
                     editor.save();
                     editor.edit(panel.gridApps[0]);
@@ -56,7 +64,9 @@ ShellRoot { Launcher {} }
                     check(config.folders[0].name === "Utilities", "rename");
                     const id = config.folders[0].id;
                     editor.edit(b);
-                    editor.move(id);
+                    editor.move("");
+                    check(config.folders[0].apps.length === 1, "remove member");
+                    editor.dropApp(b, panel.gridApps[0]);
                     check(panel.gridApps[0].entries.length === 2, "group");
                     panel.activate(panel.appItem(panel.gridApps[0]));
                     check(panel.gridApps.length === 2, "open");

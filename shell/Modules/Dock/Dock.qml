@@ -278,8 +278,8 @@ Variants {
                             }
                             border.width: 1
                             border.color: Qt.rgba(1, 1, 1, 0.3)
-                            scale: dashArea.pressed ? 0.92 : 1
-                            Behavior on scale { Anim { area: "dock"; easing.bezierCurve: Theme.curves.springFast } }
+                            scale: dashArea.pressed && Theme.spatialMotion("dock") ? 0.92 : 1
+                            Behavior on scale { PressAnim { area: "dock"; down: dashArea.pressed } }
                             FIcon {
                                 anchors.centerIn: parent
                                 icon: (Settings.data.bar.startIcon || "apps") === "flamenco" ? "local_fire_department" : "apps"
@@ -304,7 +304,7 @@ Variants {
                             color: partArea.containsMouse ? Theme.alpha(Theme.text, 0.14) : app.part === "launcher" ? "transparent" : Theme.alpha(Theme.text, 0.07)
                             Behavior on color { CAnim { area: "dock" } }
                             scale: partArea.pressed && Theme.spatialMotion("dock") ? 0.97 : 1
-                            Behavior on scale { Anim { area: "dock"; easing.bezierCurve: Theme.curves.springFast } }
+                            Behavior on scale { PressAnim { area: "dock"; down: partArea.pressed } }
                             FIcon {
                                 visible: app.part === "launcher" || app.part === "overview"
                                 anchors.centerIn: parent
@@ -345,7 +345,7 @@ Variants {
                                 }
                             }
                         }
-                        z: area.containsMouse ? 1 : 0
+                        z: appMouse.containsMouse ? 1 : 0
                         // no Behavior on the size: it follows the pointer every frame
 
                         // separator between pinned and other running apps
@@ -380,7 +380,7 @@ Variants {
                                 GradientStop { position: 1; color: Theme.alpha(unityTile.lit, app.windows.length ? 0.9 : 0.45) }
                             }
                             border.width: 1
-                            border.color: Qt.rgba(1, 1, 1, area.containsMouse ? 0.5 : 0.22)
+                            border.color: Qt.rgba(1, 1, 1, appMouse.containsMouse ? 0.5 : 0.22)
                             Behavior on border.color { CAnim { area: "dock" } }
                         }
                         ColorQuantizer {
@@ -397,8 +397,8 @@ Variants {
                             anchors.margins: win.unity ? Math.round(app.width * 0.14) : 2
                             implicitSize: win.iconSize * (1 + win.zoom)
                             name: app.entry?.icon ?? app.modelData
-                            scale: area.pressed ? 0.85 : 1
-                            Behavior on scale { Anim { area: "dock"; easing.bezierCurve: Theme.curves.springFast } }
+                            scale: appMouse.pressed && Theme.spatialMotion("dock") ? 0.85 : 1
+                            Behavior on scale { PressAnim { area: "dock"; down: appMouse.pressed } }
                             // tinted toward the accent (Settings → Dock → Tint icons)
                             layer.enabled: (win.cfg.tint ?? 0) > 0
                             layer.effect: MultiEffect {
@@ -472,7 +472,7 @@ Variants {
 
                         // the app's name, on the side away from the edge
                         Rectangle {
-                            visible: win.cfg.labels && !app.sep && !app.part && area.containsMouse
+                            visible: win.cfg.labels && !app.sep && !app.part && appMouse.containsMouse
                             x: win.edge === "left" ? parent.width + 8 : win.edge === "right" ? -width - 8 : (parent.width - width) / 2
                             y: win.atTop ? parent.height + 8 : win.edge === "bottom" ? -height - 8 : (parent.height - height) / 2
                             width: label.implicitWidth + 20
@@ -490,7 +490,7 @@ Variants {
                         }
 
                         MouseArea {
-                            id: area
+                            id: appMouse
                             enabled: !app.sep && !app.part
                             anchors.fill: parent
                             hoverEnabled: true

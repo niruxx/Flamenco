@@ -50,7 +50,7 @@ Variants {
             onEnabledChanged: armed = false
             onPointChanged: {
                 const d = panel.sharedDock;
-                if (!enabled || !d || !hovered)
+                if (!enabled || !d || !hovered || folderDrag.moving)
                     return;
                 const pos = point.position;
                 const distance = d.atTop ? pos.y : d.edge === "bottom" ? panel.height - pos.y
@@ -131,9 +131,11 @@ Variants {
         // Ignore hover caused by the drawer moving under a stationary pointer.
         function pointerMoved(area, mouse) {
             const pos = area.mapToItem(panel.contentItem, mouse.x, mouse.y);
-            const prev = lastPointer;
+            // QML point references follow property writes, so compare before updating.
+            const moved = lastPointer.x >= 0 && (Math.abs(pos.x - lastPointer.x) >= 1
+                || Math.abs(pos.y - lastPointer.y) >= 1);
             lastPointer = pos;
-            return area.containsMouse && prev.x >= 0 && (Math.abs(pos.x - prev.x) >= 1 || Math.abs(pos.y - prev.y) >= 1);
+            return area.containsMouse && moved;
         }
         readonly property bool grid: (lc.view || "list") === "grid" && browsing
         readonly property var pinned: lc.pinned || []
@@ -614,7 +616,7 @@ Variants {
                 keyNavigationWraps: true
                 boundsBehavior: Flickable.StopAtBounds
                 SmoothWheel { view: list }
-                highlightMoveDuration: Theme.durShort
+                highlightMoveDuration: Theme.spatialMotion("launcher") ? Theme.motionDuration("feedback", "launcher") : 0
                 highlightResizeDuration: 0
                 visible: count > 0 && !panel.grid
                 highlight: Rectangle {
@@ -624,6 +626,8 @@ Variants {
 
                 delegate: Item {
                     id: row
+                    opacity: folderDrag.moving && folderDrag.sourceApp === modelData.entry ? 0.38 : 1
+                    Behavior on opacity { Anim { area: "launcher"; motionRole: "feedback" } }
                     required property var modelData
                     required property int index
                     readonly property bool selected: ListView.isCurrentItem
@@ -727,7 +731,8 @@ Variants {
                         // right-click pins or unpins an app
                         onClicked: mouse => {
                             if (mouse.button === Qt.RightButton) {
-                                if (row.modelData.kind === "app")
+                                if (row.modelData.kind === "folder") editor.edit(row.modelData.entry);
+                                else if (row.modelData.kind === "app")
                                     panel.togglePin(row.modelData.entry);
                             } else if (row.hasActions && mouse.x >= width - Math.round(48 * Theme.scale)) {
                                 list.currentIndex = row.index;
@@ -775,6 +780,8 @@ Variants {
                 }
                 delegate: Item {
                     id: cell
+                    opacity: folderDrag.moving && folderDrag.sourceApp === modelData ? 0.38 : 1
+                    Behavior on opacity { Anim { area: "launcher"; motionRole: "feedback" } }
                     required property var modelData
                     required property int index
                     readonly property bool group: !!modelData.isFolder
@@ -937,6 +944,11 @@ Variants {
                 }
                 onAccepted: panel.grid ? panel.activate(panel.gridApps[appGrid.currentIndex] ? panel.appItem(panel.gridApps[appGrid.currentIndex]) : null) : panel.activate(panel.results[list.currentIndex])
                 onKeyPressed: event => {
+                    if (folderDrag.sourceApp) {
+                        if (event.key === Qt.Key_Escape) folderDrag.cancel();
+                        event.accepted = true;
+                        return;
+                    }
                     const selected = panel.results[list.currentIndex];
                     if (event.key === Qt.Key_Escape && panel.folder && panel.browsing) {
                         panel.openFolder("");
@@ -996,6 +1008,19 @@ Variants {
                     }
                 }
             }
+        }
+
+        FolderDrag {
+            id: folderDrag
+            view: panel.grid ? appGrid : list
+            grid: panel.grid
+            entries: panel.gridApps
+            enabled: panel.shouldShow && panel.browsing && !panel.folder && panel.category === "all" && !editor.visible
+            x: contentColumn.x + view.x
+            y: contentColumn.y + view.y
+            onLaunch: app => panel.activate(panel.appItem(app))
+            onOrganize: app => editor.edit(app)
+            onDropped: (app, onto) => editor.dropApp(app, onto)
         }
     }
 }

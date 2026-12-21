@@ -290,7 +290,7 @@ Item {
         Behavior on color { CAnim {} }
         // pressed: it gives a little
         scale: pillTap.pressed && Theme.spatialMotion("control") ? 0.98 : 1
-        Behavior on scale { Anim { area: "control"; motionRole: "feedback" } }
+        Behavior on scale { PressAnim { area: "control"; down: pillTap.pressed } }
         StateLayer {
             id: pillTap
             radius: pill.radius

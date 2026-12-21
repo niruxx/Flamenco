@@ -61,8 +61,8 @@ Rectangle {
         radius: Theme.rSm
         color: Theme.accentContainer
 
-        Behavior on x { Anim { easing.bezierCurve: Theme.curves.emphasizedDecel; duration: Theme.durMed } }
-        Behavior on width { Anim {} }
+        Behavior on x { enabled: Theme.spatialMotion(); Anim { motionRole: "shape"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
+        Behavior on width { enabled: Theme.spatialMotion(); Anim { motionRole: "shape" } }
     }
 
     Row {

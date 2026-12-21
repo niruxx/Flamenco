@@ -34,18 +34,29 @@ Rectangle {
     Behavior on color { CAnim {} }
 
     Rectangle {
+        anchors.centerIn: knob
+        width: parent.height
+        height: width
+        radius: width / 2
+        color: root.checked ? Theme.onAccent : Theme.text
+        opacity: mouse.pressed ? 0.18 : mouse.containsMouse ? 0.10 : 0
+        Behavior on opacity { Anim { motionRole: "feedback" } }
+    }
+
+    Rectangle {
         id: knob
 
-        property real d: Math.round((mouse.pressed ? 28 : root.checked ? 24 : 16) * Theme.scale)
+        property real d: Math.round((mouse.pressed && Theme.spatialMotion() ? 26 : root.checked ? 24 : 16) * Theme.scale)
         width: d
         height: d
         radius: d / 2
         anchors.verticalCenter: parent.verticalCenter
-        x: root.checked ? root.width - width - Theme.sp1 : (root.height - width) / 2
+        property real center: root.checked ? root.width - root.height / 2 : root.height / 2
+        x: center - width / 2
         color: root.checked ? Theme.onAccent : Theme.textDim
 
-        Behavior on x { Anim { easing.bezierCurve: Theme.curves.spring } }
-        Behavior on d { Anim { motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }
+        Behavior on center { enabled: Theme.spatialMotion(); Anim { motionRole: "shape" } }
+        Behavior on d { enabled: Theme.spatialMotion(); PressAnim { down: mouse.pressed } }
         Behavior on color { CAnim {} }
 
         FIcon {
@@ -55,7 +66,7 @@ Rectangle {
             weight: 700
             color: Theme.accent
             opacity: root.checked ? 1 : 0
-            scale: root.checked ? 1 : 0.4
+            scale: root.checked || !Theme.spatialMotion() ? 1 : 0.4
 
             Behavior on opacity { Anim {} }
             Behavior on scale { Anim { easing.bezierCurve: Theme.curves.spring } }
@@ -64,6 +75,7 @@ Rectangle {
 
     MouseArea {
         id: mouse
+        hoverEnabled: true
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: root.toggled(!root.checked)

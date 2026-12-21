@@ -146,7 +146,10 @@ PanelWindow {
         border.width: blend || root.topLeftDrawer ? 0 : 1
         border.color: Theme.surfaceStroke
 
-        opacity: root.effect === "slide" ? Math.min(1, root.progress * 1.6) : root.progress
+        // Bring the surface in first. Derive content timing from the same
+        // progress so reversing a partially opened panel stays continuous.
+        readonly property bool staged: root.effect !== "none" && root.effect !== "fade"
+        opacity: staged ? Math.min(1, root.progress * 1.45) : root.progress
         // blended cards slide out from under the bar instead of zooming
         scale: card.blend || root.topLeftDrawer ? 1 : root.effect === "zoom" ? 0.9 + 0.1 * root.progress : root.effect === "rise" || root.effect === "bloom" ? 0.94 + 0.06 * root.progress : 1
         transformOrigin: card.edge === "top" ? Item.Top : card.edge === "bottom" ? Item.Bottom : card.edge === "left" ? Item.TopLeft : card.edge === "right" ? Item.TopRight : Item.Center
@@ -192,6 +195,7 @@ PanelWindow {
 
             Item {
                 id: inner
+                opacity: card.staged ? Math.max(0, (root.progress - 0.12) / 0.88) : 1
                 width: Math.max(0, scroller.width - scroller.gutter)
                 height: Math.max(implicitHeight, root.minPanelHeight > 0 ? root.minPanelHeight - root.cardPadding * 2 : 0)
                 implicitHeight: children.length > 0 ? children[0].implicitHeight : 0

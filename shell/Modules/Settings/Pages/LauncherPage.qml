@@ -46,7 +46,7 @@ CompactPage {
         title: I18n.tr("Search")
         ChoiceRow {
             title: I18n.tr("View")
-            subtitle: (page.l.view || "list") === "grid" ? I18n.tr("Apps as a grid with categories until you type, then the list of results") : I18n.tr("List with categories and sorting. Hold an app to organize folders.")
+            subtitle: (page.l.view || "list") === "grid" ? I18n.tr("Apps as a grid with categories until you type, then the list of results") : I18n.tr("List with categories and sorting. Drag one app onto another to create a folder.")
             icon: "apps"
             target: page.l
             key: "view"

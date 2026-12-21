@@ -73,8 +73,8 @@ BarFlow {
                     }
                     return Paths.checkedIconUrl(icon);
                 }
-                scale: area.containsMouse ? 1.15 : 1
-                Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }
+                scale: area.containsMouse && Theme.hoverZoom && Theme.spatialMotion("bar") ? 1.1 : 1
+                Behavior on scale { Anim { area: "bar"; motionRole: "shape" } }
 
                 // gentle pulse while the app wants attention
                 SequentialAnimation on opacity {

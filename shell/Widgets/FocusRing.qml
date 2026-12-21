@@ -9,6 +9,8 @@ Rectangle {
     color: "transparent"
     border.width: 2
     border.color: Theme.accent
-    visible: parent.activeFocus
+    opacity: parent.activeFocus ? 1 : 0
+    visible: opacity > 0
+    Behavior on opacity { Anim { motionRole: "feedback" } }
     z: 10
 }

@@ -43,11 +43,14 @@ Item {
         // in the center: soft cards like the dashboard's; urgent ones tinted
         color: root.popup ? Theme.popupBg : root.critical ? Theme.alpha(Theme.error, 0.1) : Theme.alpha(Theme.text, 0.05)
         border.width: root.critical ? 2 : 1
-        border.color: root.critical ? Theme.error : root.popup ? Theme.alpha(Theme.border, 0.6) : Theme.alpha(Theme.text, 0.08)
-        opacity: 1 - Math.min(1, Math.abs(x) / width * 1.4)
+        border.color: root.critical ? Theme.error : hover.hovered ? Theme.alpha(Theme.accent, 0.65) : root.popup ? Theme.alpha(Theme.border, 0.6) : Theme.alpha(Theme.text, 0.08)
+        Behavior on border.color { CAnim { area: "notifications" } }
+        readonly property real swipe: Math.min(1, Math.abs(x) / Math.max(1, width))
+        opacity: Math.max(0, 1 - swipe * 1.4)
+        scale: Theme.spatialMotion("notifications") ? 1 - 0.06 * swipe : 1
         Behavior on x {
             enabled: !drag.active
-            Anim { easing.bezierCurve: Theme.curves.spring }
+            Anim { area: "notifications"; motionRole: "shape" }
         }
 
         Rectangle {

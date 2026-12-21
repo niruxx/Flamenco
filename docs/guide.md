@@ -260,7 +260,7 @@ Use the bottom-left tabs or press **Tab** and **Shift+Tab** in the search field.
 
 With the search field empty, use the header to filter by category or pinned apps, change the sort order, or switch between list and grid. **Default** puts pins first within the app list. You can also choose **Name A–Z**, **Name Z–A** or **Most used**.
 
-Hold an app icon or select it and press **F2**. Enter a name to create a folder, or choose an existing folder to move the app there. Open a folder with a click or Enter, then press Escape to go back. Hold a folder to rename it or ungroup its apps. Removing the last app clears the folder. Grouping only affects the launcher, and search still finds each app.
+In the **All** category, drag an app over another app in the grid or list. Wait for **Create folder**, then release. Type a name or dismiss the rename dialog to keep the default. Drop more apps onto the folder to add them. Open a folder with a click or Enter and press Escape to go back. Right-click a folder to rename it or ungroup its apps. Select an app and press **F2** to move it to an existing folder or remove it. Removing the last app clears the folder. Search still finds grouped apps.
 
 Start typing to search apps. **Settings → Launcher** sets where it opens: center, top, bottom, any corner, or next to the bar. It also sets the launcher's width. Results are ranked by match quality and how often you launch each app.
 

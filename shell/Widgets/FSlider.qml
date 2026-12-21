@@ -57,11 +57,11 @@ Item {
         target: root
         property: "shown"
         value: root.frac
-        when: !area.pressed
+        when: !sliderMouse.pressed
     }
 
     Behavior on shown {
-        enabled: !area.pressed
+        enabled: !sliderMouse.pressed && Theme.spatialMotion()
         Anim { easing.bezierCurve: Theme.curves.emphasizedDecel }
     }
 
@@ -130,13 +130,13 @@ Item {
             color: root.endAccent
             border.color: Theme.surfaceHigh
             border.width: 1
-            scale: area.pressed || area.containsMouse ? 1.12 : 1
-            Behavior on scale { Anim { motionRole: "feedback" } }
+            scale: sliderMouse.pressed && Theme.spatialMotion() ? 1.19 : sliderMouse.containsMouse && Theme.hoverZoom ? 1.1 : 1
+            Behavior on scale { PressAnim { down: sliderMouse.pressed } }
         }
     }
 
     MouseArea {
-        id: area
+        id: sliderMouse
         x: track.x
         width: track.width
         height: root.height

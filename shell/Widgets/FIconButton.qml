@@ -40,10 +40,11 @@ Rectangle {
     radius: Theme.buttonRadius(width, height)
     color: active ? activeColor : flat ? "transparent" : Theme.controlSurface
     opacity: disabled ? 0.4 : 1
-    scale: sl.pressed && Theme.spatialMotion() ? 0.96 : 1
+    scale: sl.pressed && Theme.spatialMotion() ? 0.96 : sl.containsMouse && Theme.hoverZoom && enabled ? 1.06 : 1
 
     Behavior on color { CAnim {} }
-    Behavior on scale { Anim { motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }
+    Behavior on scale { PressAnim { down: sl.pressed } }
+    Behavior on opacity { Anim { motionRole: "fade" } }
 
     FIcon {
         anchors.centerIn: parent

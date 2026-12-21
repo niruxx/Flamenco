@@ -8,5 +8,6 @@ NumberAnimation {
     easing.type: Easing.BezierSpline
     easing.bezierCurve: motionRole === "enter" ? Theme.curves.emphasizedDecel
         : motionRole === "exit" ? Theme.curves.emphasizedAccel
+        : motionRole === "feedback" ? Theme.curves.standardDecel
         : motionRole === "shape" ? Theme.curves.spring : Theme.curves.standard
 }

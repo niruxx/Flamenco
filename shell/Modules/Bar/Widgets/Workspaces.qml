@@ -97,11 +97,11 @@ Rectangle {
                     height: root.vertical ? parent.height : root.dot
                     radius: root.numbers ? root.tileR : height / 2
                     // squares fill the capsule's height, so they light up instead of growing past its ends
-                    scale: hover.hovered && !ws.active && !root.numbers && Theme.hoverZoom ? 1.25 : 1
+                    scale: hover.hovered && !ws.active && !root.numbers && Theme.hoverZoom && Theme.spatialMotion("workspaces") ? 1.25 : 1
                     color: ws.active ? "transparent" : root.numbers ? (hover.hovered ? Theme.alpha(Theme.text, 0.2) : ws.occupied ? Theme.alpha(Theme.text, 0.12) : "transparent") : ws.occupied ? Theme.alpha(Theme.text, 0.55) : Theme.alpha(Theme.text, 0.2)
 
                     Behavior on color { CAnim {} }
-                    Behavior on scale { Anim { duration: Theme.durShort; easing.bezierCurve: Theme.curves.springFast } }
+                    Behavior on scale { Anim { area: "workspaces"; motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }
                 }
 
                 FText {
@@ -159,11 +159,11 @@ Rectangle {
                 color: active ? Theme.accent : empty ? Theme.alpha(Theme.text, hoverA.hovered ? 0.5 : 0.28) : Theme.alpha(Theme.accent2, hoverA.hovered ? 0.28 : 0.16)
                 border.width: active || empty ? 0 : 1
                 border.color: Theme.alpha(Theme.accent2, 0.5)
-                scale: hoverA.hovered && Theme.hoverZoom && !active ? 1.06 : 1
+                scale: hoverA.hovered && Theme.hoverZoom && Theme.spatialMotion("workspaces") && !active ? 1.06 : 1
 
                 Behavior on width { Anim { duration: Theme.durA("workspaces", 450); easing.bezierCurve: Theme.curves.spring } }
                 Behavior on color { CAnim {} }
-                Behavior on scale { Anim { duration: Theme.durShort; easing.bezierCurve: Theme.curves.springFast } }
+                Behavior on scale { Anim { area: "workspaces"; motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }
 
                 Row {
                     id: content
