@@ -49,6 +49,8 @@
   flamenco launch APP_ID       start a desktop app (used by app shortcuts)
   flamenco printers [--json] | default NAME | test NAME | cancel ID|all | service ACTION | add
   flamenco display icc OUTPUT off|auto|PATH
+  flamenco display hdr-icc OUTPUT off|PATH
+  flamenco display icc-intent OUTPUT relative-colorimetric|absolute-colorimetric|perceptual|saturation
   flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | virtual-create --json SPEC | virtual-remove NAME | fallback
   flamenco pointer get | apply --json SPEC   mouse / touchpad speed, acceleration, scrolling, tapping
   flamenco screenshot [region|screen|window] [--delay N] [--no-save]   niri's own screenshot tools
@@ -1698,36 +1700,65 @@ def app_output_config_text(text: str, name: str) -> str:
     return f"{marker}\nwindow-rule {{ open-on-output {kdl_quote(name)}; }}\n" + text
 
 
-def display_icc_supported():
+ICC_PROBES = {
+    "icc": 'icc-profile "auto"',
+    "icc-intent": 'icc-intent "perceptual"',
+    "hdr-icc": 'hdr mode="auto" { icc-profile "/tmp/profile.icc"; }',
+}
+ICC_INTENTS = ("relative-colorimetric", "absolute-colorimetric", "perceptual", "saturation")
+
+
+def display_icc_supported(option="icc"):
     # Probe the installed parser, since Biri and upstream use the same binary name.
     if not shutil.which("niri"):
         return False
     try:
         result = subprocess.run(["niri", "validate", "-c", "/dev/stdin"],
-                                input='output "DP-1" { icc-profile "auto"; }\n',
+                                input='output "DP-1" { ' + ICC_PROBES[option] + '; }\n',
                                 text=True, capture_output=True, timeout=3)
         return result.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 
 
-def output_icc_node(text, block):
+def hdr_child_block(text, block):
+    node = output_hdr_node(text, block)
+    if node:
+        a, b = node
+        pos = kdl_mask(text[a:b]).find("{")
+        if pos >= 0:
+            return a, a + pos, b - 1
+
+
+def output_icc_node(text, block, key):
     if block:
         start = block[1] + 1
         body = text[start:block[2]]
-        for a, b in kdl_top_nodes(kdl_mask(body).replace(";", "\n"), "icc-profile"):
+        for a, b in kdl_top_nodes(kdl_mask(body).replace(";", "\n"), key):
             return start + a, start + b
-    return None
 
 
-def output_icc_profile(text, block):
-    node = output_icc_node(text, block)
-    return kdl_string_arg(text[slice(*node)]) if node else "off"
+def output_icc_profile(text, block, key="icc-profile"):
+    node = output_icc_node(text, block, key)
+    if node:
+        return kdl_string_arg(text[slice(*node)])
+    return "relative-colorimetric" if key == "icc-intent" else "off"
 
 
-def output_icc_text(text, name, profile):
+def output_icc_text(text, name, profile, option="icc"):
     block = kdl_block(text, "output", name)
-    node = output_icc_node(text, block)
+    key = "icc-intent" if option == "icc-intent" else "icc-profile"
+    if option == "hdr-icc":
+        hdr = output_hdr_node(text, block)
+        if not hdr:
+            die("Enable HDR before selecting an HDR profile.")
+        block = hdr_child_block(text, block)
+        if not block:
+            if profile == "off":
+                return text
+            pos = hdr[0] + len(text[slice(*hdr)].split("//", 1)[0].rstrip())
+            return text[:pos] + " { icc-profile " + kdl_quote(profile) + "; }" + text[pos:]
+    node = output_icc_node(text, block, key)
     if node:
         a, b = node
         old = text[a:b]
@@ -1739,12 +1770,12 @@ def output_icc_text(text, name, profile):
                 return text[:a] + text[b+1:]
             comment = old[value.end():]
             if comment.strip():
-                return text[:a] + old[:old.index("icc-profile")] + comment.lstrip() + text[b:]
+                return text[:a] + old[:old.index(key)] + comment.lstrip() + text[b:]
             return text[:a] + text[b + int(text[b:b+1] == "\n"):]
         return text[:a + value.start()] + kdl_quote(profile) + text[a + value.end():]
     if profile == "off":
         return text
-    line = "icc-profile " + kdl_quote(profile)
+    line = key + " " + kdl_quote(profile)
     if not block:
         return text.rstrip() + f'\n\noutput {kdl_quote(name)} {{\n    {line}\n}}\n'
     pos = block[1] + 1
@@ -1938,16 +1969,47 @@ def fallback_enabled() -> bool:
         return True
 
 
+def hdr_icc_signal(f):
+    # ICC tag table follows the 128-byte header. Match Biri's PQ signal checks.
+    import struct
+    f.seek(128)
+    count = int.from_bytes(f.read(4), "big")
+    if count > 4096:
+        return False
+    for _ in range(count):
+        entry = f.read(12)
+        if len(entry) != 12:
+            return False
+        tag, offset, size = struct.unpack(">4sII", entry)
+        if tag == b"cicp" and size >= 12:
+            f.seek(offset)
+            signal = f.read(12)
+            return signal[:4] == b"cicp" and signal[9:] == bytes([16, 0, 1])
+    return False
+
+
 def cmd_display(args: list[str]) -> int:
     sub = args[0] if args else "list"
     hypr = compositor() == "hyprland" and "--from" not in args
     niri = compositor() == "niri" and "--from" not in args
-    if sub == "icc":
-        if not niri or len(args) != 3 or not display_icc_supported():
-            die("Usage on ICC-capable Biri: flamenco display icc OUTPUT off|auto|PATH")
+    if sub in ICC_PROBES:
+        if not niri or not display_icc_supported(sub):
+            die(f"This compositor does not support {sub}. Use an ICC-capable Biri build.")
+        if len(args) != 3:
+            die(f"Usage: flamenco display {sub} OUTPUT VALUE")
         name, profile = args[1:]
-        if not any(o["name"] == name and o["physical"] for o in display_list()):
+        output = next((o for o in display_list() if o["name"] == name and o["physical"]), None)
+        if not output:
             die("Select a connected physical output.")
+        if sub == "icc-intent":
+            if profile not in ICC_INTENTS:
+                die("Invalid ICC rendering intent.")
+            return display_save([], icc=(name, profile, sub))
+        if sub == "hdr-icc":
+            if not output["hdrSupported"]:
+                die("This output does not report HDR support.")
+            if profile == "auto":
+                die("HDR requires an explicit PQ profile.")
         if profile not in ("off", "auto"):
             path = Path(profile).expanduser()
             if not path.is_absolute() or not path.is_file() or any(ord(c) < 32 for c in profile):
@@ -1955,11 +2017,13 @@ def cmd_display(args: list[str]) -> int:
             try:
                 with path.open("rb") as f:
                     header = f.read(128)
+                    if sub == "hdr-icc" and not hdr_icc_signal(f):
+                        die("HDR requires a full-range RGB PQ profile with a cICP tag.")
             except OSError as e:
                 die(str(e))
-            if header[36:40] != b"acsp" or header[16:20] != b"RGB ":
+            if header[36:40] != b"acsp" or header[12:20] != b"mntrRGB ":
                 die("Select an RGB ICC profile.")
-        return display_save([], icc=(name, profile))
+        return display_save([], icc=(name, profile, sub))
     if sub == "hdr":
         if not niri or len(args) not in (3, 4) or args[2] not in ("off", "auto", "on"):
             die("usage: flamenco display hdr OUTPUT off|auto|on [NITS]")
@@ -2024,11 +2088,17 @@ def cmd_display(args: list[str]) -> int:
             primary = ""
             if niri and NIRI_CONFIG.is_file():
                 config = NIRI_CONFIG.read_text()
-                icc_supported = display_icc_supported()
+                supported = {key for key in ICC_PROBES if display_icc_supported(key)}
                 for out in outs:
                     block = kdl_block(config, "output", out["name"])
-                    if icc_supported and out.get("physical"):
-                        out["iccProfile"] = output_icc_profile(config, block)
+                    if out.get("physical"):
+                        if "icc" in supported:
+                            out["iccProfile"] = output_icc_profile(config, block)
+                        if "icc-intent" in supported:
+                            out["iccIntent"] = output_icc_profile(config, block, "icc-intent")
+                        if "hdr-icc" in supported:
+                            out["hdrIccProfile"] = output_icc_profile(config, hdr_child_block(config, block))
+                            out["hdrConfigured"] = output_hdr_node(config, block) is not None
                     if out.get("hdrSupported") and NIRI_CONFIG != BIRI_CONFIG:
                         out["hdrMode"] = output_hdr_mode(config, block)
                         out["referenceLuminance"] = output_hdr_white(config, block)
@@ -2174,6 +2244,7 @@ def biri_render(text, p, ring_path):
     def section(body):
         return "// BEGIN Flamenco Biri\n" + body + "\n// END Flamenco Biri\n"
 
+    previous = text
     text = BIRI_SECTION.sub("", text)
     for name, spec in p.get("outputs", {}).items():
         header = "output " + biri_name(name)
@@ -2194,7 +2265,10 @@ def biri_render(text, p, ring_path):
             white = spec.get("referenceLuminance", 203)
             if type(white) is not int or not 1 <= white <= 10000:
                 raise ValueError("Invalid SDR reference luminance")
-            body += f'\n    hdr mode="{hdr}" {{ reference-luminance {white}; }}'
+            old = kdl_block(previous, "output", name)
+            profile = output_icc_profile(previous, hdr_child_block(previous, old))
+            calibration = "" if profile == "off" else f" icc-profile {kdl_quote(profile)};"
+            body += f'\n    hdr mode="{hdr}" {{ reference-luminance {white};{calibration} }}'
         if spec.get("isolated"):
             body += "\n    isolated"
         end = block[2]

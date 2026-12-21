@@ -97,6 +97,7 @@ Singleton {
         }
         onExited: (code, status) => {
             if (code !== 0 && !root.error) root.error = I18n.tr("Biri rejected the profile change.");
+            if (code === 0 && JSON.parse(command[3]).outputs) Displays.refresh();
             delayedRead.restart();
         }
     }

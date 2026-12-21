@@ -496,23 +496,46 @@ CompactPage {
         eligible: !!page.sel?.enabled
         title: I18n.tr("Color profiles")
         SettingRow {
+            visible: !!page.selInfo && (Niri.hyprland || !!page.selInfo.physical)
+                && (page.selInfo.iccProfile === undefined || page.selInfo.iccIntent === undefined || page.selInfo.hdrIccProfile === undefined)
+            icon: "warning"
+            title: I18n.tr("Limited ICC support")
+            subtitle: I18n.tr("Unavailable with this compositor or configuration") + " · " + [
+                page.selInfo?.iccProfile === undefined ? I18n.tr("SDR ICC profile") : "",
+                page.selInfo?.iccIntent === undefined ? I18n.tr("Rendering intent") : "",
+                page.selInfo?.hdrIccProfile === undefined ? I18n.tr("HDR ICC profile") : ""
+            ].filter(Boolean).join(", ")
+        }
+        SettingRow {
             id: iccRow
             readonly property string profile: page.selInfo?.iccProfile ?? "off"
+            readonly property string presetDir: decodeURIComponent(Qt.resolvedUrl("../../../assets/icc/").toString().slice(7))
+            readonly property var presets: [
+                {value: presetDir + "neutral.icc", label: I18n.tr("sRGB Neutral")},
+                {value: presetDir + "warm.icc", label: I18n.tr("sRGB Warm")},
+                {value: presetDir + "night.icc", label: I18n.tr("sRGB Night")},
+                {value: presetDir + "cool.icc", label: I18n.tr("sRGB Cool")},
+                {value: presetDir + "ice.icc", label: I18n.tr("sRGB Ice")}
+            ]
+            readonly property bool isPreset: presets.some(p => p.value === profile)
             visible: page.selInfo?.iccProfile !== undefined
             enabled: !page.dirty && !Displays.busy && !Displays.confirming
             title: I18n.tr("ICC profile")
             icon: "palette"
             subtitle: (profile === "auto" ? I18n.tr("Biri matches this display by monitor or connector name in the user ICC folder.")
+                : isPreset ? I18n.tr("Generic sRGB preset. For accurate color, use a profile measured for this display.")
                 : profile === "off" ? I18n.tr("Choose an RGB profile for this display.") : profile)
                 + " " + I18n.tr("Changes save immediately. HDR bypasses SDR calibration.")
             FDropdown {
                 implicitWidth: 180
-                current: ["off", "auto"].includes(iccRow.profile) ? iccRow.profile : "file"
+                current: iccRow.isPreset || ["off", "auto"].includes(iccRow.profile) ? iccRow.profile : "file"
                 options: [{value: "off", label: I18n.tr("Off")},
                     {value: "auto", label: I18n.tr("Automatic")},
+                    ...iccRow.presets,
                     {value: "file", label: I18n.tr("Choose file…")}]
                 onSelected: v => {
                     if (v === "file") {
+                        iccDialog.option = "icc";
                         iccDialog.outputName = page.selected;
                         iccDialog.open();
                     } else {
@@ -523,12 +546,56 @@ CompactPage {
             Dialogs.FileDialog {
                 id: iccDialog
                 property string outputName
-                title: I18n.tr("Choose an ICC profile") + " · " + outputName
+                property string option
+                title: (option === "hdr-icc" ? I18n.tr("Choose an HDR ICC profile") : I18n.tr("Choose an ICC profile")) + " · " + outputName
                 nameFilters: ["ICC (*.icc *.icm *.ICC *.ICM)"]
                 onAccepted: {
                     const url = selectedFile.toString();
                     if (url.startsWith("file:///"))
-                        Displays.setIcc(outputName, decodeURIComponent(url.slice(7)));
+                        Displays.setIcc(outputName, decodeURIComponent(url.slice(7)), option);
+                }
+            }
+        }
+        SettingRow {
+            visible: page.selInfo?.iccIntent !== undefined
+            enabled: !page.dirty && !Displays.busy && !Displays.confirming
+            title: I18n.tr("Rendering intent")
+            icon: "palette"
+            subtitle: I18n.tr("Applies to both SDR and HDR ICC profiles. Results depend on the profile’s color tables.")
+            FDropdown {
+                implicitWidth: 225
+                current: page.selInfo?.iccIntent ?? "relative-colorimetric"
+                options: [
+                    {value: "relative-colorimetric", label: I18n.tr("Relative colorimetric")},
+                    {value: "absolute-colorimetric", label: I18n.tr("Absolute colorimetric")},
+                    {value: "perceptual", label: I18n.tr("Perceptual")},
+                    {value: "saturation", label: I18n.tr("Saturation")}
+                ]
+                onSelected: v => Displays.setIcc(page.selected, v, "icc-intent")
+            }
+        }
+        SettingRow {
+            id: hdrIccRow
+            readonly property string profile: page.selInfo?.hdrIccProfile ?? "off"
+            visible: page.selInfo?.hdrIccProfile !== undefined
+            title: I18n.tr("HDR ICC profile")
+            icon: page.selInfo?.hdrSupported ? "palette" : "warning"
+            subtitle: !page.selInfo?.hdrSupported ? I18n.tr("The compositor reports no HDR support for this display.")
+                : !page.selInfo?.hdrConfigured ? (Biri.profile ? I18n.tr("Enable HDR under Biri → Devices first.") : I18n.tr("Set HDR to Auto or Always on first."))
+                : (profile === "off" ? "" : profile + " · ") + I18n.tr("Choose a full-range RGB PQ display profile with a cICP tag. Turning HDR off removes this setting.")
+            FDropdown {
+                enabled: !!page.selInfo?.hdrSupported && !!page.selInfo?.hdrConfigured && !page.dirty && !Displays.busy && !Displays.confirming
+                implicitWidth: 180
+                current: hdrIccRow.profile === "off" ? "off" : "file"
+                options: [{value: "off", label: I18n.tr("Off")}, {value: "file", label: I18n.tr("Choose file…")}]
+                onSelected: v => {
+                    if (v === "file") {
+                        iccDialog.option = "hdr-icc";
+                        iccDialog.outputName = page.selected;
+                        iccDialog.open();
+                    } else {
+                        Displays.setIcc(page.selected, v, "hdr-icc");
+                    }
                 }
             }
         }

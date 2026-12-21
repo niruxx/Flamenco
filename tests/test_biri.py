@@ -41,6 +41,9 @@ class BiriTests(unittest.TestCase):
         text = render(text, profile, None)
         self.assertEqual(text.count("hdr mode="), 1)
         self.assertIn('hdr mode="on" { reference-luminance 160; }', text)
+        text = self.cli["output_icc_text"](text, "DP-1", "/panel.icc", "hdr-icc")
+        text = render(text, profile, None)
+        self.assertIn('icc-profile "/panel.icc"', text)
         spec["hdr"] = "off"
         text = render(text, profile, None)
         self.assertNotIn("hdr mode=", text)

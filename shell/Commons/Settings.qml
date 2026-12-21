@@ -446,6 +446,10 @@ Singleton {
 
             property JsonObject lock: JsonObject {
                 property var screenScales: ({}) // output name → percentage
+                property var widgetPositions: ({})
+                property bool showStatus: true
+                property bool showActions: true
+                property bool showClock: true
                 property bool autoLock: true
                 property int idleMinutes: 10          // plugged in (and computers without a battery)
                 property int screenOffMinutes: 15

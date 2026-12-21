@@ -4,6 +4,7 @@ import Quickshell
 import qs.Commons
 import qs.Services
 import qs.Widgets
+import qs.Modules.Lock
 
 CompactPage {
     id: page
@@ -28,6 +29,26 @@ CompactPage {
             segWidth: 112
             options: [{ value: "flamenco", label: I18n.tr("Flamenco") }, { value: "command", label: I18n.tr("Command") }]
         }
+
+        Loader {
+            Layout.fillWidth: true
+            Layout.preferredHeight: active ? width * 0.625 : 0
+            active: visible
+            visible: page.l.backend === "flamenco"
+            sourceComponent: LockSurface {}
+        }
+        SettingRow {
+            visible: page.l.backend === "flamenco"
+            title: I18n.tr("Drag widgets in the preview to move them")
+            icon: "open_with"
+            FButton {
+                text: I18n.tr("Reset layout")
+                onClicked: page.l.widgetPositions = ({})
+            }
+        }
+        SwitchRow { visible: page.l.backend === "flamenco"; title: I18n.tr("Clock and date"); icon: "schedule"; target: page.l; key: "showClock" }
+        SwitchRow { visible: page.l.backend === "flamenco"; title: I18n.tr("Status indicators"); icon: "wifi"; target: page.l; key: "showStatus" }
+        SwitchRow { visible: page.l.backend === "flamenco"; title: I18n.tr("Session buttons"); icon: "power_settings_new"; target: page.l; key: "showActions" }
 
         Repeater {
             model: page.l.backend === "flamenco" ? Quickshell.screens : []

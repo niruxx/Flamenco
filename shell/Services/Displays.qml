@@ -52,10 +52,11 @@ Singleton {
         preferenceWriter.command = [Paths.bin, "display", "primary", name];
         preferenceWriter.running = true;
     }
-    function setIcc(name, profile) {
-        if (busy || confirming || !outputs.some(o => o.name === name && o.iccProfile !== undefined))
+    function setIcc(name, profile, option = "icc") {
+        const field = {"icc": "iccProfile", "hdr-icc": "hdrIccProfile", "icc-intent": "iccIntent"}[option];
+        if (busy || confirming || !outputs.some(o => o.name === name && o[field] !== undefined))
             return;
-        preferenceWriter.command = [Paths.bin, "display", "icc", name, profile];
+        preferenceWriter.command = [Paths.bin, "display", option, name, profile];
         preferenceWriter.running = true;
     }
     function setHdr(name, mode, white) {
@@ -72,8 +73,10 @@ Singleton {
     Process {
         id: preferenceWriter
         onExited: code => {
-            if (command[2] === "icc") {
+            if (["icc", "icc-intent", "hdr-icc"].includes(command[2])) {
                 root.status = code === 0 ? I18n.tr("ICC preference saved.")
+                    : command[2] === "hdr-icc" ? I18n.tr("Could not save HDR calibration. Enable HDR and choose a full-range RGB PQ display profile with a cICP tag.")
+                    : command[2] === "icc-intent" ? I18n.tr("Could not save the rendering intent. Check compositor support and configuration.")
                     : I18n.tr("Could not save the ICC profile. Check the RGB profile and display configuration.");
                 root.refresh();
             } else if (command[2] === "hdr") {

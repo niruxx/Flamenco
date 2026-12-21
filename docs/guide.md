@@ -379,7 +379,9 @@ The same page has a duration slider, a greeting on/off switch, and **Preview** b
 | **Flamenco** | The built-in lock screen (the default) |
 | **Command** | Runs another locker instead, e.g. `hyprlock` or `swaylock -f` |
 
-Use **Lock now** on the same page to preview your choice.
+With **Flamenco** selected, drag the clock, sign-in area, status indicators, session buttons or media player in the preview. **Reset layout** restores their positions. The preview always provides a spot for the enabled media player. On the lock screen it appears only with an active player. Each display keeps its desktop wallpaper.
+
+Use **Lock now** to lock the session. Hold the eye to see the password, then release to hide it. Click the arrow or press Enter to submit. **Session** shows the account and display, with user switching where supported.
 
 <a id="fingerprint"></a>
 
@@ -749,7 +751,9 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
    - scale, with the effective size shown
    - orientation (normal, 90°, 180°, 270°) and the flip button
    - variable refresh rate, on displays that support it
-   - **Color profiles → ICC profile** on ICC-capable Biri builds. Select a physical display and choose **Off**, **Automatic**, or **Choose file…** for an RGB `.icc` or `.icm` file. Changes save immediately. Keep the file in place. Automatic searches `$XDG_DATA_HOME/icc` (normally `~/.local/share/icc`) for `Make Model Serial.icc`, then a connector name such as `DP-1.icc`, trying `.icm` after each `.icc`. If you add a file, switch Off and back to Automatic to refresh the match. HDR bypasses calibration until SDR resumes.
+   - **Color profiles → ICC profile** on ICC-capable Biri builds. Select a physical display and choose **Off**, **Automatic**, **sRGB Neutral**, **sRGB Warm**, **sRGB Night**, **sRGB Cool**, **sRGB Ice**, or **Choose file…** for an RGB `.icc` or `.icm` file. Neutral assumes an sRGB display. Warm reduces blue, and Night gives a stronger amber tint. Cool reduces red, and Ice gives a stronger blue tint. All four tinted presets also reduce green and can dim whites. For accurate color, use a profile measured for your display. Changes save immediately. Keep the file in place. Automatic searches `$XDG_DATA_HOME/icc` (normally `~/.local/share/icc`) for `Make Model Serial.icc`, then a connector name such as `DP-1.icc`, trying `.icm` after each `.icc`. If you add a file, switch Off and back to Automatic to refresh the match. HDR bypasses the SDR profile until SDR resumes.
+   - **Rendering intent** applies to both ICC profiles. Biri defaults to **Relative colorimetric**. You can also choose **Absolute colorimetric**, **Perceptual**, or **Saturation**. The effect depends on the profile’s color tables.
+   - **HDR ICC profile** uses a separate RGB display profile measured in HDR mode. Enable HDR with **Auto** or **Always on** first, then choose a full-range PQ profile with a `cICP` tag. The bundled sRGB presets are for SDR only. Set the HDR profile to **Off** to remove calibration while keeping HDR enabled. Turning HDR off also removes the HDR profile setting. **Limited ICC support** lists controls unavailable with the current compositor or configuration.
    - HDR capability from the display’s CTA metadata. Under **Color profiles**, Hyprland offers automatic, SDR and wide-gamut presets, HDR and HDR with EDID primaries. In either HDR mode, adjust **SDR brightness in HDR** from 10% to 200% and click **Apply**. In a regular niri session running an HDR-capable Biri build, select Off, Auto or Always on here. Auto and Always on expose the SDR brightness slider in nits. Changes save immediately. Restart Biri after first enabling HDR. In the dedicated Flamenco Biri session, use **Biri → Devices** instead. Niri exposes a maximum bits-per-channel limit on supported versions. Raising that limit alone cannot enable HDR.
 3. **Apply:** changes take effect immediately. A **Keep these display settings?** prompt appears on every screen. Press **Keep changes** (or `Enter`) to save them, or **Revert** (or `Esc`). If you do nothing for 15 seconds, the previous settings come back on their own, so a mode your monitor can't show won't strand you.
 

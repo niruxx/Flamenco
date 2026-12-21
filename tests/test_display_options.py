@@ -44,6 +44,35 @@ class DisplayOptionsTests(unittest.TestCase):
         self.assertIn('// measured', write(text, "A", "off"))
         self.assertIn('icc-profile "~/Panel.icc" // measured', write(text, "A", "~/Panel.icc"))
 
+    def test_icc_intent_and_hdr_are_independent(self):
+        write = cli["output_icc_text"]
+        for hdr in ('hdr mode="auto" // keep', 'hdr mode="on" { reference-luminance 160; } // keep'):
+            text = 'output "A" {\n    icc-profile "auto"\n    ' + hdr + '\n}\n'
+            path = '/tmp/HDR; "A".icc'
+            text = write(text, "A", path, "hdr-icc")
+            for intent in cli["ICC_INTENTS"]:
+                text = write(text, "A", intent, "icc-intent")
+                block = cli["kdl_block"](text, "output", "A")
+                child = cli["hdr_child_block"](text, block)
+                read = cli["output_icc_profile"]
+                self.assertEqual(read(text, block), "auto")
+                self.assertEqual(read(text, block, "icc-intent"), intent)
+                self.assertEqual(read(text, child), path)
+                self.assertEqual(write(text, "A", path, "hdr-icc"), text)
+            text = write(text, "A", "off", "hdr-icc")
+            self.assertEqual(text.count("icc-profile"), 1)
+            self.assertIn("// keep", text)
+            if "160" in hdr:
+                self.assertIn("reference-luminance 160", text)
+
+    def test_hdr_signal(self):
+        from io import BytesIO
+        import struct
+        table = bytes(128) + struct.pack(">I4sII", 1, b"cicp", 144, 12)
+        for signal, valid in [(bytes([16, 0, 1]), True), (bytes([16, 0, 0]), False),
+                              (bytes([13, 0, 1]), False), (b"", False)]:
+            self.assertEqual(cli["hdr_icc_signal"](BytesIO(table + b"cicp" + bytes(5) + signal)), valid)
+
     def test_hdr_capability(self):
         edid = bytearray(256)
         edid[126] = 1
