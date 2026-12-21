@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Services.Pam
 import qs.Commons
 import qs.Services
+import qs.Widgets
 
 // Session lock (ext-session-lock) + PAM auth + idle auto-lock.
 Scope {
@@ -17,6 +18,8 @@ Scope {
             Niri.refreshOutputs();
     }
     property bool unlocking: false
+    property real exitProgress: 0
+    property real cover: 0
     property string buffer: ""
     property bool authenticating: false
     property string errorText: ""
@@ -29,17 +32,33 @@ Scope {
             Quickshell.execDetached(["sh", "-c", cfg.command]);
             return;
         }
-        if (locked)
+        if (locked && !unlocking)
             return;
-        Fingerprint.refresh();
+        // A new lock request (including suspend) cancels an authenticated exit.
+        exitMotion.stop();
+        reveal.stop();
+        cover = 0;
+        exitProgress = 0;
         buffer = "";
         errorText = "";
         unlocking = false;
+        editingWidgets = false;
+        LoginLayout.refresh();
         locked = true;
+        Fingerprint.refresh();
+    }
+
+    property bool editingWidgets: false
+
+    function editWidgets() {
+        if (!locked || unlocking || authenticating || (LoginLayout.shared && (!LoginLayout.ready || LoginLayout.locked)))
+            return;
+        buffer = "";
+        editingWidgets = true;
     }
 
     function submit() {
-        if (authenticating || buffer === "")
+        if (!locked || unlocking || authenticating || editingWidgets || buffer === "")
             return;
         errorText = "";
         authenticating = true;
@@ -47,8 +66,14 @@ Scope {
     }
 
     function granted() {
-        root.unlocking = true;
-        unlockTimer.start();
+        if (!locked || unlocking)
+            return;
+        editingWidgets = false;
+        unlocking = true;
+        buffer = "";
+        errorText = "";
+        cover = exitMotion.duration > 0 && reveal.duration > 0 ? 1 : 0;
+        exitMotion.start();
     }
 
     PamContext {
@@ -151,14 +176,61 @@ Scope {
         }
     }
 
-    // Let the exit animation play before releasing the lock.
-    Timer {
-        id: unlockTimer
-        interval: Theme.durXl + 50
-        onTriggered: {
+    // One clock for every output. Only successful PAM can start this animation.
+    Anim {
+        id: exitMotion
+        target: root
+        property: "exitProgress"
+        to: 1
+        motionRole: "exit"
+        area: "lock"
+        onFinished: {
+            if (!root.unlocking)
+                return;
             root.locked = false;
             root.unlocking = false;
-            root.buffer = "";
+            if (root.cover > 0)
+                reveal.start();
+        }
+    }
+
+    Anim {
+        id: reveal
+        target: root
+        property: "cover"
+        to: 0
+        motionRole: "fade"
+        area: "lock"
+    }
+
+    // Map behind the secure surface during its exit. The wallpaper fades
+    // away over the unlocked desktop without intercepting clicks or keys.
+    Variants {
+        model: root.locked || root.cover > 0 || root.cfg.backend === "flamenco" ? Quickshell.screens : []
+        PanelWindow {
+            id: bridge
+            required property ShellScreen modelData
+            screen: modelData
+            visible: root.cover > 0
+            color: "transparent"
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "flamenco-unlock"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            mask: Region {}
+            Rectangle {
+                anchors.fill: parent
+                visible: still.status !== Image.Ready
+                color: "#191622"
+                opacity: root.cover
+            }
+            LockWallpaper {
+                id: still
+                anchors.fill: parent
+                output: bridge.modelData
+                opacity: root.cover
+            }
         }
     }
 
@@ -167,17 +239,12 @@ Scope {
 
         WlSessionLockSurface {
             id: surface
-            color: "black"
-
-            Loader {
+            color: "#191622"
+            LockSurface {
                 anchors.fill: parent
                 focus: true
-                sourceComponent: builtinC
-            }
-
-            Component {
-                id: builtinC
-                LockSurface { ctx: root; screenName: surface.screen?.name ?? "" }
+                ctx: root
+                output: surface.screen
             }
         }
     }

@@ -4,37 +4,82 @@ import Quickshell.Widgets
 import qs.Commons
 import qs.Services
 import qs.Widgets
+import qs.Modules.LoginWidgets
 
-Item {
+FocusScope {
     id: root
+    clip: editing
 
     property var ctx: null
-    property string screenName: ""
-    // 0 → 1 on lock, back to 0 while unlocking
-    property real p: 0
-    Component.onCompleted: p = 1
-    Connections {
-        target: root.ctx
-        function onUnlockingChanged() {
-            if (root.ctx.unlocking)
-                root.p = 0;
-        }
-        function onLockedChanged() {
-            if (root.ctx.locked)
-                root.p = 1;
-        }
+    property var output: null
+    readonly property string screenName: output?.name ?? ""
+    readonly property bool editing: ctx === null || ctx.editingWidgets
+    Keys.onEscapePressed: {
+        if (ctx && editing)
+            ctx.editingWidgets = false;
     }
-    readonly property bool editing: ctx === null
     readonly property var cfg: Settings.data.lock
-    Behavior on p { Anim { motionRole: root.ctx?.unlocking ? "exit" : "enter"; area: "lock" } }
+    property real entry: 0
+    readonly property real p: entry * (1 - (ctx?.exitProgress ?? 0))
+    Component.onCompleted: {
+        entry = 1;
+        if (!ctx) LoginLayout.refresh();
+    }
+    Behavior on entry { Anim { motionRole: "enter"; area: "lock" } }
 
     Rectangle { anchors.fill: parent; color: "#191622" }
-    Image {
+    LockWallpaper {
         anchors.fill: parent
-        source: Wallpapers.stillUrl(Wallpapers.forScreen(root.screenName))
-        sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
-        fillMode: Image.PreserveAspectCrop
+        output: root.output
         opacity: 1 - 0.45 * root.p
+        scale: 1 + Theme.travel(0.025, "lock") * root.p
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.ctx !== null && !root.editing
+        onPressAndHold: root.ctx.editWidgets()
+    }
+
+    readonly property bool sharing: LoginLayout.shared && LoginLayout.ready
+    readonly property var displayOptions: sharing ? LoginLayout : cfg
+    readonly property bool editingLayout: sharing && editing && !LoginLayout.locked
+    readonly property real unit: Math.max(0.001, Math.min(width / 1344, height / 840) * stage.outputScale)
+    LoginWidgetLayer {
+        anchors.fill: parent
+        sideWidth: (width - 384 * root.unit) / 2
+        visible: root.sharing && root.ctx !== null
+        opacity: root.p
+        editing: root.editingLayout
+        z: editing ? 2 : 0
+        onHoldToEdit: root.ctx.editWidgets()
+    }
+
+    Item {
+        width: root.width / root.unit
+        height: root.height / root.unit
+        scale: root.unit
+        transformOrigin: Item.TopLeft
+        opacity: root.p
+        visible: root.sharing && root.displayOptions.showClock
+        z: root.editingLayout ? 1 : 0
+        LoginDateClock {
+            editing: root.editingLayout
+            ink: "#f0eefb"
+            card: Qt.rect(auth.x * stage.factor / root.unit, auth.y * stage.factor / root.unit,
+                          auth.width * stage.factor / root.unit, auth.height * stage.factor / root.unit)
+        }
+    }
+
+    LoginWidgetSheet {
+        z: 4
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 32
+        transformOrigin: Item.Bottom
+        scale: Math.min(1, (root.width - 24) / implicitWidth, root.height / 600)
+        open: root.editingLayout && root.ctx !== null
+        onDone: root.ctx.editingWidgets = false
     }
 
     component Label: FText {
@@ -83,10 +128,11 @@ Item {
         transformOrigin: Item.TopLeft
         scale: factor
         opacity: root.p
+        y: Theme.travel(22, "lock") * (1 - root.p)
 
-        LockBlock {
+        LoginBlock {
             keyName: "status"
-            visible: root.cfg.showStatus
+            visible: root.displayOptions.showStatus
             width: statuses.width
             height: 65
             home: Qt.point(1 - 53 / roomX, 53 / roomY)
@@ -124,34 +170,36 @@ Item {
             }
         }
 
-        LockBlock {
+        LoginBlock {
             keyName: "clock"
-            visible: root.cfg.showClock
-            width: 900
-            height: 360
-            home: Qt.point(0.5, (stage.centerY - 216) / roomY)
+            visible: root.displayOptions.showClock && !root.sharing
+            width: 710
+            height: 300
+            home: Qt.point(0.5, (stage.centerY - 260) / roomY)
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
-                height: 46
-                font.pixelSize: 37
+                height: 40
+                renderType: Text.CurveRendering
+                font.pixelSize: 32
                 text: I18n.locale.toString(Time.now, "dddd, MMMM d")
             }
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 53
-                height: 320
-                font.pixelSize: 302
+                y: 46
+                height: 254
+                renderType: Text.CurveRendering
+                font.pixelSize: 238
                 font.variableAxes: ({ "wdth": 65 })
-                font.letterSpacing: -24
-                anchors.horizontalCenterOffset: -12
+                font.letterSpacing: -16
+                anchors.horizontalCenterOffset: -8
                 font.weight: Font.Medium
                 text: (Time.hours.length < 2 ? "0" : "") + Time.hourMinute
             }
         }
 
-        LockBlock {
+        LoginBlock {
             keyName: "actions"
-            visible: root.cfg.showActions
+            visible: root.displayOptions.showActions
             width: actions.width
             height: 92
             home: Qt.point(53 / roomX, 1 - 53 / roomY)
@@ -183,9 +231,9 @@ Item {
             }
         }
 
-        LockBlock {
+        LoginBlock {
             keyName: "media"
-            visible: root.cfg.showMedia && (root.editing || Media.active)
+            visible: root.displayOptions.showMedia && (root.editing || Media.active)
             width: 679
             height: 290
             home: Qt.point(1 - 53 / roomX, 1 - 53 / roomY)
@@ -220,7 +268,8 @@ Item {
             }
         }
 
-        LockBlock {
+        LoginBlock {
+            id: auth
             keyName: "auth"
             width: 732
             height: 225
@@ -275,7 +324,7 @@ Item {
                     echoMode: TextInput.Password
                     opacity: reveal.pressed ? 0 : 1
                     passwordMaskDelay: 0
-                    readOnly: root.ctx?.authenticating ?? true
+                    readOnly: root.editing || root.ctx.authenticating || root.ctx.unlocking
                     onTextEdited: root.ctx.buffer = text
                     onAccepted: root.ctx.submit()
                     Keys.onEscapePressed: root.ctx.buffer = ""
@@ -319,6 +368,15 @@ Item {
                 text: root.ctx?.fpText || I18n.tr("Or touch the fingerprint reader")
                 color: root.ctx?.fpError ? Theme.error : "#f0eefb"
             }
+        }
+
+        Button {
+            visible: root.ctx !== null && root.editing && !root.editingLayout
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 32
+            glyph: "check"
+            caption: I18n.tr("Done")
+            onClicked: root.ctx.editingWidgets = false
         }
     }
 }

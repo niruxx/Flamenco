@@ -2,6 +2,13 @@
   {
     "version": "1.0.0-RC1",
     "items": [
+      "Press and hold the Meta+L background to arrange widgets. With Flamenco Greeter 1.0.0rc1-4 or newer, both screens share the layout, clock style and control visibility. Notes are visible before login.",
+      "The lock screen preloads wallpapers and uses a smaller, higher clock with sharper HiDPI text. Widget weather settings stay separate from the desktop forecast.",
+      "The launcher supports folders, category filters and sorting. The app switcher adds live window previews and new layouts, with more layouts for the wallpaper picker too.",
+      "Open the activity feed from the bar to follow media and recording, run a timer or use the stopwatch. Quick Settings lists background apps.",
+      "Meta+Ctrl+V opens clipboard history. Notification icons, tray menus and dock behavior have been updated.",
+      "Supported Niri builds gain pinch sensitivity, tablet mapping, monitor-only focus, output color depth and VR connector leasing controls.",
+      "The Flamenco sound theme uses wooden knocks and muted taps. Playback follows the selected theme.",
       "Reloading the shell keeps notification history without repeating alerts or marking old notifications unread.",
       "The notification tray follows the bar in Flamenco and Classic.",
       "Classic taskbar buttons show window previews and share a single context menu with hover submenus.",

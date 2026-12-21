@@ -17,6 +17,12 @@ CompactPage {
     title: I18n.tr("Lock & Login")
     subtitle: I18n.tr("The lock screen, fingerprints and login screen. Set idle timers in Power → Sleep.")
     readonly property var l: Settings.data.lock
+    readonly property bool canArrange: !LoginLayout.shared || (LoginLayout.ready && !LoginLayout.locked)
+    component LayoutSwitch: SwitchRow {
+        enabled: page.canArrange
+        target: LoginLayout.ready ? LoginLayout : page.l
+        onEdited: if (LoginLayout.ready) LoginLayout.save()
+    }
     Group {
         pane: "lock-screen"
         title: I18n.tr("Lock screen")
@@ -42,13 +48,19 @@ CompactPage {
             title: I18n.tr("Drag widgets in the preview to move them")
             icon: "open_with"
             FButton {
+                enabled: page.canArrange
                 text: I18n.tr("Reset layout")
-                onClicked: page.l.widgetPositions = ({})
+                onClicked: {
+                    if (LoginLayout.ready)
+                        LoginLayout.resetPositions();
+                    else
+                        page.l.widgetPositions = ({});
+                }
             }
         }
-        SwitchRow { visible: page.l.backend === "flamenco"; title: I18n.tr("Clock and date"); icon: "schedule"; target: page.l; key: "showClock" }
-        SwitchRow { visible: page.l.backend === "flamenco"; title: I18n.tr("Status indicators"); icon: "wifi"; target: page.l; key: "showStatus" }
-        SwitchRow { visible: page.l.backend === "flamenco"; title: I18n.tr("Session buttons"); icon: "power_settings_new"; target: page.l; key: "showActions" }
+        LayoutSwitch { visible: page.l.backend === "flamenco"; title: I18n.tr("Clock and date"); icon: "schedule"; key: "showClock" }
+        LayoutSwitch { visible: page.l.backend === "flamenco"; title: I18n.tr("Status indicators"); icon: "wifi"; key: "showStatus" }
+        LayoutSwitch { visible: page.l.backend === "flamenco"; title: I18n.tr("Session buttons"); icon: "power_settings_new"; key: "showActions" }
 
         Repeater {
             model: page.l.backend === "flamenco" ? Quickshell.screens : []
@@ -163,7 +175,7 @@ CompactPage {
     Group {
         pane: "lock-screen"
         title: I18n.tr("Appearance")
-        SwitchRow { title: I18n.tr("Media controls on lock screen"); icon: "music_note"; target: page.l; key: "showMedia" }
+        LayoutSwitch { title: I18n.tr("Media controls on lock screen"); icon: "music_note"; key: "showMedia" }
         TextRow { title: I18n.tr("Avatar image"); subtitle: I18n.tr("Or choose a picture in Users"); icon: "account_circle"; target: Settings.data.general; key: "avatar"; placeholder: I18n.tr("~/.face") }
     }
 
