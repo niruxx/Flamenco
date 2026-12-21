@@ -28,14 +28,16 @@ Singleton {
             Quickshell.execDetached(["sh", "-c", 'pw-play "$1" 2>/dev/null || paplay "$1"', "sh", f]);
             return;
         }
-        Quickshell.execDetached([Paths.bin, "sound", "play", event]);
+        Quickshell.execDetached([Paths.bin, "sound", "play", event, "--theme", cfg.theme]);
         if (f === undefined)
             resolve();
     }
 
     function resolve() {
-        if (!resolver.running)
-            resolver.running = true;
+        if (resolver.running)
+            return;
+        resolver.theme = cfg.theme;
+        resolver.running = true;
     }
 
     // shell hooks
@@ -63,7 +65,8 @@ Singleton {
 
     Process {
         id: resolver
-        command: ["sh", "-c", 'for e in "$@"; do printf "%s\t%s\n" "$e" "$("$0" sound find "$e" 2>/dev/null)"; done', Paths.bin, ...root.feedbackEvents]
+        property string theme
+        command: ["sh", "-c", 'theme="$1"; shift; for e in "$@"; do printf "%s\t%s\n" "$e" "$("$0" sound find "$e" --theme "$theme" 2>/dev/null)"; done', Paths.bin, resolver.theme, ...root.feedbackEvents]
         stdout: StdioCollector {
             onStreamFinished: {
                 const m = {};
@@ -72,7 +75,10 @@ Singleton {
                     if (e)
                         m[e] = f || "";      // "" = the theme has no such sound
                 }
-                root.paths = m;
+                if (resolver.theme === root.cfg.theme)
+                    root.paths = m;
+                else
+                    Qt.callLater(root.resolve);
             }
         }
     }

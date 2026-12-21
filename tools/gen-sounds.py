@@ -16,13 +16,17 @@ RATE = 22050
 OUT = Path(__file__).resolve().parent.parent / "data/sounds/flamenco"
 
 
-def note(freq, dur, start=0.0, vol=0.5, decay=6.0, partials=((1, 1.0), (2, 0.12), (3, 0.035))):
+def note(freq, dur, start=0.0, vol=0.5, decay=6.0):
     """Rounded attack with overtones that fade faster than the fundamental."""
     def sample(t):
-        attack = min(1.0, t / min(0.012, dur / 10))
+        attack = min(1.0, t / min(0.016, dur / 8))
         envelope = vol * math.sin(attack * math.pi / 2) ** 2 * math.exp(-decay * t)
-        return envelope * sum(a * math.exp(-(m - 1) * 5 * t) * math.sin(2 * math.pi * freq * m * t)
-                              for m, a in partials)
+        # A small pitch drop and short, off-harmonic resonance give the
+        # attack some wood-like texture without a sustained electronic ring.
+        phase = math.tau * freq * (t + 0.002 * (1 - math.exp(-40 * t)))
+        body = math.sin(phase)
+        knock = 0.18 * math.exp(-22 * t) * math.sin(2.13 * phase)
+        return envelope * (body + knock)
     return start, dur, sample
 
 
@@ -33,8 +37,8 @@ def noise(dur, start=0.0, vol=0.4, decay=40.0):
 
     def sample(t):
         nonlocal low, soft
-        low += 0.24 * (rnd.uniform(-1, 1) - low)
-        soft += 0.24 * (low - soft)
+        low += 0.09 * (rnd.uniform(-1, 1) - low)
+        soft += 0.09 * (low - soft)
         return vol * min(1.0, t / 0.003) * math.exp(-decay * t) * soft
     return start, dur, sample
 
@@ -60,43 +64,43 @@ def render(name, parts, tail=0.05):
         w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, x * gain)) * 32767)) for x in buf))
 
 
-# A minor, voiced for small laptop speakers as well as headphones.
-A3, C4, D4, E4, G4 = 220.0, 261.63, 293.66, 329.63, 392.0
-A4, C5 = 440.0, 523.25
-BELL = ((1, 1.0), (2, 0.15), (3.01, 0.065), (4.02, 0.02))
+# Keep the body of every cue between 110 and 196 Hz.
+A2, C3, D3, E3, G3 = 110.0, 130.81, 146.83, 164.81, 196.0
+SHUTTER = [noise(0.06, decay=50), note(D3, 0.075, vol=0.22, decay=42),
+           noise(0.08, 0.07), note(A2, 0.11, 0.07, vol=0.2, decay=32)]
 
 SOUNDS = {
-    # notifications
-    "message-new-instant": [note(G4, 0.35, 0.0, decay=9), note(C5, 0.45, 0.09, decay=8)],
-    "message": [note(E4, 0.35, 0.0, decay=9), note(A4, 0.45, 0.09, decay=8)],
-    "dialog-information": [note(E4, 0.5, decay=7)],
-    "dialog-warning": [note(C5, 0.3, 0.0, decay=10), note(G4, 0.5, 0.12, decay=7)],
-    "dialog-error": [note(C4, 0.3, 0.0, decay=9), note(A3, 0.6, 0.13, decay=6)],
-    "complete": [note(E4, 0.3, 0.0, decay=10), note(G4, 0.3, 0.08, decay=10), note(A4, 0.5, 0.16, decay=7)],
-    "bell": [note(E4, 0.9, decay=4.5, partials=BELL)],
+    # Use rhythm for urgency, keeping ordinary notifications to one soft hit.
+    "message-new-instant": [note(D3, 0.38, vol=0.42, decay=11)],
+    "message": [note(C3, 0.36, vol=0.4, decay=12)],
+    "dialog-information": [note(E3, 0.42, decay=10)],
+    "dialog-warning": [note(E3, 0.16, decay=18), note(C3, 0.4, 0.15, decay=10)],
+    "dialog-error": [note(C3, 0.2, decay=14), note(A2, 0.55, 0.16, decay=8)],
+    "complete": [note(E3, 0.32, decay=12), note(A2, 0.48, 0.08, decay=8)],
+    "bell": [note(C3, 0.65, decay=7)],
     # feedback ticks
-    "audio-volume-change": [note(C4, 0.085, vol=0.33, decay=36)],
-    "brightness-change": [note(E4, 0.08, vol=0.3, decay=40)],
-    "button-pressed": [note(A3, 0.055, vol=0.28, decay=54)],
+    "audio-volume-change": [note(C3, 0.085, vol=0.33, decay=36)],
+    "brightness-change": [note(E3, 0.08, vol=0.3, decay=40)],
+    "button-pressed": [note(A2, 0.055, vol=0.28, decay=54)],
     # screenshots
-    "screen-capture": [noise(0.05, 0.0, decay=60), noise(0.07, 0.07, decay=45)],
-    "camera-shutter": [noise(0.05, 0.0, decay=60), noise(0.07, 0.07, decay=45)],
+    "screen-capture": SHUTTER,
+    "camera-shutter": SHUTTER,
     # hardware
-    "device-added": [note(D4, 0.25, 0.0, decay=12), note(E4, 0.35, 0.08, decay=10)],
-    "device-removed": [note(E4, 0.25, 0.0, decay=12), note(D4, 0.35, 0.08, decay=10)],
-    "power-plug": [note(C4, 0.25, 0.0, decay=12), note(G4, 0.35, 0.08, decay=10)],
-    "power-unplug": [note(G4, 0.25, 0.0, decay=12), note(C4, 0.35, 0.08, decay=10)],
-    "battery-low": [note(G4, 0.25, 0.0, decay=10), note(G4, 0.35, 0.18, decay=9)],
+    "device-added": [note(D3, 0.25, 0.0, decay=12), note(E3, 0.35, 0.08, decay=10)],
+    "device-removed": [note(E3, 0.25, 0.0, decay=12), note(D3, 0.35, 0.08, decay=10)],
+    "power-plug": [note(C3, 0.25, 0.0, decay=12), note(G3, 0.35, 0.08, decay=10)],
+    "power-unplug": [note(G3, 0.25, 0.0, decay=12), note(C3, 0.35, 0.08, decay=10)],
+    "battery-low": [note(G3, 0.25, 0.0, decay=10), note(G3, 0.35, 0.18, decay=9)],
     # session
-    "service-login": [note(f, 0.7, i * 0.07, vol=0.35, decay=4) for i, f in enumerate((A3, E4, G4, C5))],
-    "service-logout": [note(f, 0.7, i * 0.07, vol=0.35, decay=4) for i, f in enumerate((C5, G4, E4, A3))],
-    "desktop-login": [note(f, 0.7, i * 0.07, vol=0.35, decay=4) for i, f in enumerate((A3, E4, G4, C5))],
-    "desktop-logout": [note(f, 0.7, i * 0.07, vol=0.35, decay=4) for i, f in enumerate((C5, G4, E4, A3))],
+    "service-login": [note(f, 0.7, i * 0.07, vol=0.35, decay=4) for i, f in enumerate((A2, C3, E3))],
+    "service-logout": [note(f, 0.7, i * 0.07, vol=0.35, decay=4) for i, f in enumerate((E3, C3, A2))],
+    "desktop-login": [note(f, 0.7, i * 0.07, vol=0.35, decay=4) for i, f in enumerate((A2, C3, E3))],
+    "desktop-logout": [note(f, 0.7, i * 0.07, vol=0.35, decay=4) for i, f in enumerate((E3, C3, A2))],
 }
 
 INDEX = """[Sound Theme]
 Name=Flamenco
-Comment=Warm low chimes and muted taps for Flamenco Shell
+Comment=Low wooden knocks and muted taps for Flamenco Shell
 Inherits=freedesktop
 Directories=stereo
 
