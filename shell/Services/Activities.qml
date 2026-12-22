@@ -45,7 +45,7 @@ Singleton {
         : primary === "media" ? "music_note" : "graphic_eq"
     readonly property string title: primary === "clock" ? ActivityClock.label
         : primary === "record" ? I18n.tr("Recording") : primary === "mic" ? micUsers || I18n.tr("Microphone")
-        : primary === "share" ? Privacy.screenUsers || I18n.tr("Screen sharing")
+        : primary === "share" ? Privacy.screenLabel
         : primary === "camera" ? Privacy.cameraUsers || I18n.tr("Camera")
         : primary === "media" ? Media.title : playback[0]?.name ?? ""
     readonly property string time: primary === "clock" ? ActivityClock.display : primary === "record" ? Recorder.clock : ""

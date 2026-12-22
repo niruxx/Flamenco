@@ -53,6 +53,15 @@ BarChip {
             height: Theme.barVertical ? Theme.barIconSm + 4 : Theme.barItem
             FIcon { anchors.centerIn: parent; icon: "screen_share"; size: Theme.barIconSm; fill: 1; color: Theme.error }
         }
+        FText {
+            visible: Privacy.screen && !Theme.barVertical && root.barLevel < 2
+            text: Privacy.screenLabel
+            width: Math.min(implicitWidth, 150 * Theme.scale)
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fsSm
+            font.weight: Font.DemiBold
+            color: Theme.error
+        }
     }
 
     PopupWindow {
@@ -106,8 +115,8 @@ BarChip {
                     visible: Privacy.screen
                     icon: "screen_share"
                     tint: Theme.error
-                    what: "Screen sharing"
-                    who: (Privacy.screenUsers || "an app") + ". Stop it in that app."
+                    what: I18n.tr("Screen capture")
+                    who: Privacy.screenLabel
                 }
             }
         }

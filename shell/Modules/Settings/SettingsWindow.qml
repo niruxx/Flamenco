@@ -101,6 +101,7 @@ LazyLoader {
             { id: "lock", icon: "lock", label: I18n.tr("Lock & Login"), comp: lockC },
             { id: "boot", icon: "rocket", label: I18n.tr("Boot splash"), comp: bootC },
             { id: "defaults", icon: "open_in_new", label: I18n.tr("Default apps"), comp: defaultsC },
+            { id: "app-menu", icon: "apps", label: I18n.tr("Application Menu"), comp: appMenuC },
             { id: "autostart", icon: "rocket_launch", label: I18n.tr("Auto-start"), comp: autostartC },
             { id: "flatpak", icon: "inventory_2", label: I18n.tr("Flatpak permissions"), comp: flatpakC },
             { id: "ai", icon: "auto_awesome", label: I18n.tr("AI"), comp: aiC },
@@ -124,7 +125,7 @@ LazyLoader {
             { key: "input", label: I18n.tr("Input & tools"), tint: "#ff9d6e", ids: ["keyboard", "pointer", "gaming", "night", "printers", "screenshots"] },
             { key: "windows", label: I18n.tr("Windows"), tint: "#5fc9c2", ids: ["windows", "workspaces"].concat(Biri.available ? ["biri"] : []) },
             { key: "accounts", label: I18n.tr("Accounts & session"), tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock", "boot"] },
-            { key: "applications", label: I18n.tr("Applications"), tint: "#e98fd0", ids: ["defaults", "autostart", "flatpak", "ai"] },
+            { key: "applications", label: I18n.tr("Applications"), tint: "#e98fd0", ids: ["defaults", "app-menu", "autostart", "flatpak", "ai"] },
             { key: "security", label: I18n.tr("Security & system"), tint: "#b8bcc8", ids: ["security", "antivirus", "firewall", "keyring", "system", "about"] }
         ]
         // Search results keep a short description for each page.
@@ -137,6 +138,7 @@ LazyLoader {
                 gaming: "Resolution, Steam, game controllers", power: "Profiles, sleep, laptop lid", printers: "Printers and print jobs",
                 windows: "Tiling or floating, gaps, borders", workspaces: "Names and behaviour",
                 network: "Wi-Fi, wired, VPN", accounts: "Calendars from the web", sharing: "Screen sharing and the file picker",
+                "app-menu": "Edit launch commands and duplicate applications",
                 defaults: "Browser, files, terminal", autostart: "Apps at login", flatpak: "Flatpak permissions", ai: "The AI assistant",
                 security: "Theme scripts, session locking and privacy", reset: "Restore defaults",
                 antivirus: "ClamAV download scanning",
@@ -368,6 +370,7 @@ LazyLoader {
         Component { id: edgesC; EdgesPage {} }
         Component { id: screenshotC; ScreenshotPage {} }
         Component { id: defaultsC; DefaultAppsPage {} }
+        Component { id: appMenuC; AppMenuPage {} }
         Component { id: autostartC; AutostartPage {} }
         Component { id: flatpakC; FlatpakPage {} }
 

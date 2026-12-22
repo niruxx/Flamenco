@@ -57,6 +57,7 @@
   flamenco screenshot [region|screen|window] [--delay N] [--no-save]   niri's own screenshot tools
   flamenco compositor get | apply --json SPEC   gaps, focus ring, corners, cursor hiding, named workspaces…
   flamenco flatpak list | info APP | set APP --json CHANGES | reset APP   per-app Flatpak permissions
+  flamenco app-menu list | save JSON | remove ID
   flamenco autostart list | set ID on|off | add APP_ID | add-command NAME CMD | remove ID | run
   flamenco defaults get | set CATEGORY APP_ID   default browser, file manager, terminal…
   flamenco terminal get | set COMMAND…   the terminal (and the Mod+T / Mod+Return keys that open it)
@@ -13135,6 +13136,112 @@ def cmd_background_apps(args: list[str]) -> int:
     return 1
 
 
+def menu_sources() -> dict[str, list[Path]]:
+    sources = {}
+    for directory in dict.fromkeys(data_dirs()):
+        root = directory / "applications"
+        for path in sorted(root.rglob("*.desktop")):
+            if path.is_file():
+                fid = str(path.relative_to(root)).replace("/", "-")
+                sources.setdefault(fid, []).append(path)
+    return sources
+
+
+def menu_entries(sources: dict) -> list[dict]:
+    entries = []
+    for fid, paths in sources.items():
+        e = read_desktop(paths[0])
+        if (e.get("Type") != "Application" or not e.get("Name")
+                or e.get("Hidden", "").lower() == "true"):
+            continue
+        entries.append(dict(id=fid, name=e["Name"], command=e.get("Exec", ""),
+                            icon=e.get("Icon", ""), terminal=e.get("Terminal", "").lower() == "true",
+                            hidden=e.get("NoDisplay", "").lower() == "true",
+                            local=paths[0].is_relative_to(XDG_DATA / "applications"),
+                            override=len(paths) > 1))
+    return sorted(entries, key=lambda item: item["name"].casefold())
+
+
+def menu_save(sources: dict, draft: dict) -> str:
+    import tempfile
+    root = XDG_DATA / "applications"
+    fid = draft["id"]
+    source = sources[fid][0] if fid else None
+    duplicate = draft.get("duplicate", False)
+    name, command, icon = (draft[k].strip() for k in ("name", "command", "icon"))
+    if not name or not command or any(c in name + command + icon for c in "\r\n\0"):
+        raise ValueError("Enter a name and a single-line command.")
+    original = read_desktop(source) if source else {}
+    if source and original.get("Type") != "Application":
+        raise ValueError("Application entry unavailable.")
+    if not source or duplicate:
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:80] or "app"
+        fid = f"flamenco-{slug}.desktop"
+        i = 2
+        while fid in sources or (root / fid).exists():
+            fid = f"flamenco-{slug}-{i}.desktop"
+            i += 1
+    target = source if source and not duplicate and source.is_relative_to(root) else root / fid
+    if target.is_symlink():
+        raise ValueError("Cannot replace a linked launcher.")
+
+    # Patch only the main group. Keep comments, vendor keys and separate desktop actions.
+    content = source.read_text() if source else "[Desktop Entry]\nType=Application\n"
+    lines = content.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.strip() == "[Desktop Entry]") + 1
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("[")), len(lines))
+    updates = {"Name": name, "Exec": command, "Icon": icon,
+               "Terminal": str(bool(draft["terminal"])).lower(),
+               "NoDisplay": str(bool(draft["hidden"])).lower()}
+    if duplicate or command != original.get("Exec"):
+        updates.update(DBusActivatable="false", TryExec=None)
+    if duplicate:
+        updates["MimeType"] = None
+    body = []
+    for line in lines[start:end]:
+        key = line.partition("=")[0].strip()
+        if key in updates or (key.startswith("Name[") and name != original.get("Name")):
+            continue
+        body.append(line)
+    body.extend(f"{k}={v}" for k, v in updates.items() if v is not None)
+    lines[start:end] = body
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False, mode="w", encoding="utf-8") as tmp:
+        temp = Path(tmp.name)
+        try:
+            tmp.write("\n".join(lines) + "\n")
+            tmp.close()
+            if source == target:
+                temp.chmod(target.stat().st_mode & 0o777)
+                temp.replace(target)
+            else:
+                os.link(temp, target)
+        finally:
+            temp.unlink(missing_ok=True)
+    return fid
+
+
+def cmd_app_menu(args: list[str]) -> int:
+    try:
+        sources = menu_sources()
+        selected = ""
+        if len(args) == 2 and args[0] == "save":
+            selected = menu_save(sources, json.loads(args[1]))
+        elif len(args) == 2 and args[0] == "remove":
+            path = sources[args[1]][0]
+            if not path.is_relative_to(XDG_DATA / "applications"):
+                raise ValueError("Only user entries can be removed.")
+            path.unlink()
+        elif args != ["list"]:
+            raise ValueError("Expected list, save JSON or remove ID.")
+        print(json.dumps(dict(entries=menu_entries(sources if args == ["list"] else menu_sources()),
+                              selected=selected)))
+        return 0
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration) as exc:
+        print(json.dumps(dict(error=str(exc) or "Invalid application entry.")))
+        return 1
+
+
 def desktop_apps() -> dict[str, dict]:
     """desktop id → {name, icon, mime[], categories[]} for every visible application."""
     apps: dict[str, dict] = {}
@@ -14308,6 +14415,8 @@ def main(argv: list[str]) -> int:
         return cmd_flatpak(rest)
     if cmd == "about":
         return cmd_about(rest)
+    if cmd == "app-menu":
+        return cmd_app_menu(rest)
     if cmd == "autostart":
         return cmd_autostart(rest)
     if cmd == "defaults":

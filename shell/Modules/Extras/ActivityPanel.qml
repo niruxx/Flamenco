@@ -82,8 +82,8 @@ Variants {
             ActivityRow {
                 visible: Activities.sharing
                 symbol: "screen_share"
-                title: I18n.tr("Screen sharing")
-                detail: Privacy.screenUsers
+                title: I18n.tr("Screen capture")
+                detail: Privacy.screenLabel
             }
             ActivityRow {
                 visible: Privacy.camera && !Activities.callCamera

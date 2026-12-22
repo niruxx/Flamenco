@@ -34,14 +34,22 @@ Singleton {
         return n.isStream && (p["media.class"] ?? "").startsWith("Stream/Input/Video");
     })
     readonly property bool screen: castSources.length > 0
-    readonly property string screenUsers: [...new Set(videoReaders.filter(n => !root.isCameraReader(n)).map(n => root.appName(n)))].join(", ")
+    // Only attribute a capture to a reader connected to a screencast source.
+    // Gamescope can publish a source even when no app is consuming it.
+    readonly property var castReaders: Pipewire.links.values
+        .filter(l => castSources.includes(l.source) && videoReaders.includes(l.target))
+        .map(l => l.target)
+    readonly property string screenUsers: [...new Set(castReaders.map(n => root.appName(n, "")).filter(Boolean))].join(", ")
+    readonly property string screenSources: [...new Set(castSources.map(n => root.appName(n, "")).filter(Boolean))].join(", ")
+    readonly property string screenLabel: screenUsers || (Recorder.recording ? I18n.tr("Screen recording")
+        : screenSources ? I18n.tr("Source") + ": " + screenSources : I18n.tr("Screen capture"))
     readonly property var pwCamUsers: [...new Set(videoReaders.filter(n => root.isCameraReader(n)).map(n => root.appName(n)))]
 
     readonly property bool any: mic || camera || screen
 
-    function appName(n) {
+    function appName(n, fallback = "an app") {
         const p = n.properties ?? {};
-        return p["application.name"] || p["application.process.binary"] || p["node.name"] || "an app";
+        return p["application.name"] || p["application.process.binary"] || p["node.name"] || fallback;
     }
     // a reader whose target is a real camera device
     function isCameraReader(n) {
