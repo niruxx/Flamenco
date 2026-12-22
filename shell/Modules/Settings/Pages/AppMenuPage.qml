@@ -66,6 +66,7 @@ CompactPage {
             subtitle: page.source?.id ?? I18n.tr("Select a launcher or fill in the fields to create one.")
             icon: "apps"
             FDropdown {
+                objectName: "launcherPicker"
                 implicitWidth: 280
                 searchable: true
                 current: page.source?.id ?? ""
@@ -82,6 +83,7 @@ CompactPage {
                 onClicked: page.selectEntry(null)
             }
             FButton {
+                objectName: "duplicateLauncher"
                 text: I18n.tr("Duplicate")
                 icon: "content_copy"
                 disabled: !page.source || page.copying
@@ -112,12 +114,12 @@ CompactPage {
         title: page.copying ? I18n.tr("New copy") : (page.source ? I18n.tr("Edit launcher") : I18n.tr("New launcher"))
         SettingRow {
             title: I18n.tr("Name")
-            FTextField { id: appName; implicitWidth: 300 }
+            FTextField { id: appName; objectName: "launcherName"; implicitWidth: 300 }
         }
         SettingRow {
             title: I18n.tr("Launch command")
             subtitle: I18n.tr("Executable and arguments. Keep %U or %F to accept URLs or files.")
-            FTextField { id: commandField; implicitWidth: 300 }
+            FTextField { id: commandField; objectName: "launcherCommand"; implicitWidth: 300 }
         }
         SettingRow {
             title: I18n.tr("Icon name or path")
@@ -129,11 +131,12 @@ CompactPage {
         }
         SettingRow {
             title: I18n.tr("Hide from the application menu")
-            FSwitch { id: hidden; onToggled: v => checked = v }
+            FSwitch { id: hidden; objectName: "launcherHidden"; onToggled: v => checked = v }
         }
         RowLayout {
             Layout.margins: Theme.sp3
             FButton {
+                objectName: "saveLauncher"
                 text: page.copying ? I18n.tr("Save copy") : I18n.tr("Save")
                 disabled: !appName.text.trim() || !commandField.text.trim()
                 onClicked: page.run(["save", JSON.stringify({
