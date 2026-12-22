@@ -1,43 +1,47 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Wayland
 import qs.Commons
 import qs.Services
 import qs.Widgets
 
 // The desktop's right-click menu: wallpaper, widgets, a terminal, the display and
 // appearance settings.
-PopupWindow {
+PanelWindow {
     id: root
 
-    required property var window
-    property string screenName: ""
-    property point at: Qt.point(0, 0)
+    required property bool shown
+    required property point at
+    required property string screenName
+    signal dismissed()
 
-    function open(x, y) {
-        at = Qt.point(x, y);
-        visible = true;
-    }
     function run(f) {
-        visible = false;
+        dismissed();
         f();
     }
 
-    anchor.window: window
-    anchor.rect.x: at.x
-    anchor.rect.y: at.y
-    anchor.rect.width: 1
-    anchor.rect.height: 1
-    anchor.edges: Edges.Top | Edges.Left
-    anchor.gravity: Edges.Bottom | Edges.Right
-    grabFocus: true
+    anchors { top: true; bottom: true; left: true; right: true }
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: shown ? "flamenco-desktop-menu" : "flamenco-dismiss"
+    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
-    visible: false
-    implicitWidth: 250
-    implicitHeight: col.implicitHeight + 12
+
+    MouseArea {
+        anchors.fill: parent
+        focus: root.shown
+        Keys.onEscapePressed: root.dismissed()
+        acceptedButtons: Qt.AllButtons
+        onPressed: root.dismissed()
+    }
 
     Rectangle {
-        anchors.fill: parent
+        visible: root.shown
+        width: 250
+        height: col.implicitHeight + 12
+        x: Math.max(0, Math.min(root.at.x, root.width - width))
+        y: Math.max(0, Math.min(root.at.y, root.height - height))
         radius: Theme.rLg
         color: Theme.popupBg
         border.width: 1

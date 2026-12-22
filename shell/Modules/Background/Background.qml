@@ -26,6 +26,10 @@ import qs.Widgets
 Scope {
     id: root
 
+    // Share one selection across outputs so every screen can dismiss the menu.
+    property ShellScreen menuScreen: null
+    property point menuPosition: Qt.point(0, 0)
+
     readonly property var kinds: ["fade", "focus", "circle", "ripple", "wipe", "sweep", "blinds", "mosaic"]
     readonly property string fill: Settings.data.wallpaper.fillMode || "crop"
     readonly property int fillMode: fill === "fit" ? Image.PreserveAspectFit : fill === "stretch" ? Image.Stretch : fill === "center" ? Image.Pad : fill === "tile" ? Image.Tile : Image.PreserveAspectCrop
@@ -448,12 +452,18 @@ Scope {
                 z: 10
                 acceptedButtons: Qt.RightButton
                 enabled: Settings.data.desktop.menu ?? true
-                onClicked: mouse => menu.open(mouse.x, mouse.y)
+                onClicked: mouse => {
+                    root.menuPosition = Qt.point(mouse.x, mouse.y);
+                    root.menuScreen = win.modelData;
+                }
             }
             DesktopMenu {
-                id: menu
-                window: win
                 screenName: win.modelData.name
+                screen: win.modelData
+                visible: root.menuScreen !== null
+                shown: root.menuScreen === win.modelData
+                at: root.menuPosition
+                onDismissed: root.menuScreen = null
             }
 
             // a plain color instead of a picture (Settings → Wallpaper), over the picture layers
