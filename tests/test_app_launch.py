@@ -46,6 +46,32 @@ class AppLaunchTests(unittest.TestCase):
             self.assertEqual(config.read_text(), "// original\n// edit\n")
             self.assertFalse(include.exists())
 
+    def test_remote_gamescope_refresh(self):
+        output = {"name": "HEADLESS-FLAMENCO-Sunshine", "current_mode": 0,
+                  "logical": {"transform": "normal"}}
+        cases = [(1920, 1080, 60000, 60), (1920, 1080, 120000, 120),
+                 (3840, 2160, 120000, 120), (2560, 1440, 143910, 144),
+                 (1920, 1080, 59940, 60), (2560, 1440, 164500, 165)]
+        cases.extend((2560, 1440, hz * 1000, hz) for hz in (120, 144, 165, 240))
+        with patch.object(flamenco, "compositor", return_value="niri"), \
+                patch.object(flamenco, "niri_game_output", return_value=output):
+            for w, h, mhz, expected in cases:
+                with self.subTest(mode=(w, h, mhz)):
+                    output["modes"] = [dict(width=w, height=h, refresh_rate=mhz)]
+                    size, hz = flamenco.game_output_mode(remote=True)
+                    argv = flamenco.gamescope_command(["child"], size, refresh_hz=hz)
+                    self.assertEqual(argv[:argv.index("--") + 1],
+                                     ["gamescope", "-f", "--expose-wayland",
+                                      "-w", str(w), "-h", str(h), "-W", str(w), "-H", str(h),
+                                      "-r", str(expected), "--"])
+            for value in (None, True, "144000", 144, 0, -1, 1000001, float("nan")):
+                mode = dict(width=2560, height=1440)
+                if value is not None:
+                    mode["refresh_rate"] = value
+                output["modes"] = [mode]
+                with self.subTest(value=value), self.assertRaisesRegex(RuntimeError, "refresh rate"):
+                    flamenco.game_output_mode(remote=True)
+
     def test_physical_game_resolution(self):
         monitors = [{"focused": False}, {"focused": True, "width": 3840, "height": 2160, "scale": 1.67}]
         with patch.object(flamenco, "compositor", return_value="hyprland"), \

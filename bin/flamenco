@@ -3179,8 +3179,8 @@ def niri_game_output() -> dict:
     return json.loads(run_out(["niri", "msg", "--json", "focused-output"]))
 
 
-def game_output_size() -> tuple[int, int] | None:
-    """Physical pixels of the launch output, in desktop orientation."""
+def game_output_mode(*, remote=False):
+    """Return oriented pixel size and, for Remote Play, integer Hz from the same mode."""
     try:
         if compositor() == "hyprland":
             monitors = json.loads(run_out(["hyprctl", "-j", "monitors"]))
@@ -3189,14 +3189,31 @@ def game_output_size() -> tuple[int, int] | None:
             rotated = output.get("transform", 0) % 2
         else:
             output = niri_game_output()
-            mode = output["modes"][output["current_mode"]]
+            index = output["current_mode"]
+            if type(index) is not int or index < 0 or output.get("logical") is None:
+                return None
+            mode = output["modes"][index]
             rotated = norm_transform(output["logical"]["transform"]) in ("90", "270", "flipped-90", "flipped-270")
         w, h = int(mode["width"]), int(mode["height"])
         if w > 0 and h > 0:
-            return (h, w) if rotated else (w, h)
+            size = (h, w) if rotated else (w, h)
+            hz = None
+            if remote:
+                mhz = mode.get("refresh_rate")
+                print(f"Niri active mode {output.get('name')}: {w}x{h} @ {mhz} mHz", flush=True)
+                # Niri IPC uses integer mHz. Gamescope -r takes whole Hz.
+                if type(mhz) is not int or not 1000 <= mhz <= 1000000:
+                    raise RuntimeError("Missing or invalid Niri refresh rate. Check niri msg outputs.")
+                hz = (mhz + 500) // 1000
+            return size, hz
     except (ValueError, TypeError, KeyError, IndexError, StopIteration, AttributeError):
         pass
     return None
+
+
+def game_output_size() -> tuple[int, int] | None:
+    mode = game_output_mode()
+    return mode[0] if mode else None
 
 
 def game_command(argv: list[str], app_id: str = "") -> list[str]:
@@ -3230,7 +3247,7 @@ def game_command(argv: list[str], app_id: str = "") -> list[str]:
     return gamescope_command(argv, size, key, choice)
 
 
-def gamescope_command(argv, size, key="", choice=None):
+def gamescope_command(argv, size, key="", choice=None, *, refresh_hz=None):
     w, h = size
     match = re.fullmatch(r"([1-9][0-9]{2,3})x([1-9][0-9]{2,3})", str(choice))
     gw, gh = match.groups() if match else (str(w), str(h))
@@ -3247,8 +3264,9 @@ def gamescope_command(argv, size, key="", choice=None):
         drivers = [f"{name}={os.environ[name]}" for name in SDL_WAYLAND_ENV if os.getenv(name)]
     if drivers:
         argv = ["env", *drivers, *argv]
+    refresh = ["-r", str(refresh_hz)] if refresh_hz is not None else []
     return ["gamescope", "-f", *flags, "-w", gw, "-h", gh,
-            "-W", str(w), "-H", str(h), "--", *argv]
+            "-W", str(w), "-H", str(h), *refresh, "--", *argv]
 
 
 # One shared Gamescope compositor per graphical session. Publish the sockets
@@ -3366,13 +3384,14 @@ def remote_supervise(folder: Path):
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     if remote_state():
         raise RuntimeError("Turn off the previous Remote Play session first.")
-    size = game_output_size()
-    if not size:
-        raise RuntimeError("Could not determine the launch display resolution.")
     if not shutil.which("gamescope"):
         raise RuntimeError("Install gamescope to use Remote Play.")
     if not os.environ.get("NIRI_SOCKET") or compositor() != "niri":
         raise RuntimeError("Session-wide Remote Play requires Niri with configuration includes.")
+    mode = game_output_mode(remote=True)
+    if not mode:
+        raise RuntimeError("Could not determine the launch display resolution.")
+    size, refresh_hz = mode
     if not NIRI_CONFIG.is_file():
         raise RuntimeError(f"Missing Niri configuration at {NIRI_CONFIG}.")
     result = subprocess.run(["systemctl", "--user", "show-environment", "--output=json"],
@@ -3383,7 +3402,9 @@ def remote_supervise(folder: Path):
     signal.signal(signal.SIGTERM, lambda *_: stop.touch())
     signal.signal(signal.SIGINT, lambda *_: stop.touch())
     (folder / "keep").touch()
-    command = gamescope_command([self_path(), "remote-play", "_child", str(folder)], size)
+    command = gamescope_command([self_path(), "remote-play", "_child", str(folder)], size,
+                                refresh_hz=refresh_hz)
+    print(f"Gamescope requested {size[0]}x{size[1]} @ {refresh_hz} Hz: {command!r}", flush=True)
     proc = subprocess.Popen(command, env=controller_environment())
     state = {}
     try:
@@ -3404,7 +3425,7 @@ def remote_supervise(folder: Path):
         if mapping:
             env["SDL_GAMECONTROLLERCONFIG"] = mapping
         state = dict(folder=str(folder), host=host, previous={k: old.get(k) for k in env},
-                     env=env, size=size, pid=os.getpid())
+                     env=env, size=size, refresh_hz=refresh_hz, pid=os.getpid())
         remote_write(REMOTE_STATE, dict(state, active=False))
         remote_niri(folder / "session.kdl", env)
         remote_publish(env)
@@ -3437,7 +3458,8 @@ def cmd_remote_play(args):
             return 1
     state = remote_state()
     if action == "status":
-        print(json.dumps({"active": bool(state.get("active")), "size": state.get("size")}))
+        print(json.dumps({"active": bool(state.get("active")), "size": state.get("size"),
+                          "refresh_hz": state.get("refresh_hz")}))
         return 0
     if action == "off":
         if not state:
@@ -11162,6 +11184,8 @@ def niri_virtual_create(spec: dict) -> int:
     if output in {o["name"] for o in display_list()}:
         die(f"a display named {output} already exists")
     hz = f"{refresh:.3f}".rstrip("0").rstrip(".")
+    if os.getenv("FLAMENCO_DEBUG"):
+        print(f"Requesting Niri virtual output {output}: {width}x{height} @ {hz} Hz", file=sys.stderr)
     try:
         result = subprocess.run(["niri", "msg", "create-virtual-output", "--name", output,
                                  "--width", str(width), "--height", str(height), "--refresh-rate", hz],
