@@ -49,7 +49,7 @@
   flamenco keyboard get | defaults | functions | layouts | apply --json SPEC
   flamenco launch APP_ID       start a desktop app (used by app shortcuts)
   flamenco printers [--json] | default NAME | test NAME | cancel ID|all | service ACTION | add
-  flamenco display icc OUTPUT off|auto|PATH
+  flamenco display icc OUTPUT off|auto|PATH     (on Umbriel: off|edid|PATH)
   flamenco display hdr-icc OUTPUT off|PATH
   flamenco display icc-intent OUTPUT relative-colorimetric|absolute-colorimetric|perceptual|saturation
   flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | virtual-create --json SPEC | virtual-remove NAME | fallback
@@ -768,6 +768,51 @@ def qfont(family: str, size: int, qt6: bool) -> str:
     return f'"{family},{size},-1,5,50,0,0,0,0,0"'
 
 
+def theme_for_mode(name: str, dark: bool, available) -> str:
+    """The installed dark or light variant of a theme (breeze ↔ breeze-dark, KvArc ↔ KvArcDark),
+    or the theme itself when it has none."""
+    def split(n: str) -> tuple[tuple, str]:
+        words = [w.lower() for w in re.split(r"[-_ ]+", re.sub(r"(?<=[a-z0-9])(Dark|Light)(?=$|[-_ ])", r"-\1", n))]
+        return tuple(w for w in words if w not in ("dark", "light")), next((w for w in words if w in ("dark", "light")), "")
+    family, mode = split(name)
+    if not family or mode == ("dark" if dark else "light") or (not dark and not mode):
+        return name
+    variants = {split(n)[1]: n for n in sorted(available, reverse=True) if split(n)[0] == family}
+    return variants.get("dark", name) if dark else variants.get("light") or variants.get("") or name
+
+
+def match_mode(s: Spec):
+    """Use the chosen icon, GTK and Kvantum themes' variant for the color mode. The choice in
+    Settings stays as it is, so switching back brings it back."""
+    if s.o.get("iconTheme"):
+        s.o["iconTheme"] = theme_for_mode(s.o["iconTheme"], s.dark, [t["value"] for t in icon_and_cursor_themes()[0]])
+    if s.o.get("gtkTheme"):
+        s.o["gtkTheme"] = theme_for_mode(s.o["gtkTheme"], s.dark, gtk_themes())
+    if s.o.get("kvantumTheme"):
+        s.o["kvantumTheme"] = theme_for_mode(s.o["kvantumTheme"], s.dark, kvantum_themes())
+
+
+def notify_qtct(base: Path):
+    """Open Qt apps watch only this folder, not the ones inside it that hold the colors and
+    the stylesheet: change something in it so they reload."""
+    poke = base / ".flamenco-reload"
+    try:
+        poke.touch()
+        poke.unlink()
+    except OSError:
+        pass
+
+
+def notify_kde():
+    """Tell open KDE apps to read kdeglobals again (0: the palette changed)."""
+    if shutil.which("dbus-send"):
+        try:
+            subprocess.run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
+                            "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0"], capture_output=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+
 def apply_qt(s: Spec, m: dict) -> list[str]:
     done = []
     style = s.o.get("qtStyle", "Breeze")
@@ -775,9 +820,10 @@ def apply_qt(s: Spec, m: dict) -> list[str]:
         base = XDG_CONFIG / ct
         colors = base / "colors/flamenco.conf"
         sheet = base / "qss/flamenco.qss"
-        write(colors, qt_colors_conf(s), m)
-        if s.o.get("qss", True):
-            write(sheet, qss(s), m)
+        files = {colors: qt_colors_conf(s), **({sheet: qss(s)} if s.o.get("qss", True) else {})}
+        changed = any(not matches_content(path, text) for path, text in files.items())
+        for path, text in files.items():
+            write(path, text, m)
         appearance = {
             "color_scheme_path": str(colors),
             "custom_palette": "true",
@@ -793,6 +839,8 @@ def apply_qt(s: Spec, m: dict) -> list[str]:
         if s.o.get("syncFonts", True):
             updates["Fonts"] = {"general": qfont(s.font, s.font_size, qt6), "fixed": qfont(s.mono, s.font_size, qt6)}
         ini_update(base / f"{ct}.conf", updates, m)
+        if changed:
+            notify_qtct(base)
         done.append(ct)
 
     if style.lower() == "kvantum" and s.o.get("kvantumTheme"):
@@ -801,6 +849,7 @@ def apply_qt(s: Spec, m: dict) -> list[str]:
 
     if s.o.get("kdeColors", True):
         apply_kde(s, m)
+        notify_kde()
         done.append("kde")
     return done
 
@@ -1013,7 +1062,7 @@ def apply_gtk(s: Spec, m: dict) -> list[str]:
 
     # gsettings drives libadwaita + the xdg portal (color-scheme is what Firefox/Chromium follow)
     iface = "org.gnome.desktop.interface"
-    gsettings(iface, "color-scheme", "prefer-dark" if s.dark else "default")
+    gsettings(iface, "color-scheme", "prefer-dark" if s.dark else "prefer-light")
     if not gtk_theme:
         adw3 = "adw-gtk3-dark" if s.dark else "adw-gtk3"
         if adw3 in gtk_themes():
@@ -2073,6 +2122,21 @@ def hdr_icc_signal(f):
     return False
 
 
+def check_icc_file(profile: str, hdr: bool = False):
+    path = Path(profile).expanduser()
+    if not path.is_absolute() or not path.is_file() or any(ord(c) < 32 for c in profile):
+        die("Select an existing ICC profile.")
+    try:
+        with path.open("rb") as f:
+            header = f.read(128)
+            if hdr and not hdr_icc_signal(f):
+                die("HDR requires a full-range RGB PQ profile with a cICP tag.")
+    except OSError as e:
+        die(str(e))
+    if header[36:40] != b"acsp" or header[12:20] != b"mntrRGB ":
+        die("Select an RGB ICC profile.")
+
+
 def cmd_display(args: list[str]) -> int:
     wm = wm_backend() if "--from" not in args and args[:1] != ["commands"] else None
     if wm:
@@ -2113,18 +2177,7 @@ def cmd_display(args: list[str]) -> int:
             if profile == "auto":
                 die("HDR requires an explicit PQ profile.")
         if profile not in ("off", "auto"):
-            path = Path(profile).expanduser()
-            if not path.is_absolute() or not path.is_file() or any(ord(c) < 32 for c in profile):
-                die("Select an existing ICC profile.")
-            try:
-                with path.open("rb") as f:
-                    header = f.read(128)
-                    if sub == "hdr-icc" and not hdr_icc_signal(f):
-                        die("HDR requires a full-range RGB PQ profile with a cICP tag.")
-            except OSError as e:
-                die(str(e))
-            if header[36:40] != b"acsp" or header[12:20] != b"mntrRGB ":
-                die("Select an RGB ICC profile.")
+            check_icc_file(profile, sub == "hdr-icc")
         return display_save([], icc=(name, profile, sub))
     if sub == "hdr":
         if not niri or len(args) not in (3, 4) or args[2] not in ("off", "auto", "on"):
@@ -9629,6 +9682,9 @@ PORTAL_IFACES = {
     "Screenshot": "org.freedesktop.impl.portal.Screenshot",
     "FileChooser": "org.freedesktop.impl.portal.FileChooser",
 }
+# What else a capture backend does that no other one can on its compositor. Our file replaces
+# the packaged one, which finds these through its default.
+PORTAL_EXTRAS = {"umbriel": ("GlobalShortcuts", "InputCapture")}
 # How well each backend's screen capture works on niri.
 PORTAL_NIRI = {
     "gnome": ("works", "screens and single windows (needs GNOME libraries)"),
@@ -9642,6 +9698,8 @@ PORTAL_NIRI = {
 if compositor() in ("umbriel", "sway", "mango"):
     PORTAL_NIRI["gnome"] = ("no", "its screen capture needs niri or GNOME; its file chooser is fine")
     PORTAL_NIRI[CAPTURE_PORTALS[compositor()]] = ("works", f"screen sharing on {compositor().capitalize()}")
+if compositor() == "niri":
+    PORTAL_NIRI["kde"] = ("no", "not offered on niri: use the GNOME or GTK file picker")
 PORTAL_PACKAGES = {"gnome": "xdg-desktop-portal-gnome", "hyprland": "xdg-desktop-portal-hyprland",
                    "kde": "xdg-desktop-portal-kde",
                    "umbriel": "xdg-desktop-portal-umbriel", "wlr": "xdg-desktop-portal-wlr",
@@ -9670,21 +9728,25 @@ def read_portal_conf(path: Path) -> dict:
     cp = read_index(path) if path.is_file() else configparser.RawConfigParser()
     if not cp.has_section("preferred"):
         return {}
-    out = {}
+    out, names = {}, {p["name"] for p in installed_portals()}
     for k, v in cp.items("preferred"):
-        out["default" if k == "default" else k.rsplit(".", 1)[-1]] = v.split(";")[0].strip()
+        # a list is tried in order, so what's in use is the first one that is installed
+        listed = [n.strip() for n in v.split(";") if n.strip()]
+        out["default" if k == "default" else k.rsplit(".", 1)[-1]] = next((n for n in listed if n in names), (listed or [""])[0])
     return out
 
 
 def effective_portals() -> dict:
     """User config if present, else the one the current desktop ships."""
-    if PORTAL_CONF.is_file():
-        return {"source": str(PORTAL_CONF), **read_portal_conf(PORTAL_CONF)}
-    for d in data_dirs():
-        f = d / "xdg-desktop-portal" / PORTAL_CONF.name
-        if f.is_file():
-            return {"source": str(f), **read_portal_conf(f)}
-    return {"source": ""}
+    packaged = (d / "xdg-desktop-portal" / PORTAL_CONF.name for d in data_dirs())
+    f = next((f for f in (PORTAL_CONF, *packaged) if f.is_file()), None)
+    if not f:
+        return {"source": ""}
+    conf = read_portal_conf(f)
+    # Umbriel's and niri's packaged files name their capture backend only as the default
+    if conf.get("default") == CAPTURE_PORTALS[compositor()]:
+        conf = {"ScreenCast": conf["default"], "Screenshot": conf["default"], **conf}
+    return {"source": str(f), **conf}
 
 
 def portals_diagnose() -> int:
@@ -9725,7 +9787,8 @@ def portals_diagnose() -> int:
 
 PORTAL_UNITS = {"wlr": "xdg-desktop-portal-wlr.service", "gnome": "xdg-desktop-portal-gnome.service",
                 "gtk": "xdg-desktop-portal-gtk.service", "kde": "plasma-xdg-desktop-portal-kde.service",
-                "hyprland": "xdg-desktop-portal-hyprland.service", "cosmic": "xdg-desktop-portal-cosmic.service"}
+                "hyprland": "xdg-desktop-portal-hyprland.service", "umbriel": "xdg-desktop-portal-umbriel.service",
+                "cosmic": "xdg-desktop-portal-cosmic.service"}
 
 
 def portals_restart(conf: dict) -> bool:
@@ -9740,7 +9803,7 @@ def portals_restart(conf: dict) -> bool:
     # the session's display, so freshly started backends find the compositor
     sync_launch_environment()
     wanted = {v for k, v in conf.items() if v}
-    capture = {"wlr", "gnome", "hyprland"}
+    capture = set(CAPTURE_PORTALS.values())
     sysd("stop", "xdg-desktop-portal.service")
     for name in capture - wanted:
         sysd("stop", PORTAL_UNITS[name])
@@ -9819,8 +9882,11 @@ def cmd_portals(args: list[str]) -> int:
         return 0
     if sub == "get":
         cur = effective_portals()
-        env = kdl_block(NIRI_CONFIG.read_text(), "environment") if NIRI_CONFIG.is_file() else None
-        gtk_portal = bool(env) and "GTK_USE_PORTAL" in block_line_values(NIRI_CONFIG.read_text(), env, ("GTK_USE_PORTAL",))
+        if wm := wm_backend():
+            gtk_portal = bool(wm.state().get("gtkPortal"))
+        else:
+            env = kdl_block(NIRI_CONFIG.read_text(), "environment") if NIRI_CONFIG.is_file() else None
+            gtk_portal = bool(env) and "GTK_USE_PORTAL" in block_line_values(NIRI_CONFIG.read_text(), env, ("GTK_USE_PORTAL",))
         print(json.dumps({
             "gtkUsePortal": gtk_portal,
             "installed": installed_portals(),
@@ -9839,6 +9905,8 @@ def cmd_portals(args: list[str]) -> int:
             if selected and selected != required_capture:
                 die(f"{feature} must use the {required_capture} portal on {compositor()}")
             spec[feature] = required_capture
+        if compositor() == "niri" and "kde" in (spec.get("FileChooser"), spec.get("default")):
+            die("the KDE file picker isn't supported on niri; use gnome or gtk")
 
         def put(path: Path, content: str):
             # separate from the app-theming manifest; keep a one-time copy of the user's file
@@ -9857,14 +9925,22 @@ def cmd_portals(args: list[str]) -> int:
         for key, iface in PORTAL_IFACES.items():
             # keys not mentioned keep their current setting
             v = (spec[key] if key in spec else previous.get(key, "")) or ""
+            if v == "kde" and compositor() == "niri":
+                v = ""                  # chosen before niri stopped offering it
             if v:
                 if installed and v not in installed:
                     die(f"the {v} portal isn't installed ({PORTAL_PACKAGES.get(v, 'xdg-desktop-portal-' + v)})")
                 lines.append(f"{iface}={v}")
+        lines += [f"org.freedesktop.impl.portal.{name}={required_capture}" for name in PORTAL_EXTRAS.get(required_capture, ())]
+
+        # optional: route every GTK app's file dialogs through the portal (the compositor's environment).
+        # Before anything is written: a compositor may reject its new config.
+        wm, on = wm_backend(), bool(spec.get("gtkUsePortal"))
+        if wm and "gtkUsePortal" in spec and on != bool(wm.state().get("gtkPortal")):
+            wm_guard(lambda: wm.update(gtkPortal=on))
         put(PORTAL_CONF, "\n".join(lines) + "\n")
 
-        # optional: route every GTK app's file dialogs through the portal (niri environment)
-        if "gtkUsePortal" in spec and NIRI_CONFIG.is_file():
+        if not wm and "gtkUsePortal" in spec and NIRI_CONFIG.is_file():
             text = NIRI_CONFIG.read_text()
             if kdl_block(text, "environment") is None:
                 text = text.rstrip("\n") + "\n\nenvironment {\n}\n"
@@ -11700,6 +11776,13 @@ WM_SHELL_ACTIONS = {
 }
 WM_ENV = {"QT_QPA_PLATFORMTHEME": "qt6ct", "ELECTRON_OZONE_PLATFORM_HINT": "auto",
           "SDL_VIDEO_DRIVER": "wayland", "SDL_VIDEODRIVER": "wayland"}
+
+
+def wm_env(st: dict) -> dict:
+    """The session's environment; with gtkPortal, regular GTK apps use the portal's file picker."""
+    return {**WM_ENV, **({"GTK_USE_PORTAL": "1", "GDK_DEBUG": "portals"} if st.get("gtkPortal") else {})}
+
+
 WM_VALUE_FLAGS = ("--id", "--window-id", "--workspace-id", "--output", "--focus", "-x", "-y")
 # the shell's surfaces that get blur (not the wallpaper, desktop, frame or invisible edges)
 WM_BLUR_LAYERS = ("^flamenco-(bar|dock|osd|notifications|notification-shade|power|switcher|wallpapers|widgets|"
@@ -12048,9 +12131,23 @@ class Umbriel(WM):
         "switch-preset-window-height": "window-cycle-secondary-extent",
         "toggle-keyboard-shortcuts-inhibit": "shortcuts-inhibit-toggle",
         "power-off-monitors": "dpms-off", "power-on-monitors": "dpms-on", "quit": "session-quit",
-        **{f"focus-monitor-{d}": f"output-focus-{d}" for d in ("left", "right", "up", "down")},
+        "open-overview": "overview-open", "close-overview": "overview-close", "center-window": "window-center",
+        "toggle-windowed-fullscreen": "window-toggle-windowed-fullscreen",
+        "consume-window-into-column": "window-consume-from-right",
+        "swap-window-left": "window-swap-left", "swap-window-right": "window-swap-right",
+        "switch-preset-column-width-back": "window-cycle-primary-extent-back",
+        "switch-preset-window-height-back": "window-cycle-secondary-extent-back",
+        "focus-column-or-monitor-left": "window-focus-or-output-left",
+        "focus-column-or-monitor-right": "window-focus-or-output-right",
+        "move-column-left-or-to-monitor-left": "window-move-or-output-left",
+        "move-column-right-or-to-monitor-right": "window-move-or-output-right",
+        **{f"focus-window-or-monitor-{d}": f"window-focus-or-output-{d}" for d in ("up", "down")},
+        **{f"focus-window-or-workspace-{d}": f"window-focus-or-workspace-{d}" for d in ("up", "down")},
+        **{f"move-window-{d}-or-to-workspace-{d}": f"window-move-or-workspace-{d}" for d in ("up", "down")},
         **{f"move-column-to-monitor-{d}": f"column-move-to-output-{d}" for d in ("left", "right", "up", "down")},
-        **{f"move-window-to-monitor-{d}": f"window-move-to-output-{d}" for d in ("left", "right", "up", "down")},
+        **{f"{niri}-{d}": f"{own}-{d}" for d in ("left", "right", "up", "down", "next", "previous") for niri, own in (
+            ("focus-monitor", "output-focus"), ("move-window-to-monitor", "window-move-to-output"),
+            ("move-workspace-to-monitor", "workspace-move-to-output"))},
     }
     # actions that take the window they're for; the others act on the focused one
     TARGETED = ("window-close", "window-toggle-floating")
@@ -12121,9 +12218,9 @@ class Umbriel(WM):
                 raise WMError("no focused output")
             pos = [f"{sign}{100 * amount / size:.3f}%"]
         elif name == "switch-layout" and pos[:1] == ["prev"]:
-            layouts = self.ask("keyboard-layouts")
-            n = len(layouts["names"])
-            self.act("keyboard-layout-set", index=(layouts["current_index"] - 1) % n + 1)
+            # Umbriel 1.1 can only go forward, and wraps around
+            for _ in self.ask("keyboard-layouts")["names"][1:]:
+                self.act("keyboard-layout-next")
             return
         super().run_native(name, pos, win)
 
@@ -12159,14 +12256,21 @@ class Umbriel(WM):
     def focus_window(self, win):
         self.act("window-focus", window=win)
 
+    def workspace(self, ident: str) -> dict:
+        ws = next((w for w in self.ask("workspaces") if w["id"] == ident), None)
+        if not ws or not ws.get("output"):
+            raise WMError("that workspace is gone")
+        return ws
+
     def focus_workspace(self, ident, output, idx):
-        self.ask("workspace-activate", args=[ident, output])
+        # workspace-activate would take the id, but Umbriel 1.1 doesn't have it
+        ws = self.workspace(ident)
+        if not ws["focused"]:               # with back_and_forth, switching to it again would leave it
+            self.act("workspace-switch", workspace=ws["index"], output=ws["output"])
 
     def move_to_workspace(self, win, ident, output, ref):
         if ident:
-            ws = next((w for w in self.ask("workspaces") if w["id"] == ident), None)
-            if not ws or not ws.get("output"):
-                raise WMError("that workspace is gone")
+            ws = self.workspace(ident)
             fields = {"workspace": ws["index"], "output": ws["output"]}
         else:
             fields = {"workspace": int(ref) if ref.isdigit() else ref}
@@ -12234,6 +12338,10 @@ class Umbriel(WM):
     # displays
     def outputs(self):
         saved = self.state().get("outputs") or {}
+        try:
+            profiles = {c["name"]: c["color_profile"] for c in self.ask("color")["outputs"]}
+        except (WMError, KeyError, TypeError):
+            profiles = {}
         out = []
         for o in self.ask("outputs"):
             modes = wm_mode_list(o.get("modes"), "refresh_mhz")
@@ -12250,6 +12358,8 @@ class Umbriel(WM):
             if item["hdrSupported"]:
                 item["hdrMode"] = saved.get(o["name"], {}).get("hdr", "off")
                 item["referenceLuminance"] = saved.get(o["name"], {}).get("sdrWhite", 203)
+            if item["physical"] and o["name"] in profiles:
+                item["iccProfile"] = {"none": "off"}.get(profiles[o["name"]], profiles[o["name"]])
             out.append(item)
         return out
 
@@ -12272,7 +12382,29 @@ class Umbriel(WM):
             f["hdr"] = toml_str(o["hdr"])
         if o.get("sdrWhite"):
             f["sdr_white"] = repr(float(max(80, min(1000, o["sdrWhite"]))))
+        if o.get("icc"):
+            # without the gamut, a profile changes nothing for apps that aren't color managed
+            f["color_profile"], f["sdr_gamut"] = toml_str(o["icc"]), '"srgb"'
         return f
+
+    def set_icc(self, name: str, profile: str, saved: dict):
+        """Use a color profile ("off", "edid" or a file) on a display; back to the old one if Umbriel can't."""
+        import time
+        entry = {k: v for k, v in saved.get(name, {}).items() if k != "icc"}
+        before = self.state().get("outputs") or {}
+        self.update(outputs={**saved, name: {**entry, **({"icc": profile} if profile != "off" else {})}})
+        want = "none" if profile == "off" else profile
+        for _ in range(20):
+            got = next((c for c in self.ask("color")["outputs"] if c["name"] == name), {})
+            if got.get("color_profile") == want:
+                break
+            time.sleep(0.1)
+        else:
+            self.update(outputs=before)
+            raise WMError(f"{self.config} sets another color_profile for {name}, which wins")
+        if got.get("color_profile_resolved") != want:
+            self.update(outputs=before)
+            raise WMError(f"{name} doesn't describe its colors" if want == "edid" else "Umbriel can't use this profile")
 
     def apply_outputs(self, spec):
         # Runtime overrides, held in memory only: a mode that turns out not to work is gone
@@ -12300,7 +12432,7 @@ class Umbriel(WM):
         out = ["", "[general]", 'autostart = ["flamenco run"]', f"show_cheatsheet = {b(not w['skipHotkeyOverlay'])}"]
         if st.get("primary"):
             out.append(f"xwayland_primary_output = {toml_str(st['primary'])}")
-        out += ["", "[environment]", *[f"{k} = {toml_str(v)}" for k, v in WM_ENV.items()],
+        out += ["", "[environment]", *[f"{k} = {toml_str(v)}" for k, v in wm_env(st).items()],
                 "", "[layout]", 'mode = "scrolling"', f"gap = {w['gaps']}",
                 "", "[layout.struts]", f"left = {w['struts']}", f"right = {w['struts']}",
                 "", "[layout.scrolling]", f"center_focused = {toml_str(self.LAYOUTS[w['centerColumn']])}"]
@@ -12359,15 +12491,25 @@ class Umbriel(WM):
         out += ["", "[keybinds]"]
         if st.get("superKey"):
             out.append('"Mod" = "spawn flamenco ipc superKey tap"')
-        for bind in self.binds(st):
+        # "Super" and "Mod" are different keys to Umbriel, whose own bindings all use "Mod"
+        chord = lambda key: re.sub(r"(?i)(^|\+)super(?=\+)", r"\1Mod", key)
+        binds = self.binds(st)
+        # Its bindings stay unless the key does something else, and 1.1 has no way to remove one.
+        off = [sc["key"].strip() for sc in st.get("shortcuts") or [] if sc.get("type") == "none"]
+        if wm_bind_key("Mod+Escape") not in {wm_bind_key(k) for k in [*off, *(b["key"] for b in binds)]}:
+            off.append("Mod+Escape")        # quits the session
+        out += [f'{toml_str(chord(key))} = "spawn true"' for key in off]
+        for bind in binds:
             native = bind.get("native")
             fields = [f"action = {toml_str(native or 'spawn ' + self.command(bind['exec']))}"]
             if bind.get("locked"):
                 fields.append("allow_when_locked = true")
             if bind.get("once") or (not native and not bind["key"].startswith("XF86")):
                 fields.append("repeat = false")
-            out.append(f"{toml_str(bind['key'])} = {{ {', '.join(fields)} }}")
+            out.append(f"{toml_str(chord(bind['key']))} = {{ {', '.join(fields)} }}")
         wheel = self.wheel(st)
+        if not wheel:
+            out += ['"Mod+WheelDown" = "spawn true"', '"Mod+WheelUp" = "spawn true"']
         for key, action in (("WheelDown", wheel and wheel[0]), ("WheelUp", wheel and wheel[1]),
                             ("Ctrl+WheelDown", "move-column-to-workspace-down"), ("Ctrl+WheelUp", "move-column-to-workspace-up"),
                             ("Shift+WheelDown", "focus-column-right"), ("Shift+WheelUp", "focus-column-left"),
@@ -12670,7 +12812,7 @@ class Sway(WM):
         active, inactive = ((w["borderActiveColor"] or w["activeColor"], w["borderInactiveColor"] or w["inactiveColor"])
                             if w["border"] else (w["activeColor"], w["inactiveColor"]))
         # Sway has no environment section: hand these to what the session starts
-        env = " ".join(f"{k}={v}" for k, v in WM_ENV.items())
+        env = " ".join(f"{k}={v}" for k, v in wm_env(st).items())
         out = ["", f"exec {env} flamenco run",
                "", f"gaps inner {w['gaps']}", "gaps outer 0"]
         if w["struts"]:
@@ -13003,7 +13145,7 @@ class Mango(WM):
                             if w["border"] else (w["activeColor"], w["inactiveColor"]))
         color = lambda c: "0x" + (c.lstrip("#") + "ff")[:8]
         safe = lambda v: re.sub(r"[\x00-\x1f\x7f]", "", str(v)).strip()
-        out = ["", "exec_once=flamenco run", *[f"env={k},{v}" for k, v in WM_ENV.items()],
+        out = ["", "exec_once=flamenco run", *[f"env={k},{v}" for k, v in wm_env(st).items()],
                "", f"gap_inner_horizontal={w['gaps']}", f"gap_inner_vertical={w['gaps']}",
                f"gap_outer_horizontal={w['gaps']}", f"gap_outer_vertical={w['gaps']}", f"border_px={ring}",
                f"border_radius={w['cornerRadius']}", f"focus_color={color(active)}", f"border_color={color(inactive)}",
@@ -13128,6 +13270,15 @@ def wm_seed() -> dict:
           "workspaceScroll": workspace_scroll_norm(spaces)}
     if saved.get("pointer"):
         st["pointer"] = pointer_norm(saved["pointer"])
+    # set up from inside niri or Hyprland: the displays stay as they are now
+    listing = {"NIRI_SOCKET": display_list, "HYPRLAND_INSTANCE_SIGNATURE": hypr_display_list}.get(
+        COMPOSITOR_ENV.get(compositor(), ""))
+    if listing and os.environ.get(COMPOSITOR_ENV[compositor()]):
+        try:
+            st["outputs"] = WM().output_spec({}, [
+                {**o, "mode": o["current"], "vrr": o["vrrEnabled"] if o["vrrSupported"] else None} for o in listing()])
+        except (SystemExit, OSError, ValueError, KeyError, subprocess.SubprocessError):
+            print("note: couldn't read the current displays; set them in Settings → Displays", file=sys.stderr)
     return st
 
 
@@ -13276,6 +13427,15 @@ def wm_display(wm: WM, args: list[str]) -> int:
                 die("Invalid SDR reference luminance")
             entry["sdrWhite"] = int(args[3])
         wm.update(outputs={**saved, args[1]: entry})
+        return 0
+    if sub == "icc" and wm.name == "umbriel":
+        if len(args) != 3:
+            die("usage: flamenco display icc OUTPUT off|edid|PATH")
+        if not any(o["name"] == args[1] and "iccProfile" in o for o in wm.outputs()):
+            die("Select a connected physical output.")
+        if args[2] not in ("off", "edid"):
+            check_icc_file(args[2])
+        wm.set_icc(args[1], args[2], with_live(args[1]))
         return 0
     if sub in ("apply", "save") and "--json" in args[:-1]:
         spec = json.loads(args[args.index("--json") + 1])
@@ -13490,6 +13650,7 @@ def cmd_apps_theme(args: list[str]) -> int:
     except json.JSONDecodeError as e:
         die(f"invalid theme JSON: {e}")
 
+    match_mode(spec)
     m = load_manifest()
     done = apply_cursor_tint(spec)          # first: the cursor theme may become its tinted copy
     try:
@@ -13946,7 +14107,10 @@ def doctor_checks() -> list[dict]:
     # ── core ──
     add("Core", "Quickshell", "Runs the shell", have("qs", "quickshell"), "quickshell", True)
     wm = wm_backend()
-    if not wm:
+    if not session_socket():
+        add("Core", "Compositor", "Umbriel (recommended), niri, Hyprland, Sway or Mango",
+            have("umbriel", "niri", "Hyprland", "sway", "mango"), "umbriel", True)
+    elif not wm and compositor() == "niri":
         add("Core", "niri", "Compositor", have("niri"), "niri", True)
     add("Core", "Icon font", "Material Symbols (bundled)",
         (shell_dir() / "assets/fonts/MaterialSymbolsRounded.ttf").is_file() or font_installed("Material Symbols Rounded"), "", True)
@@ -14021,7 +14185,7 @@ def doctor_checks() -> list[dict]:
             vendors.append((card / "device/vendor").read_text().strip())
         except OSError:
             pass
-    add("Session", "GPU render node", "niri needs /dev/dri/renderD* to draw anything",
+    add("Session", "GPU render node", "the compositor needs /dev/dri/renderD* to draw anything",
         any(Path("/dev/dri").glob("renderD*")) if Path("/dev/dri").is_dir() else False, "mesa", True)
     if "0x1af4" in vendors:   # Red Hat / virtio: a virtual machine GPU
         # virtio-gpu feature bit 0 is VIRTIO_GPU_F_VIRGL (3D); the sysfs file is one char per bit
@@ -14032,10 +14196,10 @@ def doctor_checks() -> list[dict]:
                     virgl = virgl or f.read_text().strip()[:1] == "1"
                 except OSError:
                     pass
-        add("Session", "VM 3D acceleration", "virtio GPU: niri needs 3D acceleration (virgl) to draw from the login screen",
+        add("Session", "VM 3D acceleration", "virtio GPU: the compositor needs 3D acceleration (virgl) to draw from the login screen",
             virgl, "", True,
             hint="enable 3D acceleration for the VM (QEMU/virt-manager: Video VirtIO + 'OpenGL' on the SPICE/egl-headless display; "
-                 "VirtualBox: VMSVGA + 3D). Without it niri shows a black screen when started from the login manager.")
+                 "VirtualBox: VMSVGA + 3D). Without it the compositor can show a black screen when started from the login manager.")
 
     # ── features ──
     add("Features", "NetworkManager", "Wi-Fi, Ethernet and VPN", have("nmcli"), "networkmanager")
@@ -14065,7 +14229,8 @@ def doctor_checks() -> list[dict]:
     add("Features", "Flatpak", "Settings → Flatpak permissions", have("flatpak"), "flatpak")
     add("Features", "pciutils", "the graphics card in Settings → About", have("lspci"), "pciutils")
     add("Features", "File chooser portal", "Browse buttons (wallpaper folder, images)",
-        bool({p["name"] for p in installed_portals()} & {"gtk", "gnome", "kde"}), "xdg-desktop-portal-gtk")
+        bool({p["name"] for p in installed_portals()} & ({"gtk", "gnome"} if compositor() == "niri" else {"gtk", "gnome", "kde"})),
+        "xdg-desktop-portal-gtk")
     gi_ok = False
     try:
         import importlib.util

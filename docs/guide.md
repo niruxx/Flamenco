@@ -10,7 +10,7 @@
 
 ### 1. Install dependencies
 
-**Required:** `quickshell` (developed against 0.3.2 with Qt 6.12; 0.2 or newer should work), a compositor (`niri`, `Hyprland`, or one of [Umbriel, Sway and Mango](#umbriel-sway-mango)), `python3`. The *Material Symbols Rounded* icon font (Apache-2.0) and the default fonts, *Google Sans Flex* and *Google Sans Code* (OFL-1.1), are bundled in `shell/assets/fonts/`, so you don't need to install them. The Arch package also installs the Google Sans fonts into `/usr/share/fonts`, so GTK apps, Flatpaks and the login screen can use them too.
+**Required:** `quickshell` (developed against 0.3.2 with Qt 6.12; 0.2 or newer should work), a compositor ([Umbriel](#umbriel-sway-mango) is recommended; `niri`, `Hyprland`, Sway and Mango also work), `python3`. The *Material Symbols Rounded* icon font (Apache-2.0) and the default fonts, *Google Sans Flex* and *Google Sans Code* (OFL-1.1), are bundled in `shell/assets/fonts/`, so you don't need to install them. The Arch package also installs the Google Sans fonts into `/usr/share/fonts`, so GTK apps, Flatpaks and the login screen can use them too.
 
 **Optional** (each enables one feature):
 
@@ -34,7 +34,7 @@
 On Arch:
 
 ```sh
-paru -S quickshell niri python-pillow \
+paru -S quickshell umbriel xdg-desktop-portal-umbriel python-pillow \
         networkmanager brightnessctl matugen-bin cliphist wl-clipboard gammastep \
         adw-gtk-theme qt6-imageformats
 ```
@@ -60,6 +60,63 @@ Then check that everything is found:
 flamenco doctor
 ```
 
+<a id="umbriel-sway-mango"></a>
+
+### 3. Configure your compositor
+
+**Umbriel is Flamenco's primary compositor.** Using something else? Sway and Mango are set up the same way, below. For the others, skip to [niri](#niri), [Biri](#biri) or [Hyprland](#hyprland).
+
+> [!WARNING]
+> Sway and Mango support was written against their source code and tested with stand-in sockets, not in real sessions. Keep another session to log in to. Umbriel support is newer than niri's and targets Umbriel 1.1.
+
+```sh
+flamenco umbriel-config --print     # or sway-config, mango-config: show it without writing
+flamenco umbriel-config             # write it; your old config is kept as a .bak file
+```
+
+Then log out and start that compositor. The keys match the niri ones wherever the compositor has the same action. Run the command from inside niri or Hyprland to carry over your current display layout.
+
+Each compositor gets two files. The first is yours. The second is rewritten whenever you change a setting, so don't edit it:
+
+| | Your config | Written by Flamenco Settings |
+|---|---|---|
+| Umbriel | `~/.config/umbriel/config.toml` | `flamenco.toml` |
+| Sway | `~/.config/sway/config` | `flamenco.conf` |
+| Mango | `~/.config/mango/config.conf` | `flamenco.conf` |
+
+To keep a config you already have, add the line that loads Flamenco's file, then run the command. It leaves a config that already has the line alone:
+
+- **Umbriel:** `[include]` with `files = ["flamenco.toml"]`. Settings in your own file win.
+- **Sway:** `include flamenco.conf`. The later line wins, and a key bound twice makes Sway show a warning.
+- **Mango:** `source=./flamenco.conf`
+
+If the compositor's own config check rejects a change, nothing is written.
+
+**What works on each:**
+
+| | Umbriel | Sway | Mango |
+|---|---|---|---|
+| Workspaces, windows, layout indicator, app switcher | yes | yes | yes, 9 per screen |
+| Keyboard, pointer, cursor, gaps, borders, window rules | yes | yes | yes |
+| Displays | yes, with HDR and ICC profiles | yes | yes, needs `wlr-randr` |
+| Overview | yes | no | yes |
+| Overview hot corners | its own | no | drawn by Flamenco |
+| Rounded corners, shadows, blur behind the shell | yes | no | yes |
+| Column width and centering | yes | no | yes |
+| Hiding a window from screen sharing (window rules) | yes | no | yes |
+| Virtual displays | yes | no | no |
+| Screen sharing | `xdg-desktop-portal-umbriel` | `xdg-desktop-portal-wlr` | `xdg-desktop-portal-wlr` |
+
+- **Screenshots** use `grim` and `slurp`, and the color picker uses `hyprpicker`.
+- **Remote Play for all apps**, gradients on borders and choosing a display for new apps need niri.
+- **Tapping Super** to open the launcher is built in on Umbriel. Sway and Mango need the `input` group (`flamenco doctor` shows how).
+- **Umbriel's own key bindings** stay active on keys Flamenco doesn't use. **Disable key** in Settings → Keyboard turns one off. Flamenco turns off `Mod+Escape`, which quits the session, when you don't assign it.
+- **Keyboard layouts on Mango:** Mango only reports the layout in use, so the others are listed by code.
+- **Scroll** is treated as Sway, and hasn't been tested.
+- **labwc** isn't supported: it has no interface for reading windows and workspaces.
+
+<a id="biri"></a>
+
 ### Biri
 
 With [Biri](https://github.com/barrulus/biri) installed, choose **Flamenco (Biri)** in Flamenco Greeter. The ordinary niri entry keeps its existing configuration. Other login managers can run `flamenco biri session` as the session command. Starting another session from a desktop terminal is unnecessary.
@@ -78,9 +135,9 @@ On HDR-capable Biri builds, **Devices → Color profiles** shows **HDR10 (PQ)** 
 
 `flamenco biri status` checks the running compositor. Builds lacking the floating-window visibility action omit that control. Outside the dedicated profile only runtime actions are offered. Biri preferences stay in its own KDL file. General Flamenco preferences such as the wallpaper remain shared.
 
-### 3. Configure niri
+<a id="niri"></a>
 
-Using Hyprland? [Skip to Hyprland setup](#hyprland). Umbriel, Sway or Mango? [Skip to their setup](#umbriel-sway-mango).
+### Configure niri
 
 Preview the configuration first.
 
@@ -175,58 +232,6 @@ The parts Flamenco Settings manages live in separate files:
 - **Settings → Displays and the cursor theme** write their files and reload Hyprland.
 - **Screen sharing** uses `hyprland-portals.conf`.
 - **`flamenco doctor`** shows Hyprland checks.
-
-<a id="umbriel-sway-mango"></a>
-
-### Configure Umbriel, Sway or Mango
-
-> [!WARNING]
-> Support for these three is new. It was written against their source code and tested with stand-in sockets, not in real sessions. Keep another session to log in to.
-
-```sh
-flamenco umbriel-config --print     # or sway-config, mango-config: show it without writing
-flamenco umbriel-config             # write it; your old config is kept as a .bak file
-```
-
-Then log out and start that compositor. The keys match the niri ones wherever the compositor has the same action.
-
-Each compositor gets two files. The first is yours. The second is rewritten whenever you change a setting, so don't edit it:
-
-| | Your config | Written by Flamenco Settings |
-|---|---|---|
-| Umbriel | `~/.config/umbriel/config.toml` | `flamenco.toml` |
-| Sway | `~/.config/sway/config` | `flamenco.conf` |
-| Mango | `~/.config/mango/config.conf` | `flamenco.conf` |
-
-To keep a config you already have, add the line that loads Flamenco's file, then run the command. It leaves a config that already has the line alone:
-
-- **Umbriel:** `[include]` with `files = ["flamenco.toml"]`. Settings in your own file win.
-- **Sway:** `include flamenco.conf`. The later line wins, and a key bound twice makes Sway show a warning.
-- **Mango:** `source=./flamenco.conf`
-
-If the compositor's own config check rejects a change, nothing is written.
-
-**What works on each:**
-
-| | Umbriel | Sway | Mango |
-|---|---|---|---|
-| Workspaces, windows, layout indicator, app switcher | yes | yes | yes, 9 per screen |
-| Keyboard, pointer, cursor, gaps, borders, window rules | yes | yes | yes |
-| Displays | yes, with HDR | yes | yes, needs `wlr-randr` |
-| Overview | yes | no | yes |
-| Overview hot corners | its own | no | drawn by Flamenco |
-| Rounded corners, shadows, blur behind the shell | yes | no | yes |
-| Column width and centering | yes | no | yes |
-| Hiding a window from screen sharing (window rules) | yes | no | yes |
-| Virtual displays | yes | no | no |
-| Screen sharing | `xdg-desktop-portal-umbriel` | `xdg-desktop-portal-wlr` | `xdg-desktop-portal-wlr` |
-
-- **Screenshots** use `grim` and `slurp`, and the color picker uses `hyprpicker`.
-- **Remote Play for all apps**, gradients on borders and choosing a display for new apps need niri.
-- **Tapping Super** to open the launcher is built in on Umbriel. Sway and Mango need the `input` group (`flamenco doctor` shows how).
-- **Keyboard layouts on Mango:** Mango only reports the layout in use, so the others are listed by code.
-- **Scroll** is treated as Sway, and hasn't been tested.
-- **labwc** isn't supported: it has no interface for reading windows and workspaces.
 
 <p align="right"><a href="#top">⬆️ Back to top</a></p>
 
@@ -702,21 +707,25 @@ New Hyprland configs let apps bring a window forward when they request activatio
 
 ### Screen sharing
 
-Apps share your screen and take portal screenshots through **xdg-desktop-portal**. Flamenco selects the compositor's supported backend: GNOME on niri, Hyprland's native portal on Hyprland, and the ones below elsewhere.
+Apps share your screen and take portal screenshots through **xdg-desktop-portal**. Flamenco selects the compositor's supported backend.
 
 | Compositor | Screen sharing and screenshots |
 |---|---|
+| Umbriel | `xdg-desktop-portal-umbriel` (screens and windows) |
 | niri | `xdg-desktop-portal-gnome` (screens and single windows) |
 | Hyprland | `xdg-desktop-portal-hyprland` (screens and windows) |
-| Umbriel | `xdg-desktop-portal-umbriel` (screens and windows) |
 | Sway, Mango | `xdg-desktop-portal-wlr` |
 
-The settings page only offers the matching screen-sharing backend for the active compositor. It can install that backend if needed. The **File picker** remains separate: choose GNOME, KDE, or **Same as screen sharing**.
+The settings page only offers the matching screen-sharing backend for the active compositor. It can install that backend if needed. The **File picker** remains separate:
+- **niri:** GNOME, or **Same as screen sharing**. KDE's picker isn't offered.
+- **Umbriel:** GTK, GNOME or KDE. Umbriel's own portal shares screens but has no file picker.
+- **Hyprland, Sway and Mango:** GNOME, KDE, or **Same as screen sharing**.
+
 - **Which apps follow it:** apps that use the portal do: Flatpaks, Firefox, Chromium and Electron apps.
 - **All GTK apps:** turn on **Use it in every GTK app** to route regular GTK apps through it too. This sets `GTK_USE_PORTAL` and `GDK_DEBUG=portals` in the compositor's environment, and takes effect at your next login.
 - **Qt apps** keep their own dialog, so qt6ct theming keeps working.
 
-**Settings → Screen sharing & files** writes the matching portal choice and can configure the file picker independently. GNOME and KDE remain valid file-picker choices; KDE screen capture is not offered.
+**Settings → Screen sharing & files** writes the matching portal choice and can configure the file picker independently. KDE screen capture is not offered on any compositor: it only works in Plasma.
 
 **Apply** writes `~/.config/xdg-desktop-portal/niri-portals.conf`, or the file named after your compositor, keeps a one-time copy of previous files in `~/.local/state/flamenco/backup/portals/`, and restarts the portal service. Apps that were already open may need a restart. From a terminal: `flamenco portals get` / `flamenco portals apply --json '{"ScreenCast":"gnome","Screenshot":"gnome","FileChooser":"gtk"}'` (use `hyprland` for both capture features on Hyprland).
 
@@ -837,6 +846,7 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
    - **Maximum bits per channel** limits the selected output to 6, 8, 10, 12, 14 or 16 bits. Choose **Driver default** and keep the change to remove the limit.
    - **VR headset (DRM lease)** immediately reserves the connector for VR apps on supported Niri builds. Keep another display enabled. Select the output marked **VR** and turn the switch off to release it.
    - **Color profiles → ICC profile** on ICC-capable Biri builds. Select a physical display and choose **Off**, **Automatic**, **sRGB Neutral**, **sRGB Warm**, **sRGB Night**, **sRGB Cool**, **sRGB Ice**, or **Choose file…** for an RGB `.icc` or `.icm` file. Neutral assumes an sRGB display. Warm reduces blue, and Night gives a stronger amber tint. Cool reduces red, and Ice gives a stronger blue tint. All four tinted presets also reduce green and can dim whites. For accurate color, use a profile measured for your display. Changes save immediately. Keep the file in place. Automatic searches `$XDG_DATA_HOME/icc` (normally `~/.local/share/icc`) for `Make Model Serial.icc`, then a connector name such as `DP-1.icc`, trying `.icm` after each `.icc`. If you add a file, switch Off and back to Automatic to refresh the match. HDR bypasses the SDR profile until SDR resumes.
+   - On Umbriel, **ICC profile** offers **Off**, **From display (EDID)**, the same presets and **Choose file…**. It also maps ordinary apps to the display's colors (`sdr_gamut = "srgb"`). Umbriel applies profiles in SDR only and has no rendering intent or HDR profile setting. Direct scanout is off for that display while a profile is in use. If Umbriel can't use the file, your previous choice is kept.
    - **Rendering intent** applies to both ICC profiles. Biri defaults to **Relative colorimetric**. You can also choose **Absolute colorimetric**, **Perceptual**, or **Saturation**. The effect depends on the profile’s color tables.
    - **HDR ICC profile** uses a separate RGB display profile measured in HDR mode. Enable HDR with **Auto** or **Always on** first, then choose a full-range PQ profile with a `cICP` tag. The bundled sRGB presets are for SDR only. Set the HDR profile to **Off** to remove calibration while keeping HDR enabled. Turning HDR off also removes the HDR profile setting. **Limited ICC support** lists controls unavailable with the current compositor or configuration.
    - HDR capability from the display’s CTA metadata. Under **Color profiles**, Hyprland offers automatic, SDR and wide-gamut presets, HDR and HDR with EDID primaries. In either HDR mode, adjust **SDR brightness in HDR** from 10% to 200% and click **Apply**. In a regular niri session running an HDR-capable Biri build, select Off, Auto or Always on here. Auto and Always on expose the SDR brightness slider in nits. Changes save immediately. Restart Biri after first enabling HDR. In the dedicated Flamenco Biri session, use **Biri → Devices** instead. Niri exposes a maximum bits-per-channel limit on supported versions. Raising that limit alone cannot enable HDR.
@@ -1102,7 +1112,12 @@ flamenco theme catppuccin       # switch palette
 flamenco theme dark             # or: light, toggle
 ```
 
-Dark mode can also be toggled from a control-center tile.
+Dark mode can also be toggled from a control-center tile, or at the top of **Settings → App Theming**. It's one setting wherever you change it, and GTK and Qt apps follow it:
+
+- **GTK 4 / libadwaita, browsers and Flatpaks** follow the system's dark or light preference right away.
+- **Qt apps** using `qt6ct` or `qt5ct` reload their colors about three seconds later. KDE apps on Plasma's own platform theme are told to reload too.
+- **Icon, GTK and Kvantum themes** switch to their dark or light variant when it's installed (`breeze` ↔ `breeze-dark`). Your choice in Settings stays the same.
+- **Open GTK apps** can keep some of the old palette colors until you restart them: GTK reads `gtk.css` only when an app starts.
 
 #### Qt and GTK apps
 
@@ -1359,7 +1374,7 @@ tools/gen-sounds.py          synthesizes the bundled sound theme in data/sounds/
 | **🔊 Sound** | **Audio visualizer** (cava), one look for the bar, the desktop widget and the dashboard: six styles (bars, mirror, wave, LED dots, radial, peaks with falling caps), five color themes (accent, palette, rainbow, fire, plain), four animations (smooth, snappy, bouncy, gravity), detail and frame rate, with a live preview; and **big on the desktop**: a band across the screen under your windows (bottom, middle or top, its height and opacity) while something plays. Pick an installed sound theme (shared with GTK, GNOME and KDE apps), notification, volume and brightness sounds, output/input devices |
 | **🔑 Keyring** | Choose GNOME Keyring or KDE Wallet for app passwords. Shows what's running and whether it unlocks at login |
 | **🛡️ Firewall** | Detects ufw or firewalld: turn it on/off, default policies or zones, add/remove ports, services and rules (applied with one sudo prompt) |
-| **🖥️ Screen sharing** | Uses GNOME screen sharing on niri and Hyprland's native portal on Hyprland. GNOME and KDE remain available as file-picker choices |
+| **🖥️ Screen sharing** | Uses GNOME screen sharing on niri, and Hyprland's and Umbriel's own portals there. Pick the file picker separately: GNOME, or KDE everywhere but niri |
 | **🖨️ Printers** | CUPS: start and enable the service, set the default printer, print test pages, manage the queue |
 | **🕒 Date & Time** | Time zone (search, or **automatic**: follows where you are), keeping the clock synced (systemd-timesyncd) with your distribution's time servers or your own (host names or IPs), setting the time by hand, 24-hour time. System changes ask for your password in a terminal; automatic time zone sets up a polkit rule once so administrators can change just the time zone without one |
 | **🔋 Power** | Power profiles, sleep on/off, idle suspend (battery / plugged in), lock before sleep, lid actions (battery / plugged in / docked) and the power button |

@@ -64,7 +64,7 @@ def banner(p, mode):
 <text x="1039" y="33" font-size="16">86%</text>
 <text x="1100" y="34" font-size="20" font-weight="600">10:24</text>
 <text x="63" y="224" font-size="100" letter-spacing="-5" font-weight="700">Flamenco<tspan fill="{accent}">.</tspan></text>
-<text x="70" y="278" font-size="28" fill="{textDim}">Desktop shell for niri and Hyprland</text>
+<text x="70" y="278" font-size="28" fill="{textDim}">Desktop shell for Umbriel, niri and Hyprland</text>
 <rect x="762" y="78" width="404" height="292" rx="32" fill="{surface}" stroke="{border}"/>
 <text x="790" y="124" font-size="23" font-weight="600">Control Center</text>
 <g fill="none" stroke="{text}" stroke-width="2.5" stroke-linecap="round">
@@ -87,7 +87,7 @@ def banner(p, mode):
 <path fill="{onAccent}" d="M802 320h6l8-6v22l-8-6h-6Z"/>
 <path stroke="{onAccent}" stroke-width="2.5" fill="none" d="M820 320q5 5 0 10m4-14q9 9 0 18"/>
 </g>''')
-    return svg(1200, 400, "\n".join(parts).format(**p), "Flamenco Shell for niri and Hyprland")
+    return svg(1200, 400, "\n".join(parts).format(**p), "Flamenco Shell for Umbriel, niri and Hyprland")
 
 
 def palettes(names, labels, schemes, mode):

@@ -66,7 +66,7 @@ CompactPage {
         }
         ColumnLayout {
             FText { text: I18n.tr("Flamenco Shell"); font.pixelSize: Theme.fsXl; font.weight: Font.Bold }
-            FText { text: I18n.tr("A Quickshell desktop shell for niri, Hyprland, Umbriel, Sway and Mango") + (page.sys ? " · version " + page.sys.flamenco : ""); dim: true }
+            FText { text: I18n.tr("A Quickshell desktop shell for Umbriel, niri, Hyprland, Sway and Mango") + (page.sys ? " · version " + page.sys.flamenco : ""); dim: true }
             FText { text: I18n.tr("Config: ") + Paths.configDir; dim: true; font.pixelSize: Theme.fsSm; mono: true }
         }
     }

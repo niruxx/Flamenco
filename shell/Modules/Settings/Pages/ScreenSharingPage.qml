@@ -40,10 +40,15 @@ CompactPage {
         { value: "gnome", label: I18n.tr("GNOME"), pkg: "xdg-desktop-portal-gnome", icon: "select_window",
           note: I18n.tr("Whole screens and single windows, with GNOME's own picker. Pulls in some GNOME libraries.") }
     ]
-    readonly property var pickers: [
-        { value: "gnome", label: I18n.tr("GNOME"), pkg: "xdg-desktop-portal-gnome", note: I18n.tr("GNOME's dialog (pulls in GNOME libraries).") },
+    // Umbriel's portal has no file picker of its own, so GTK's is a choice there.
+    // KDE's isn't offered on niri.
+    readonly property var pickers: (Niri.compositor === "umbriel" ? [
+        { value: "gtk", label: "GTK", pkg: "xdg-desktop-portal-gtk", note: I18n.tr("GTK's dialog, the default on Umbriel.") }
+    ] : []).concat([
+        { value: "gnome", label: I18n.tr("GNOME"), pkg: "xdg-desktop-portal-gnome", note: I18n.tr("GNOME's dialog (pulls in GNOME libraries).") }
+    ], Niri.isNiri ? [] : [
         { value: "kde", label: I18n.tr("KDE"), pkg: "xdg-desktop-portal-kde", note: I18n.tr("KDE's Qt dialog with Dolphin-style places.") }
-    ]
+    ])
 
     readonly property var names: st.installed.map(p => p.name)
     readonly property var picker: pickers.find(p => p.value === fileChooser) ?? null
@@ -94,7 +99,8 @@ CompactPage {
                     page.st = d;
                     const cast = d.current.ScreenCast ?? "";
                     page.screenCast = cast === page.requiredSharer ? cast : "";
-                    page.fileChooser = d.current.FileChooser ?? "";
+                    const chooser = d.current.FileChooser ?? "";
+                    page.fileChooser = chooser === "kde" && Niri.isNiri ? "" : chooser;
                     page.gtkUsePortal = d.gtkUsePortal ?? false;
                     page.loaded = true;
                 } catch (e) {
@@ -250,7 +256,7 @@ CompactPage {
                     width: Math.min(implicitWidth, parent.width)
                     options: page.pickers.map(p => ({ value: p.value, label: p.label + (page.names.includes(p.value) ? "" : I18n.tr(" (not installed)")) }))
                     current: page.fileChooser
-                    placeholder: I18n.tr("Same as screen sharing")
+                    placeholder: Niri.compositor === "umbriel" ? I18n.tr("System default") : I18n.tr("Same as screen sharing")
                     onSelected: v => page.fileChooser = v
                 }
                 FButton {

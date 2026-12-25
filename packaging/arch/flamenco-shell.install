@@ -1,7 +1,7 @@
 post_install() {
     echo ">> Flamenco Shell installed."
     echo ">>   flamenco doctor        check dependencies"
-    echo ">>   flamenco niri-config   binds/rules for ~/.config/niri/config.kdl"
+    echo ">>   flamenco umbriel-config   set up Umbriel (or niri-config, hyprland-config, ...)"
     echo ">>   flamenco run --fg      start in the foreground (shows QML errors)"
 }
 

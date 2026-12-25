@@ -1,5 +1,6 @@
 import importlib.machinery
 import importlib.util
+import json
 import os
 import tempfile
 import unittest
@@ -46,3 +47,58 @@ class ThemeIOTests(unittest.TestCase):
             flamenco.write(path, "rosé", manifest)
             self.assertIn(str(path), manifest["files"])
             self.assertTrue(Path(manifest["backups"][str(path)]).exists())
+
+
+class ColorModeTests(unittest.TestCase):
+    COLORS = {k: "#202020" for k in ("bg", "surface", "surfaceHigh", "surfaceHighest", "border", "text", "textDim",
+                                     "accent", "onAccent")}
+
+    def test_theme_variants(self):
+        installed = ["breeze", "breeze-dark", "Papirus", "Papirus-Dark", "Papirus-Light", "KvArc", "KvArcDark",
+                     "WhiteSur-dark-solid", "WhiteSur-solid", "Arc", "Arc-Darker", "Adwaita"]
+        for name, dark, light in (("breeze", "breeze-dark", "breeze"), ("breeze-dark", "breeze-dark", "breeze"),
+                                  ("Papirus", "Papirus-Dark", "Papirus"), ("Papirus-Dark", "Papirus-Dark", "Papirus-Light"),
+                                  ("KvArc", "KvArcDark", "KvArc"), ("WhiteSur-solid", "WhiteSur-dark-solid", "WhiteSur-solid"),
+                                  ("Arc", "Arc", "Arc"), ("Adwaita", "Adwaita", "Adwaita"), ("Gone-dark", "Gone-dark", "Gone-dark")):
+            with self.subTest(name):
+                self.assertEqual(flamenco.theme_for_mode(name, True, installed), dark)
+                self.assertEqual(flamenco.theme_for_mode(name, False, installed), light)
+
+    def test_switching_mode_reaches_gtk_and_open_qt_apps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            keys = {}
+            for name, value in (("XDG_CONFIG", tmp), ("XDG_DATA", tmp / "data"), ("BACKUP_DIR", tmp / "backups"),
+                                ("MANIFEST", tmp / "manifest.json")):
+                self.enterContext(patch.object(flamenco, name, value))
+            self.enterContext(patch.object(flamenco, "gsettings", lambda schema, key, value: keys.update({key: value})))
+            self.enterContext(patch.object(flamenco, "icon_and_cursor_themes",
+                                           return_value=([{"value": "breeze"}, {"value": "breeze-dark"}], [])))
+            self.enterContext(patch.object(flamenco, "gtk_themes", return_value=["Breeze", "Breeze-Dark"]))
+            for name in ("apply_cursor", "apply_cursor_tint", "apply_sound", "apply_extra_apps"):
+                self.enterContext(patch.object(flamenco, name, return_value=[]))
+            reload = self.enterContext(patch.object(flamenco, "notify_qtct"))
+            kde = self.enterContext(patch.object(flamenco, "notify_kde"))
+
+            def switch(dark):
+                spec = {"dark": dark, "colors": {**self.COLORS, "bg": "#101010" if dark else "#fafafa"},
+                        "options": {"iconTheme": "breeze", "gtkTheme": "Breeze"}}
+                with patch("builtins.print"):
+                    flamenco.cmd_apps_theme(["--json", json.dumps(spec)])
+                ini = flamenco.ini_read(tmp / "gtk-3.0/settings.ini")["Settings"]
+                qt = flamenco.ini_read(tmp / "qt6ct/qt6ct.conf")["Appearance"]
+                return (keys["color-scheme"], keys["gtk-theme"], ini["gtk-application-prefer-dark-theme"],
+                        ini["gtk-icon-theme-name"], qt["icon_theme"])
+
+            self.assertEqual(switch(True), ("prefer-dark", "Breeze-Dark", "true", "breeze-dark", "breeze-dark"))
+            self.assertEqual(switch(False), ("prefer-light", "Breeze", "false", "breeze", "breeze"))
+            self.assertEqual((reload.call_count, kde.call_count), (4, 2))      # qt5ct and qt6ct, both times
+            switch(False)
+            self.assertEqual(reload.call_count, 4)                             # nothing changed
+
+    def test_reload_changes_only_the_watched_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.utime(tmp, (1000, 1000))
+            flamenco.notify_qtct(Path(tmp))
+            self.assertGreater(os.stat(tmp).st_mtime, 1000)
+            self.assertEqual(os.listdir(tmp), [])

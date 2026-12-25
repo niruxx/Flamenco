@@ -3,9 +3,9 @@
 # Builds from this local checkout:  cd packaging/arch && makepkg -si
 pkgname=flamenco-shell
 pkgver=1.0.0rc1
-pkgrel=28
+pkgrel=30
 options=(!debug)
-pkgdesc="Quickshell desktop shell for niri, with Qt and GTK app theming"
+pkgdesc="Quickshell desktop shell for Umbriel, niri and Hyprland, with Qt and GTK app theming"
 arch=('any')
 url="https://github.com/niruxx/flamenco-shell"
 license=('unknown' 'Apache-2.0' 'OFL-1.1' 'MIT')  # Apache-2.0: Material Symbols; OFL-1.1: Google Sans Flex / Code; MIT: shell/Compat (Noctalia, DMS, Tabler icons)
@@ -13,11 +13,11 @@ depends=('quickshell' 'qt6-multimedia' 'qt6-multimedia-ffmpeg' 'python' 'python-
 optdepends=(
     'gamescope: native game resolution on scaled displays'
     'sdl2-compat: USB and Bluetooth game controller profiles'
-    'niri: compositor (or hyprland)'
-    'hyprland: compositor (or niri)'
-    'umbriel: compositor (or niri)'
-    'sway: compositor (or niri)'
-    'mangowm: compositor (or niri)'
+    'umbriel: compositor (recommended)'
+    'niri: compositor (or umbriel)'
+    'hyprland: compositor (or umbriel)'
+    'sway: compositor (or umbriel)'
+    'mangowm: compositor (or umbriel)'
     'wlr-randr: display settings on Mango'
     'jq: Hyprland window screenshots'
     'grim: screenshots on every compositor but niri'
@@ -47,8 +47,8 @@ optdepends=(
     'qt5ct: theme Qt 5 apps'
     'breeze: default Qt widget style'
     'qt6ct: theme Qt 6 apps'
-    'xdg-desktop-portal-hyprland: native Hyprland screen sharing'
     'xdg-desktop-portal-umbriel: Umbriel screen sharing'
+    'xdg-desktop-portal-hyprland: native Hyprland screen sharing'
     'xdg-desktop-portal-wlr: Sway and Mango screen sharing'
     'xdg-desktop-portal-gnome: niri screen sharing and file chooser'
     'xdg-desktop-portal-gtk: file chooser and settings portal'

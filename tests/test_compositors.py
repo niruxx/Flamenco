@@ -120,7 +120,8 @@ class ConfigTests(Case):
                                                "transform": "90", "vrr": "always", "focus_at_startup": True})
         self.assertEqual(d["workspace"], [{"name": "web", "home_output": "DP-1"}])
         self.assertEqual(d["keybinds"]["Mod+T"]["action"], 'spawn notify-send "a, b; $HOME"')
-        self.assertNotIn("Mod+Q", d["keybinds"])
+        self.assertEqual(d["keybinds"]["Mod+Q"], "spawn true")      # Umbriel's own binding would stay
+        self.assertEqual(d["keybinds"]["Mod+Escape"], "spawn true")
         self.assertIn({"width": 0.5, "height": 0.5}, [r.get("default_floating_size") for r in d["window_rule"]])
         self.assertNotIn("(?i)", wm.file.read_text())
 
@@ -177,11 +178,33 @@ class ConfigTests(Case):
         self.assertIn("bind=SUPER,T,spawn_shell,kitty", wm.file.read_text())
 
 
+class SeedTests(Case):
+    def test_displays_carry_over_from_niri(self):
+        shown = {**OUTPUT, "current": MODE, "vrrSupported": True, "vrrEnabled": True}
+        with patch.dict(os.environ, {**CLEAN, "NIRI_SOCKET": "x"}, clear=True), \
+                patch.object(flamenco, "display_list", return_value=[shown]):
+            out = flamenco.wm_seed()["outputs"]["DP-1"]
+        self.assertEqual((out["mode"], out["scale"], out["transform"], out["vrr"]), (MODE, 1.25, "90", True))
+        with patch.dict(os.environ, CLEAN, clear=True):
+            self.assertNotIn("outputs", flamenco.wm_seed())
+
+    def test_wheel_switched_off(self):
+        wm = self.session("umbriel")
+        text = "\n".join(wm.render({"workspaceScroll": {"enabled": False}}))
+        self.assertIn('"Mod+WheelUp" = "spawn true"', text)
+        tomllib.loads(text)
+
+
 class UmbrielTests(Case):
     WS = [{"id": "a", "name": "web", "named": True, "index": 1, "output": "DP-1", "active": True, "focused": True, "urgent": False, "focused_window": "w1"},
+          {"id": "b", "name": "2", "named": False, "index": 2, "output": "DP-1", "active": False, "focused": False, "urgent": False},
           {"id": "gone", "name": "x", "named": True, "index": None, "output": None, "active": False, "focused": False, "urgent": False}]
     WINDOW = {"id": "w1", "app_id": "foot", "title": "t", "workspace": "a", "pid": 5, "floating": False, "active": True, "focused": True,
               "urgent": False, "x": 1, "y": 2, "w": 300, "h": 400}
+
+    SCREEN = {"name": "DP-1", "enabled": True, "scale": 1.5, "transform": "normal", "focused": True,
+              "physical_size": {"width_mm": 600, "height_mm": 340}, "position": {"x": 0, "y": 0},
+              "modes": [{"width": 2560, "height": 1440, "refresh_mhz": 143998, "preferred": True, "current": True}]}
 
     def setUp(self):
         super().setUp()
@@ -196,26 +219,71 @@ class UmbrielTests(Case):
                                     ("keyboard_layout", {"names": ["us", "de"], "current_index": 1})):
                     conn.sendall(json.dumps({"event": event, "data": data}).encode() + b"\n")
                 continue
-            if msg["cmd"] not in ("windows", "workspaces"):
+            if msg["cmd"] not in ("windows", "workspaces", "keyboard-layouts"):
                 self.sent.append(msg)
-            reply = {"windows": [self.WINDOW], "workspaces": self.WS}.get(msg["cmd"], {})
+            if msg["cmd"] == "color":
+                conn.sendall(json.dumps({"ok": self.color()}).encode() + b"\n")
+                continue
+            reply = {"windows": [self.WINDOW], "workspaces": self.WS, "outputs": [self.SCREEN],
+                     "keyboard-layouts": {"names": ["us", "de", "fr"], "current_index": 1}}.get(msg["cmd"], {})
             conn.sendall(json.dumps({"ok": reply}).encode() + b"\n")
 
     def test_actions(self):
         wm = self.session("umbriel", self.serve)
         wm.perform(["close-window", "--id", "w1"])
-        wm.perform(["focus-workspace", "--workspace-id", "a", "--output", "DP-1", "1"])
+        wm.perform(["focus-workspace", "--workspace-id", "b", "--output", "DP-1", "2"])
         wm.perform(["set-window-width", "--id", "w1", "+5%"])
         wm.perform(["quit", "--skip-confirmation"])
         self.assertEqual(self.sent, [
             {"cmd": "action", "action": "window-close", "window": "w1"},
-            {"cmd": "workspace-activate", "args": ["a", "DP-1"]},
+            {"cmd": "action", "action": "workspace-switch", "workspace": 2, "output": "DP-1"},
             {"cmd": "action", "action": "window-modify-primary-extent", "delta": 0.05},
             {"cmd": "action", "action": "session-quit", "skip_confirmation": True}])
         self.sent.clear()
         wm.perform(["fullscreen-window", "--id", "w2"])     # focused only: there and back
         self.assertEqual([(m["action"], m.get("window")) for m in self.sent],
                          [("window-focus", "w2"), ("window-toggle-fullscreen", None), ("window-focus", "w1")])
+
+    def test_color_profile(self):
+        wm = self.session("umbriel", self.serve)
+        wm.config.parent.mkdir(parents=True)
+        wm.config.write_text(wm.include + "\n")
+        self.enterContext(patch.object(flamenco.WMS["umbriel"], "validate", return_value=""))
+        profile = str(ROOT / "shell/assets/icc/warm.icc")
+        # what Umbriel would report after loading the file; it falls back to EDID for one it can't use
+        def color():
+            out = tomllib.loads(wm.file.read_text()).get("output", {}).get("DP-1", {}) if wm.file.is_file() else {}
+            got = out.get("color_profile", "none")
+            return {"outputs": [{"name": "DP-1", "color_profile": got,
+                                 "color_profile_resolved": "edid" if self.reject and got != "none" else got}]}
+        self.reject, self.color = False, color
+        icc = lambda value: flamenco.wm_display(wm, ["icc", "DP-1", value])
+        icc(profile)
+        out = tomllib.loads(wm.file.read_text())["output"]["DP-1"]
+        self.assertEqual((out["color_profile"], out["sdr_gamut"], out["scale"]), (profile, "srgb", 1.5))
+        self.assertEqual(wm.outputs()[0]["iccProfile"], profile)
+        flamenco.wm_display(wm, ["save", "--json", json.dumps([{**OUTPUT, "scale": 2}])])   # a new layout keeps it
+        self.assertEqual(wm.outputs()[0]["iccProfile"], profile)
+        icc("off")
+        self.assertNotIn("color_profile", tomllib.loads(wm.file.read_text())["output"]["DP-1"])
+        self.assertEqual(wm.outputs()[0]["iccProfile"], "off")
+        self.reject = True
+        with self.assertRaises(flamenco.WMError):
+            icc(profile)
+        self.assertEqual(wm.outputs()[0]["iccProfile"], "off")      # put back
+        with self.assertRaises(SystemExit), patch("sys.stderr"):
+            icc(str(ROOT / "README.md"))
+
+    def test_focused_workspace_stays(self):
+        wm = self.session("umbriel", self.serve)    # back_and_forth would leave it
+        wm.perform(["focus-workspace", "--workspace-id", "a", "--output", "DP-1", "1"])
+        self.assertEqual(self.sent, [])
+        with self.assertRaises(flamenco.WMError):
+            wm.perform(["focus-workspace", "--workspace-id", "gone", "--output", "", "1"])
+
+    def test_previous_layout_wraps_forward(self):
+        self.session("umbriel", self.serve).perform(["switch-layout", "prev"])
+        self.assertEqual([m["action"] for m in self.sent], ["keyboard-layout-next"] * 2)
 
     def test_bridge_process(self):
         self.session("umbriel", self.serve)
@@ -225,7 +293,7 @@ class UmbrielTests(Case):
         state = {}
         for _ in range(4):
             state.update(json.loads(p.stdout.readline()))
-        self.assertEqual([(w["id"], w["idx"], w["name"]) for w in state["workspaces"]], [("a", 1, "web")])
+        self.assertEqual([(w["id"], w["idx"], w["name"]) for w in state["workspaces"]], [("a", 1, "web"), ("b", 2, "")])
         self.assertEqual(state["windows"][0]["layout"]["window_size"], [300, 400])
         self.assertTrue(state["windows"][0]["is_focused"] and state["overviewOpen"])
         self.assertEqual((state["layouts"], state["layoutIndex"]), (["us", "de"], 1))

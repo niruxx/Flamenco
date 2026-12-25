@@ -879,6 +879,13 @@
  "GNOME defaults": "",
  "GNOME's": "",
  "GNOME's dialog (pulls in GNOME libraries).": "",
+ "Apps change after Apply now: Apply automatically is off": "",
+ "GTK and Qt apps follow": "",
+ "GTK apps follow; Qt app theming is off": "",
+ "Only changes Flamenco: GTK and Qt app theming are off": "",
+ "Only changes Flamenco: apps use another desktop's defaults": "",
+ "Qt apps follow; GTK app theming is off": "",
+ "GTK's dialog, the default on Umbriel.": "",
  "GPU": "",
  "GTK": "",
  "GTK 3": "",
@@ -2535,7 +2542,6 @@
  "Visualizer": "",
  "Windows": "",
  "← → width · ↑ ↓ height · Enter or Esc when done": "",
- "A Quickshell desktop shell for niri, Hyprland, Umbriel, Sway and Mango": "",
  "HDR preference saved. Restart Biri to refresh color management.": "",
  "HDR10 (PQ) supported. Changes save immediately.": "",
  "HDR preference saved.": "",
@@ -2551,5 +2557,9 @@
  "Umbriel's own portal; shares screens and windows.": "",
  "Saved to the compositor config": "",
  "The portal for wlroots compositors; shares screens.": "",
- "The output is named HEADLESS-FLAMENCO-<name> and lasts until you log out.": ""
+ "The output is named HEADLESS-FLAMENCO-<name> and lasts until you log out.": "",
+ "Uses the color data the display reports about itself.": "",
+ "HDR is always on for this display, so a profile has no effect.": "",
+ "From display (EDID)": "",
+ "A Quickshell desktop shell for Umbriel, niri, Hyprland, Sway and Mango": ""
 }

@@ -76,6 +76,17 @@ Singleton {
 
     // only while apps follow the shell (not after going back to GNOME's or KDE's defaults)
     readonly property bool following: (cfg.scheme || "flamenco") === "flamenco"
+    // what the dark mode switch does to apps, for the rows that show it
+    readonly property string modeNote: {
+        if (!following)
+            return I18n.tr("Only changes Flamenco: apps use another desktop's defaults");
+        if (!cfg.autoApply)
+            return I18n.tr("Apps change after Apply now: Apply automatically is off");
+        if (cfg.gtk && cfg.qt)
+            return I18n.tr("GTK and Qt apps follow");
+        return cfg.gtk ? I18n.tr("GTK apps follow; Qt app theming is off") : cfg.qt ? I18n.tr("Qt apps follow; GTK app theming is off")
+            : I18n.tr("Only changes Flamenco: GTK and Qt app theming are off");
+    }
     onSpecChanged: if (cfg.autoApply && following && Settings.ready) debounce.restart()
 
     // Settings → App Theming → Color scheme: the shell's palette, or a desktop's defaults

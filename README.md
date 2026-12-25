@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
-  <img alt="Flamenco Shell: a desktop shell for niri and Hyprland, built with Quickshell" src="docs/assets/banner-dark.svg" width="100%">
+  <img alt="Flamenco Shell: a desktop shell for Umbriel, niri and Hyprland, built with Quickshell" src="docs/assets/banner-dark.svg" width="100%">
 </picture>
 
 <p align="center">
@@ -14,7 +14,7 @@
   <a href="docs/guide.md#troubleshooting">Troubleshooting</a>
 </p>
 
-**Flamenco Shell** brings a bar, launcher, control center, notifications and lock screen to [niri](https://github.com/YaLTeR/niri) and [Hyprland](https://hyprland.org), with new, not yet widely tested support for [Umbriel, Sway and Mango](docs/guide.md#umbriel-sway-mango). It runs on [Quickshell](https://quickshell.org) and includes a Settings app for both the shell and your compositor.
+**Flamenco Shell** brings a bar, launcher, control center, notifications and lock screen to Wayland compositors. [Umbriel](docs/guide.md#umbriel-sway-mango) is the primary one. [niri](https://github.com/YaLTeR/niri) and [Hyprland](https://hyprland.org) are supported too, and there is new, not yet widely tested support for [Sway and Mango](docs/guide.md#umbriel-sway-mango). It runs on [Quickshell](https://quickshell.org) and includes a Settings app for both the shell and your compositor.
 
 The default layout puts workspaces on the left, media in the middle and system controls on the right. Open Settings to move the bar to another edge, change its widgets or switch layouts. You can keep your colors when you change layouts.
 
@@ -37,10 +37,10 @@ On Arch Linux, you can build the package instead with `(cd packaging/arch && mak
 
 | Compositor | Preview | Install configuration |
 | --- | --- | --- |
+| [Umbriel](docs/guide.md#umbriel-sway-mango) (recommended) | `flamenco umbriel-config --print` | `flamenco umbriel-config` |
 | [Biri](docs/guide.md#biri) | `flamenco biri status` | Choose **Flamenco (Biri)** in Flamenco Greeter |
 | [niri](docs/guide.md#getting-started) | `flamenco niri-config --print` | `flamenco niri-config` |
 | [Hyprland](docs/guide.md#hyprland) | `flamenco hyprland-config --print` | `flamenco hyprland-config` |
-| [Umbriel](docs/guide.md#umbriel-sway-mango) | `flamenco umbriel-config --print` | `flamenco umbriel-config` |
 | [Sway](docs/guide.md#umbriel-sway-mango) | `flamenco sway-config --print` | `flamenco sway-config` |
 | [Mango](docs/guide.md#umbriel-sway-mango) | `flamenco mango-config --print` | `flamenco mango-config` |
 
@@ -48,7 +48,7 @@ Log out and start your compositor session. The generated configuration starts Fl
 
 ## Using the shell
 
-With the supplied niri bindings, press **Mod + Space** to launch an app or **Mod + Comma** to open Settings.
+With the supplied bindings, press **Mod + Space** to launch an app or **Mod + Comma** to open Settings.
 
 | Shortcut | What you can do |
 | --- | --- |

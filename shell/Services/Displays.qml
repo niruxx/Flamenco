@@ -78,6 +78,7 @@ Singleton {
     }
     Process {
         id: preferenceWriter
+        stderr: StdioCollector { id: preferenceErrors }
         onExited: code => {
             if (command[2] === "drm-lease") {
                 root.status = code === 0 ? I18n.tr("VR headset preference saved.")
@@ -87,7 +88,8 @@ Singleton {
                 root.status = code === 0 ? I18n.tr("ICC preference saved.")
                     : command[2] === "hdr-icc" ? I18n.tr("Could not save HDR calibration. Enable HDR and choose a full-range RGB PQ display profile with a cICP tag.")
                     : command[2] === "icc-intent" ? I18n.tr("Could not save the rendering intent. Check compositor support and configuration.")
-                    : I18n.tr("Could not save the ICC profile. Check the RGB profile and display configuration.");
+                    : I18n.tr("Could not save the ICC profile. Check the RGB profile and display configuration.")
+                        + (Niri.bridged && preferenceErrors.text.trim() ? " (" + preferenceErrors.text.trim().split("\n").pop().replace(/^flamenco: /, "") + ")" : "");
                 root.refresh();
             } else if (command[2] === "hdr") {
                 root.status = code === 0 && Niri.bridged ? I18n.tr("HDR preference saved.")

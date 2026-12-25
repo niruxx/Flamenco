@@ -74,7 +74,6 @@
  "A Material Symbols name (e.g. rocket_launch), or the path of a picture": "Un nombre de Material Symbols (p. ej. rocket_launch) o la ruta de una imagen",
  "A Material Symbols name, or empty": "Un nombre de Material Symbols, o vacío",
  "A QR code a phone can scan to join ": "Un código QR que un teléfono puede escanear para unirse a ",
- "A Quickshell desktop shell for niri, Hyprland, Umbriel, Sway and Mango": "Un entorno de escritorio Quickshell para niri, Hyprland, Umbriel, Sway y Mango",
  "A band in the bar's color around the screen's edges, rounding the desktop's corners": "Una banda del color de la barra en los bordes de la pantalla, que redondea las esquinas del escritorio",
  "A border on every window, brighter on the focused one": "Un borde en cada ventana, más brillante en la que tiene el foco",
  "A click after you change the volume": "Un clic al cambiar el volumen",
@@ -813,6 +812,14 @@
  "Fully charged": "Carga completa",
  "GNOME": "GNOME",
  "GNOME defaults": "Valores de GNOME",
+ "Apps change after Apply now: Apply automatically is off": "Las aplicaciones cambian tras Aplicar ahora: Aplicar automáticamente está desactivado",
+ "GTK and Qt apps follow": "Las aplicaciones GTK y Qt lo siguen",
+ "GTK apps follow; Qt app theming is off": "Las aplicaciones GTK lo siguen; el tema de aplicaciones Qt está desactivado",
+ "Only changes Flamenco: GTK and Qt app theming are off": "Solo cambia Flamenco: el tema de aplicaciones GTK y Qt está desactivado",
+ "Only changes Flamenco: apps use another desktop's defaults": "Solo cambia Flamenco: las aplicaciones usan los valores de otro escritorio",
+ "Qt apps follow; GTK app theming is off": "Las aplicaciones Qt lo siguen; el tema de aplicaciones GTK está desactivado",
+ "GTK's dialog, the default on Umbriel.": "El diálogo de GTK, el predeterminado en Umbriel.",
+ "Umbriel's own portal; shares screens and windows.": "El portal propio de Umbriel; comparte pantallas y ventanas.",
  "GNOME's dialog (pulls in GNOME libraries).": "El diálogo de GNOME (instala algunas bibliotecas de GNOME).",
  "GNOME's": "El de GNOME",
  "GTK applications": "Aplicaciones GTK",
@@ -2457,5 +2464,9 @@
  "VPN": "VPN",
  "Visualizer": "Visualizador",
  "Wi-Fi": "Wi-Fi",
- "Windows": "Ventanas"
+ "Windows": "Ventanas",
+ "Uses the color data the display reports about itself.": "Usa los datos de color que la propia pantalla proporciona.",
+ "HDR is always on for this display, so a profile has no effect.": "HDR está siempre activo en esta pantalla, así que un perfil no tiene efecto.",
+ "From display (EDID)": "De la pantalla (EDID)",
+ "A Quickshell desktop shell for Umbriel, niri, Hyprland, Sway and Mango": "Un entorno de escritorio Quickshell para Umbriel, niri, Hyprland, Sway y Mango"
 }

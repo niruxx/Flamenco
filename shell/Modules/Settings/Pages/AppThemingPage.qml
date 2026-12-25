@@ -44,6 +44,22 @@ CompactPage {
         }
     }
 
+    // the shell's own color mode (Appearance → Color mode), which apps follow
+    Group {
+        pane: "colors"
+        title: I18n.tr("Mode")
+        SettingRow {
+            title: I18n.tr("Dark mode")
+            subtitle: AppTheming.modeNote
+            icon: Theme.dark ? "dark_mode" : "light_mode"
+            FSwitch {
+                accessibleName: I18n.tr("Dark mode")
+                checked: Theme.dark
+                onToggled: on => Settings.data.appearance.mode = on ? "dark" : "light"
+            }
+        }
+    }
+
     // ── which look apps get: the shell's, or a desktop's own defaults ──
     Group {
         pane: "colors"

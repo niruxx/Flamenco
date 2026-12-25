@@ -514,7 +514,9 @@ CompactPage {
         eligible: !!page.sel?.enabled
         title: I18n.tr("Color profiles")
         SettingRow {
+            readonly property bool umbriel: Niri.compositor === "umbriel"
             visible: !!page.selInfo && (Niri.hyprland || !!page.selInfo.physical)
+                && !(umbriel && page.selInfo.iccProfile !== undefined)
                 && (page.selInfo.iccProfile === undefined || page.selInfo.iccIntent === undefined || page.selInfo.hdrIccProfile === undefined)
             icon: "warning"
             title: I18n.tr("Limited ICC support")
@@ -536,19 +538,24 @@ CompactPage {
                 {value: presetDir + "ice.icc", label: I18n.tr("sRGB Ice")}
             ]
             readonly property bool isPreset: presets.some(p => p.value === profile)
+            readonly property bool umbriel: Niri.compositor === "umbriel"
+            readonly property string automatic: umbriel ? "edid" : "auto"
             visible: page.selInfo?.iccProfile !== undefined
             enabled: !page.dirty && !Displays.busy && !Displays.confirming
             title: I18n.tr("ICC profile")
             icon: "palette"
-            subtitle: (profile === "auto" ? I18n.tr("Biri matches this display by monitor or connector name in the user ICC folder.")
+            subtitle: (profile === "edid" ? I18n.tr("Uses the color data the display reports about itself.")
+                : profile === "auto" ? I18n.tr("Biri matches this display by monitor or connector name in the user ICC folder.")
                 : isPreset ? I18n.tr("Generic sRGB preset. For accurate color, use a profile measured for this display.")
                 : profile === "off" ? I18n.tr("Choose an RGB profile for this display.") : profile)
                 + " " + I18n.tr("Changes save immediately. HDR bypasses SDR calibration.")
+                + (umbriel && page.selInfo?.hdrMode === "on"
+                    ? " " + I18n.tr("HDR is always on for this display, so a profile has no effect.") : "")
             FDropdown {
                 implicitWidth: 180
-                current: iccRow.isPreset || ["off", "auto"].includes(iccRow.profile) ? iccRow.profile : "file"
+                current: iccRow.isPreset || ["off", iccRow.automatic].includes(iccRow.profile) ? iccRow.profile : "file"
                 options: [{value: "off", label: I18n.tr("Off")},
-                    {value: "auto", label: I18n.tr("Automatic")},
+                    {value: iccRow.automatic, label: iccRow.umbriel ? I18n.tr("From display (EDID)") : I18n.tr("Automatic")},
                     ...iccRow.presets,
                     {value: "file", label: I18n.tr("Choose file…")}]
                 onSelected: v => {

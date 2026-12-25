@@ -224,6 +224,7 @@ Page {
         title: I18n.tr("Mode")
         ChoiceRow {
             title: I18n.tr("Color mode")
+            subtitle: AppTheming.modeNote
             icon: "contrast"
             target: page.a
             key: "mode"
