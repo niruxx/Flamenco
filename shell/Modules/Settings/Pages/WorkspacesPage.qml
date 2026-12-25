@@ -20,7 +20,7 @@ CompactPage {
     Component.onCompleted: {
         Compositor.load();
         Displays.refresh();
-        if (Niri.hyprland)
+        if (!Niri.isNiri)
             Compositor.queue();
     }
 
@@ -46,7 +46,7 @@ CompactPage {
                 required property var modelData
                 required property int index
                 title: modelData.name || "Untitled"
-                subtitle: Niri.hyprland ? I18n.tr("Workspace ") + (index + 1) : I18n.tr("Opens at the top of ") + (modelData.output || "the first screen")
+                subtitle: !Niri.isNiri ? I18n.tr("Workspace ") + (index + 1) : I18n.tr("Opens at the top of ") + (modelData.output || "the first screen")
                 icon: "label"
                 RowLayout {
                     spacing: 8
@@ -96,8 +96,8 @@ CompactPage {
         SwitchRow { title: I18n.tr("Switch back and forth"); subtitle: I18n.tr("Choosing the current workspace again goes back to the last one"); icon: "swap_horiz"; target: Settings.data.windows; key: "workspaceBackForth"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Scroll on the bar to switch"); icon: "swap_vert"; target: page.ws; key: "scrollSwitch" }
         SwitchRow { title: I18n.tr("Reverse scroll direction"); icon: "sync_alt"; visible: page.ws.scrollSwitch; target: page.ws; key: "invertScroll" }
-        SwitchRow { visible: Niri.hyprland; title: I18n.tr("Super + scroll to switch workspaces"); subtitle: I18n.tr("Scroll anywhere while holding Super; written to the active Hyprland config"); icon: "swap_vert"; target: page.ws; key: "modScrollSwitch"; onEdited: Compositor.queue() }
-        SwitchRow { visible: Niri.hyprland && page.ws.modScrollSwitch; title: I18n.tr("Reverse Super + scroll direction"); icon: "sync_alt"; target: page.ws; key: "modScrollInvert"; onEdited: Compositor.queue() }
+        SwitchRow { visible: !Niri.isNiri; title: I18n.tr("Super + scroll to switch workspaces"); subtitle: Niri.hyprland ? I18n.tr("Scroll anywhere while holding Super; written to the active Hyprland config") : I18n.tr("Scroll anywhere while holding Super"); icon: "swap_vert"; target: page.ws; key: "modScrollSwitch"; onEdited: Compositor.queue() }
+        SwitchRow { visible: !Niri.isNiri && page.ws.modScrollSwitch; title: I18n.tr("Reverse Super + scroll direction"); icon: "sync_alt"; target: page.ws; key: "modScrollInvert"; onEdited: Compositor.queue() }
     }
 
     Group {

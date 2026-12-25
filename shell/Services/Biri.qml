@@ -21,7 +21,7 @@ Singleton {
     readonly property bool busy: writer.running || commit.running
 
     function refresh() {
-        if (!reader.running && !Niri.hyprland && Quickshell.env("NIRI_SOCKET"))
+        if (!reader.running && Niri.isNiri && Quickshell.env("NIRI_SOCKET"))
             reader.running = true;
     }
     function save(patch) {

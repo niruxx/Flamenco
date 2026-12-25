@@ -131,7 +131,7 @@ CompactPage {
                     const support = JSON.parse(text);
                     page.virtualSupported = !!support.supported;
                     page.virtualSupportChecked = true;
-                    if (!support.supported && !Niri.hyprland)
+                    if (!support.supported && Niri.isNiri)
                         page.virtualStatus = I18n.tr("Virtual outputs require a niri build with virtual-output IPC support.");
                 } catch (error) {
                     page.virtualSupported = Niri.hyprland;
@@ -342,7 +342,8 @@ CompactPage {
         SettingRow {
             visible: page.sel?.enabled ?? false
             title: I18n.tr("Primary display")
-            subtitle: Niri.hyprland ? I18n.tr("Sets the preferred Flamenco and XWayland screen immediately.")
+            subtitle: Niri.bridged ? I18n.tr("Sets the preferred Flamenco screen now and the focused screen at the next login.")
+                : Niri.hyprland ? I18n.tr("Sets the preferred Flamenco and XWayland screen immediately.")
                 : I18n.tr("Sets the XWayland primary now and the focused screen at the next Niri login.")
             icon: "star"
             FButton {
@@ -353,7 +354,7 @@ CompactPage {
         }
 
         SettingRow {
-            visible: !Niri.hyprland && (page.sel?.enabled ?? false)
+            visible: Niri.isNiri && (page.sel?.enabled ?? false)
             title: I18n.tr("Open new apps on")
             subtitle: I18n.tr("Choose a display for new windows or let Niri decide. App-specific rules take priority.")
             icon: "open_in_new"
@@ -620,7 +621,7 @@ CompactPage {
             visible: page.sel?.enabled ?? false
             title: Niri.hyprland ? I18n.tr("Color profile") : I18n.tr("High dynamic range (HDR)")
             subtitle: page.selInfo?.hdrSupported
-                ? (page.selInfo.hdrMode ? I18n.tr("HDR10 (PQ) supported. Changes save immediately. Restart Biri after first enabling HDR.")
+                ? (Niri.bridged ? I18n.tr("HDR10 (PQ) supported. Changes save immediately.") : page.selInfo.hdrMode ? I18n.tr("HDR10 (PQ) supported. Changes save immediately. Restart Biri after first enabling HDR.")
                     : I18n.tr("HDR10 (PQ) supported. Configure it under Biri → Devices."))
                 : (page.selInfo?.hdrPq === true ? I18n.tr("Display advertises HDR10 (PQ).")
                 : page.selInfo?.hdrPq === false ? I18n.tr("Display does not advertise HDR10 (PQ).")
@@ -754,7 +755,7 @@ CompactPage {
         FText {
             Layout.fillWidth: true
             visible: page.virtualSupportChecked && !page.virtualSupported
-            text: I18n.tr("This niri build does not provide virtual-output commands. Install a build with virtual-output IPC support to create displays here.")
+            text: Niri.bridged ? I18n.tr("This compositor can't create virtual displays from here.") : I18n.tr("This niri build does not provide virtual-output commands. Install a build with virtual-output IPC support to create displays here.")
             dim: true
             wrapMode: Text.Wrap
         }
@@ -764,6 +765,7 @@ CompactPage {
             title: I18n.tr("Virtual display name")
             subtitle: Niri.hyprland
                 ? I18n.tr("The output is named HEADLESS-<name> and lasts until Hyprland exits.")
+                : Niri.bridged ? I18n.tr("The output is named HEADLESS-FLAMENCO-<name> and lasts until you log out.")
                 : I18n.tr("The output is named HEADLESS-FLAMENCO-<name> and lasts until niri exits.")
             icon: "label"
             FTextField {

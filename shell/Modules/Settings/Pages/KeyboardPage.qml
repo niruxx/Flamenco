@@ -14,7 +14,8 @@ CompactPage {
         { value: "keys", label: I18n.tr("Keys") }
     ]
     title: I18n.tr("Keyboard")
-    subtitle: Niri.hyprland
+    subtitle: Niri.bridged ? I18n.tr("Layouts and shortcuts. Changes are written to Flamenco's file in the compositor's config folder and apply immediately.")
+        : Niri.hyprland
         ? I18n.tr("Layouts and shortcuts. Changes are written to Hyprland's Flamenco config and apply immediately.")
         : I18n.tr("Layouts and shortcuts. Everything here is written to your niri config (~/.config/niri/config.kdl) and applies immediately.")
 
@@ -314,7 +315,7 @@ CompactPage {
         SettingRow {
             id: launchShortcut
             title: I18n.tr("Open the launcher with")
-            subtitle: Keyboard.norm(page.launcherKey) === "ctrl+space" && !Niri.hyprland ? "niri can't tell left and right Ctrl apart, so either works. Apps no longer receive Ctrl+Space (e.g. VS Code suggestions, input-method switching)." : I18n.tr("Or set any key in the launcher's row below")
+            subtitle: Keyboard.norm(page.launcherKey) === "ctrl+space" && Niri.isNiri ? "niri can't tell left and right Ctrl apart, so either works. Apps no longer receive Ctrl+Space (e.g. VS Code suggestions, input-method switching)." : I18n.tr("Or set any key in the launcher's row below")
             icon: "apps"
             PanePicker {
                 implicitWidth: Math.min(launchShortcut.controlWidth, 420 * Theme.scale)

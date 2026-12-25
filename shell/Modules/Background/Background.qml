@@ -480,8 +480,8 @@ Scope {
 
     // ── backdrop (niri overview / between workspaces) ──
     Variants {
-        // Hyprland stacks both background surfaces on the desktop.
-        model: Niri.hyprland ? [] : Quickshell.screens
+        // Only niri can place a second background surface behind its workspaces.
+        model: Niri.isNiri ? Quickshell.screens : []
 
         PanelWindow {
             id: backdrop

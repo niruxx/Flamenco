@@ -23,12 +23,17 @@ CompactPage {
     property string status: ""
 
     // draft
-    property string screenCast: ""             // GNOME on niri | Hyprland on Hyprland
+    property string screenCast: ""             // the compositor's own backend; GNOME on niri
     property string fileChooser: ""
-    readonly property bool hypr: Niri.hyprland
     property bool gtkUsePortal: false
 
-    readonly property var sharers: hypr ? [
+    readonly property var sharers: Niri.compositor === "umbriel" ? [
+        { value: "umbriel", label: "Umbriel", pkg: "xdg-desktop-portal-umbriel", icon: "select_window",
+          note: I18n.tr("Umbriel's own portal; shares screens and windows.") }
+    ] : Niri.bridged ? [
+        { value: "wlr", label: "wlroots", pkg: "xdg-desktop-portal-wlr", icon: "select_window",
+          note: I18n.tr("The portal for wlroots compositors; shares screens.") }
+    ] : Niri.hyprland ? [
         { value: "hyprland", label: I18n.tr("Hyprland"), pkg: "xdg-desktop-portal-hyprland", icon: "hyprland",
           note: I18n.tr("Hyprland's own portal; shares screens and windows.") }
     ] : [
@@ -43,7 +48,7 @@ CompactPage {
     readonly property var names: st.installed.map(p => p.name)
     readonly property var picker: pickers.find(p => p.value === fileChooser) ?? null
     readonly property bool pickerMissing: !!picker && !names.includes(picker.value)
-    readonly property string requiredSharer: hypr ? "hyprland" : "gnome"
+    readonly property string requiredSharer: sharers[0].value
     readonly property bool ready: screenCast === requiredSharer && names.includes(requiredSharer) && (!fileChooser || names.includes(fileChooser))
 
     property var savedApps: []

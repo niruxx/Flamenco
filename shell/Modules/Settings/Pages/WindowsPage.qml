@@ -45,11 +45,11 @@ CompactPage {
         title: I18n.tr("Layout")
         SliderRow { title: I18n.tr("Gaps"); subtitle: I18n.tr("Space around and between windows"); icon: "padding"; target: page.w; key: "gaps"; from: 0; to: 48; stepSize: 1; suffix: " px"; onEdited: Compositor.queue() }
         SliderRow { title: I18n.tr("Screen edge margin"); subtitle: I18n.tr("Extra space kept free along the left and right edges"); icon: "border_outer"; visible: !Niri.hyprland; target: page.w; key: "struts"; from: 0; to: 120; stepSize: 1; suffix: " px"; onEdited: Compositor.queue() }
-        SliderRow { title: I18n.tr("New window width"); subtitle: I18n.tr("Share of the screen a new column takes"); icon: "width"; visible: !Niri.hyprland; target: page.w; key: "defaultWidth"; from: 0.25; to: 1; stepSize: 0.05; factor: 100; suffix: "%"; onEdited: Compositor.queue() }
+        SliderRow { title: I18n.tr("New window width"); subtitle: I18n.tr("Share of the screen a new column takes"); icon: "width"; visible: Niri.hasColumns; target: page.w; key: "defaultWidth"; from: 0.25; to: 1; stepSize: 0.05; factor: 100; suffix: "%"; onEdited: Compositor.queue() }
         ChoiceRow {
             title: I18n.tr("Center the focused column")
             icon: "format_align_center"
-            visible: !Niri.hyprland
+            visible: Niri.hasColumns
             target: page.w
             key: "centerColumn"
             segWidth: 110
@@ -57,7 +57,7 @@ CompactPage {
             onEdited: Compositor.queue()
         }
         SwitchRow {
-            visible: !Niri.hyprland
+            visible: Niri.ownCorners
             title: I18n.tr("Ask apps to skip their own title bars")
             subtitle: I18n.tr("Leave this off for resize cursors and draggable edges in supported apps. Reopen apps after changing it.")
             icon: "web_asset_off"
@@ -85,7 +85,7 @@ CompactPage {
     Group {
         pane: "style"
         title: I18n.tr("Look")
-        SliderRow { title: I18n.tr("Corner radius"); subtitle: I18n.tr("Rounds every window's corners"); icon: "rounded_corner"; target: page.w; key: "cornerRadius"; from: 0; to: 24; stepSize: 1; suffix: " px"; onEdited: Compositor.queue() }
+        SliderRow { title: I18n.tr("Corner radius"); subtitle: I18n.tr("Rounds every window's corners"); icon: "rounded_corner"; visible: Niri.compositor !== "sway"; target: page.w; key: "cornerRadius"; from: 0; to: 24; stepSize: 1; suffix: " px"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Focus ring"); subtitle: I18n.tr("An outline around the focused window"); icon: "center_focus_strong"; target: page.w; key: "focusRing"; onEdited: Compositor.queue() }
         SliderRow { title: I18n.tr("Focus ring width"); icon: "line_weight"; visible: page.w.focusRing; target: page.w; key: "focusRingWidth"; from: 1; to: 8; stepSize: 1; suffix: " px"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Border"); subtitle: I18n.tr("A border on every window, brighter on the focused one"); icon: "border_style"; target: page.w; key: "border"; onEdited: Compositor.queue() }
@@ -109,10 +109,10 @@ CompactPage {
         }
         ColorRow { title: I18n.tr("Border, focused"); icon: "colorize"; visible: page.w.border && page.w.borderActiveColor !== ""; target: page.w; key: "borderActiveColor" }
         ColorRow { title: I18n.tr("Border, unfocused"); icon: "colorize"; visible: page.w.border && page.w.borderActiveColor !== ""; target: page.w; key: "borderInactiveColor" }
-        SwitchRow { title: I18n.tr("Gradient on the focused window"); subtitle: I18n.tr("Blends the focused color into a second one"); icon: "gradient"; visible: page.w.focusRing || page.w.border; target: page.w; key: "gradient"; onEdited: Compositor.queue() }
-        ColorRow { title: I18n.tr("Gradient to"); subtitle: page.w.gradientTo ? "" : I18n.tr("Following the palette's second accent"); icon: "colorize"; visible: page.w.gradient && (page.w.focusRing || page.w.border); target: page.w; key: "gradientTo" }
-        SliderRow { title: I18n.tr("Gradient angle"); icon: "rotate_right"; visible: page.w.gradient && (page.w.focusRing || page.w.border); target: page.w; key: "gradientAngle"; from: 0; to: 360; stepSize: 15; suffix: "°"; onEdited: Compositor.queue() }
-        SwitchRow { title: I18n.tr("Shadows"); icon: "shadow"; target: page.w; key: "shadows"; onEdited: Compositor.queue() }
+        SwitchRow { title: I18n.tr("Gradient on the focused window"); subtitle: I18n.tr("Blends the focused color into a second one"); icon: "gradient"; visible: !Niri.bridged && (page.w.focusRing || page.w.border); target: page.w; key: "gradient"; onEdited: Compositor.queue() }
+        ColorRow { title: I18n.tr("Gradient to"); subtitle: page.w.gradientTo ? "" : I18n.tr("Following the palette's second accent"); icon: "colorize"; visible: !Niri.bridged && page.w.gradient && (page.w.focusRing || page.w.border); target: page.w; key: "gradientTo" }
+        SliderRow { title: I18n.tr("Gradient angle"); icon: "rotate_right"; visible: !Niri.bridged && page.w.gradient && (page.w.focusRing || page.w.border); target: page.w; key: "gradientAngle"; from: 0; to: 360; stepSize: 15; suffix: "°"; onEdited: Compositor.queue() }
+        SwitchRow { title: I18n.tr("Shadows"); icon: "shadow"; visible: Niri.compositor !== "sway"; target: page.w; key: "shadows"; onEdited: Compositor.queue() }
     }
 
     Group {
@@ -131,8 +131,8 @@ CompactPage {
         SwitchRow { title: I18n.tr("Move the pointer with focus"); subtitle: I18n.tr("The pointer jumps to a window focused from the keyboard"); icon: "jump_to_element"; target: page.w; key: "warpMouse"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Hide the pointer while typing"); icon: "keyboard"; target: page.w; key: "hideCursorTyping"; onEdited: Compositor.queue() }
         SliderRow { title: I18n.tr("Hide the pointer when idle"); subtitle: I18n.tr("Off at 0"); icon: "timer"; target: page.w; key: "hideCursorAfter"; from: 0; to: 30; stepSize: 1; suffix: " s"; onEdited: Compositor.queue() }
-        SettingRow { title: I18n.tr("Hot corners"); subtitle: I18n.tr("Set in Screen edges, including the corners that open niri's overview"); icon: "north_west"; visible: !Niri.hyprland }
-        SwitchRow { title: I18n.tr("Skip the shortcut help at login"); subtitle: I18n.tr("niri shows its key cheat sheet when it starts"); icon: "help"; visible: !Niri.hyprland; target: page.w; key: "skipHotkeyOverlay"; onEdited: Compositor.queue() }
+        SettingRow { title: I18n.tr("Hot corners"); subtitle: I18n.tr("Set in Screen edges, including the corners that open niri's overview"); icon: "north_west"; visible: Niri.isNiri }
+        SwitchRow { title: I18n.tr("Skip the shortcut help at login"); subtitle: Niri.isNiri ? I18n.tr("niri shows its key cheat sheet when it starts") : ""; icon: "help"; visible: Niri.ownCorners; target: page.w; key: "skipHotkeyOverlay"; onEdited: Compositor.queue() }
     }
 
     FText {

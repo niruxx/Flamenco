@@ -185,7 +185,8 @@ Variants {
 
                 FText {
                     Layout.fillWidth: true
-                    text: Niri.hyprland ? I18n.tr("Some of these need niri; on Hyprland, Super + right-drag resizes")
+                    text: Niri.bridged ? I18n.tr("← → width · ↑ ↓ height · Enter or Esc when done")
+                        : Niri.hyprland ? I18n.tr("Some of these need niri; on Hyprland, Super + right-drag resizes")
                         : "← → width · ↑ ↓ height" + (panel.floating ? " · Shift + arrows move · C centers" : "") + " · Enter or Esc when done. Super + right-drag resizes too"
                     dim: true
                     font.pixelSize: Theme.fsXs

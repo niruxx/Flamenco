@@ -8,7 +8,7 @@ import qs.Commons
 
 // Window look and behavior (gaps, focus ring, corners, cursor hiding, named
 // workspaces…), kept in settings.json and written into the compositor config
-// by `flamenco compositor apply`. niri and Hyprland reload it live.
+// by `flamenco compositor apply`. They all reload it live.
 Singleton {
     id: root
 
@@ -96,8 +96,8 @@ Singleton {
 
     Connections {
         target: Settings.data.workspaces
-        function onModScrollSwitchChanged() { if (Niri.hyprland) root.queue(); }
-        function onModScrollInvertChanged() { if (Niri.hyprland) root.queue(); }
+        function onModScrollSwitchChanged() { if (!Niri.isNiri) root.queue(); }
+        function onModScrollInvertChanged() { if (!Niri.isNiri) root.queue(); }
     }
 
     // ring / border colors follow the palette

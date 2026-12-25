@@ -218,13 +218,13 @@ PopupWindow {
                     onActivated: root.run(w => Niri.toggleFullscreen(w))
                 }
                 MenuRow {
-                    visible: !!root.live && !Niri.hyprland && !root.live?.is_floating
+                    visible: !!root.live && Niri.hasColumns && !root.live?.is_floating
                     label: I18n.tr("Maximize column")
                     leadIcon: "width_full"
                     onActivated: root.run(w => Niri.action("maximize-column"))
                 }
                 MenuRow {
-                    visible: !!root.live && !Niri.hyprland && !root.live?.is_floating
+                    visible: !!root.live && Niri.hasColumns && Niri.compositor !== "mango" && !root.live?.is_floating
                     label: I18n.tr("Center column")
                     leadIcon: "align_horizontal_center"
                     onActivated: root.run(w => Niri.action("center-column"))

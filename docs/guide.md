@@ -10,7 +10,7 @@
 
 ### 1. Install dependencies
 
-**Required:** `quickshell` (developed against 0.3.2 with Qt 6.12; 0.2 or newer should work), `niri` or `Hyprland`, `python3`. The *Material Symbols Rounded* icon font (Apache-2.0) and the default fonts, *Google Sans Flex* and *Google Sans Code* (OFL-1.1), are bundled in `shell/assets/fonts/`, so you don't need to install them. The Arch package also installs the Google Sans fonts into `/usr/share/fonts`, so GTK apps, Flatpaks and the login screen can use them too.
+**Required:** `quickshell` (developed against 0.3.2 with Qt 6.12; 0.2 or newer should work), a compositor (`niri`, `Hyprland`, or one of [Umbriel, Sway and Mango](#umbriel-sway-mango)), `python3`. The *Material Symbols Rounded* icon font (Apache-2.0) and the default fonts, *Google Sans Flex* and *Google Sans Code* (OFL-1.1), are bundled in `shell/assets/fonts/`, so you don't need to install them. The Arch package also installs the Google Sans fonts into `/usr/share/fonts`, so GTK apps, Flatpaks and the login screen can use them too.
 
 **Optional** (each enables one feature):
 
@@ -80,7 +80,7 @@ On HDR-capable Biri builds, **Devices → Color profiles** shows **HDR10 (PQ)** 
 
 ### 3. Configure niri
 
-Using Hyprland? [Skip to Hyprland setup](#hyprland).
+Using Hyprland? [Skip to Hyprland setup](#hyprland). Umbriel, Sway or Mango? [Skip to their setup](#umbriel-sway-mango).
 
 Preview the configuration first.
 
@@ -175,6 +175,58 @@ The parts Flamenco Settings manages live in separate files:
 - **Settings → Displays and the cursor theme** write their files and reload Hyprland.
 - **Screen sharing** uses `hyprland-portals.conf`.
 - **`flamenco doctor`** shows Hyprland checks.
+
+<a id="umbriel-sway-mango"></a>
+
+### Configure Umbriel, Sway or Mango
+
+> [!WARNING]
+> Support for these three is new. It was written against their source code and tested with stand-in sockets, not in real sessions. Keep another session to log in to.
+
+```sh
+flamenco umbriel-config --print     # or sway-config, mango-config: show it without writing
+flamenco umbriel-config             # write it; your old config is kept as a .bak file
+```
+
+Then log out and start that compositor. The keys match the niri ones wherever the compositor has the same action.
+
+Each compositor gets two files. The first is yours. The second is rewritten whenever you change a setting, so don't edit it:
+
+| | Your config | Written by Flamenco Settings |
+|---|---|---|
+| Umbriel | `~/.config/umbriel/config.toml` | `flamenco.toml` |
+| Sway | `~/.config/sway/config` | `flamenco.conf` |
+| Mango | `~/.config/mango/config.conf` | `flamenco.conf` |
+
+To keep a config you already have, add the line that loads Flamenco's file, then run the command. It leaves a config that already has the line alone:
+
+- **Umbriel:** `[include]` with `files = ["flamenco.toml"]`. Settings in your own file win.
+- **Sway:** `include flamenco.conf`. The later line wins, and a key bound twice makes Sway show a warning.
+- **Mango:** `source=./flamenco.conf`
+
+If the compositor's own config check rejects a change, nothing is written.
+
+**What works on each:**
+
+| | Umbriel | Sway | Mango |
+|---|---|---|---|
+| Workspaces, windows, layout indicator, app switcher | yes | yes | yes, 9 per screen |
+| Keyboard, pointer, cursor, gaps, borders, window rules | yes | yes | yes |
+| Displays | yes, with HDR | yes | yes, needs `wlr-randr` |
+| Overview | yes | no | yes |
+| Overview hot corners | its own | no | drawn by Flamenco |
+| Rounded corners, shadows, blur behind the shell | yes | no | yes |
+| Column width and centering | yes | no | yes |
+| Hiding a window from screen sharing (window rules) | yes | no | yes |
+| Virtual displays | yes | no | no |
+| Screen sharing | `xdg-desktop-portal-umbriel` | `xdg-desktop-portal-wlr` | `xdg-desktop-portal-wlr` |
+
+- **Screenshots** use `grim` and `slurp`, and the color picker uses `hyprpicker`.
+- **Remote Play for all apps**, gradients on borders and choosing a display for new apps need niri.
+- **Tapping Super** to open the launcher is built in on Umbriel. Sway and Mango need the `input` group (`flamenco doctor` shows how).
+- **Keyboard layouts on Mango:** Mango only reports the layout in use, so the others are listed by code.
+- **Scroll** is treated as Sway, and hasn't been tested.
+- **labwc** isn't supported: it has no interface for reading windows and workspaces.
 
 <p align="right"><a href="#top">⬆️ Back to top</a></p>
 
@@ -650,12 +702,14 @@ New Hyprland configs let apps bring a window forward when they request activatio
 
 ### Screen sharing
 
-Apps share your screen and take portal screenshots through **xdg-desktop-portal**. Flamenco selects the compositor's supported backend: GNOME on niri, Hyprland's native portal on Hyprland.
+Apps share your screen and take portal screenshots through **xdg-desktop-portal**. Flamenco selects the compositor's supported backend: GNOME on niri, Hyprland's native portal on Hyprland, and the ones below elsewhere.
 
 | Compositor | Screen sharing and screenshots |
 |---|---|
 | niri | `xdg-desktop-portal-gnome` (screens and single windows) |
 | Hyprland | `xdg-desktop-portal-hyprland` (screens and windows) |
+| Umbriel | `xdg-desktop-portal-umbriel` (screens and windows) |
+| Sway, Mango | `xdg-desktop-portal-wlr` |
 
 The settings page only offers the matching screen-sharing backend for the active compositor. It can install that backend if needed. The **File picker** remains separate: choose GNOME, KDE, or **Same as screen sharing**.
 - **Which apps follow it:** apps that use the portal do: Flatpaks, Firefox, Chromium and Electron apps.
@@ -664,7 +718,7 @@ The settings page only offers the matching screen-sharing backend for the active
 
 **Settings → Screen sharing & files** writes the matching portal choice and can configure the file picker independently. GNOME and KDE remain valid file-picker choices; KDE screen capture is not offered.
 
-**Apply** writes `~/.config/xdg-desktop-portal/niri-portals.conf` or `hyprland-portals.conf`, keeps a one-time copy of previous files in `~/.local/state/flamenco/backup/portals/`, and restarts the portal service. Apps that were already open may need a restart. From a terminal: `flamenco portals get` / `flamenco portals apply --json '{"ScreenCast":"gnome","Screenshot":"gnome","FileChooser":"gtk"}'` (use `hyprland` for both capture features on Hyprland).
+**Apply** writes `~/.config/xdg-desktop-portal/niri-portals.conf`, or the file named after your compositor, keeps a one-time copy of previous files in `~/.local/state/flamenco/backup/portals/`, and restarts the portal service. Apps that were already open may need a restart. From a terminal: `flamenco portals get` / `flamenco portals apply --json '{"ScreenCast":"gnome","Screenshot":"gnome","FileChooser":"gtk"}'` (use `hyprland` for both capture features on Hyprland).
 
 ### System check
 
@@ -769,7 +823,7 @@ flamenco pointer apply --json '{"mouseSpeed":-0.3,"mouseAccel":"flat","tap":true
 
 ### Displays
 
-**Settings → Displays** (or `flamenco settings displays`) configures your monitors through niri or Hyprland.
+**Settings → Displays** (or `flamenco settings displays`) configures your monitors through the compositor.
 
 1. **Arrange:** drag screens on the canvas to position them. They snap to each other's edges. Click a screen to select it. The list below the canvas includes disabled outputs. **Sort primary display first** changes the list order without moving any screens.
 2. **Configure the selected display:**

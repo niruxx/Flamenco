@@ -14,7 +14,7 @@
   <a href="docs/guide.md#troubleshooting">Troubleshooting</a>
 </p>
 
-**Flamenco Shell** brings a bar, launcher, control center, notifications and lock screen to [niri](https://github.com/YaLTeR/niri) and [Hyprland](https://hyprland.org). It runs on [Quickshell](https://quickshell.org) and includes a Settings app for both the shell and your compositor.
+**Flamenco Shell** brings a bar, launcher, control center, notifications and lock screen to [niri](https://github.com/YaLTeR/niri) and [Hyprland](https://hyprland.org), with new, not yet widely tested support for [Umbriel, Sway and Mango](docs/guide.md#umbriel-sway-mango). It runs on [Quickshell](https://quickshell.org) and includes a Settings app for both the shell and your compositor.
 
 The default layout puts workspaces on the left, media in the middle and system controls on the right. Open Settings to move the bar to another edge, change its widgets or switch layouts. You can keep your colors when you change layouts.
 
@@ -33,13 +33,16 @@ flamenco doctor
 
 On Arch Linux, you can build the package instead with `(cd packaging/arch && makepkg -si)`.
 
-**Preview your compositor configuration before applying it.** The niri and Hyprland install commands back up and replace your existing configuration. Biri uses a separate profile. If you maintain your own config, use the preview to choose which bindings and startup commands to add.
+**Preview your compositor configuration before applying it.** The install commands back up and replace your existing configuration. Biri uses a separate profile. If you maintain your own config, use the preview to choose which bindings and startup commands to add.
 
 | Compositor | Preview | Install configuration |
 | --- | --- | --- |
 | [Biri](docs/guide.md#biri) | `flamenco biri status` | Choose **Flamenco (Biri)** in Flamenco Greeter |
 | [niri](docs/guide.md#getting-started) | `flamenco niri-config --print` | `flamenco niri-config` |
 | [Hyprland](docs/guide.md#hyprland) | `flamenco hyprland-config --print` | `flamenco hyprland-config` |
+| [Umbriel](docs/guide.md#umbriel-sway-mango) | `flamenco umbriel-config --print` | `flamenco umbriel-config` |
+| [Sway](docs/guide.md#umbriel-sway-mango) | `flamenco sway-config --print` | `flamenco sway-config` |
+| [Mango](docs/guide.md#umbriel-sway-mango) | `flamenco mango-config --print` | `flamenco mango-config` |
 
 Log out and start your compositor session. The generated configuration starts Flamenco automatically. Run `flamenco setup` to reopen the setup wizard.
 

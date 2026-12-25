@@ -134,7 +134,7 @@ CompactPage {
             key: "goodbye"
         }
         ChoiceRow {
-            visible: !Niri.hyprland
+            visible: Niri.isNiri
             title: I18n.tr("Logging out")
             subtitle: sess.c.logout === "niri" ? "niri asks \"Exit niri?\" itself, with no goodbye screen first" : I18n.tr("Flamenco logs out right away (after the goodbye screen and the power menu's hold)")
             icon: "exit_to_app"

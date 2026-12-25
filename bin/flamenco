@@ -71,6 +71,8 @@
   flamenco niri-config [--print | --snippet]   write a complete ~/.config/niri/config.kdl (backs up the old one)
   flamenco hyprland-config [--lua|--conf] [--print]   write a complete Hyprland config (hyprland.lua or .conf; old one backed up)
   flamenco hypr-dispatch ACTION [ARGS]   run a niri-style action on Hyprland (used by the shell)
+  flamenco umbriel-config | sway-config | mango-config [--print]   write a complete config for that compositor (old one backed up)
+  flamenco wm events | action ACTION [ARGS]   live state and niri-style actions on Umbriel, Sway and Mango (used by the shell)
   flamenco users list | name "Full Name" | avatar PICTURE | password [USER] | add USER "Name" [--admin] | remove USER | admin USER on|off
                                your account and (as an administrator) the other accounts; root steps ask for sudo
   flamenco bar toggle|show|hide | mode never|auto|windows   hide the bar (by hand, automatically, or while windows are open)
@@ -207,6 +209,22 @@ def apply_sdl_wayland_environment() -> None:
             print(f"flamenco: couldn't update the user service environment: {detail}", file=sys.stderr)
 
 
+COMPOSITOR_ENV = {"hyprland": "HYPRLAND_INSTANCE_SIGNATURE", "niri": "NIRI_SOCKET", "umbriel": "UMBRIEL_SOCKET",
+                  "mango": "MANGO_INSTANCE_SIGNATURE", "sway": "SWAYSOCK"}
+
+
+def compositor() -> str:
+    """The compositor this session runs on. shell/Services/Niri.qml decides the same way."""
+    names = [d for d in os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":") if d in COMPOSITOR_ENV]
+    running = [c for c, var in COMPOSITOR_ENV.items() if os.environ.get(var)]
+    # one started inside another inherits its variable: the desktop's name tells them apart
+    return next((c for c in names if c in running), next(iter(running + names), "niri"))
+
+
+def session_socket() -> str:
+    return next((os.environ[v] for v in COMPOSITOR_ENV.values() if os.environ.get(v)), "")
+
+
 def launch_data_dirs() -> list[str]:
     paths = (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
     for root in (XDG_DATA / "flatpak", Path("/var/lib/flatpak")):
@@ -222,7 +240,7 @@ def sync_launch_environment() -> bool:
     if not os.environ.get("WAYLAND_DISPLAY"):
         return False
     keys = [k for k in ("WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "XDG_CURRENT_DESKTOP",
-                         "XDG_SESSION_TYPE", "XDG_DATA_DIRS", "NIRI_SOCKET", "HYPRLAND_INSTANCE_SIGNATURE")
+                         "XDG_SESSION_TYPE", "XDG_DATA_DIRS", *COMPOSITOR_ENV.values())
             if os.environ.get(k)]
     for cmd in (["dbus-update-activation-environment", "--systemd"],
                 ["systemctl", "--user", "import-environment"]):
@@ -247,7 +265,7 @@ def cmd_run(args: list[str]) -> int:
                 os.environ[key] = value
     else:
         apply_sdl_wayland_environment()
-    if not remote.get("active") and (os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or os.environ.get("NIRI_SOCKET")):
+    if not remote.get("active") and session_socket():
         sync_launch_environment()
     if compositor() == "hyprland":
         if hypr_lua():
@@ -1432,6 +1450,9 @@ def apply_cursor(s: "Spec", m: dict) -> list[str]:
     if compositor() == "hyprland":
         (lua_apply_cursor if hypr_lua() else hypr_apply_cursor)(theme, size)
         done.append("hypr-cursor")
+    elif (wm := wm_backend()) and wm.linked():
+        wm.update(cursor={"theme": theme, "size": size})
+        done.append(f"{wm.name}-cursor")
 
     # 1) niri's own cursor
     if compositor() == "niri" and NIRI_CONFIG.is_file():
@@ -1953,6 +1974,12 @@ def is_internal(name: str) -> bool:
 
 
 def display_power(name: str, on: bool, hypr: bool) -> bool:
+    if wm := wm_backend():
+        try:
+            wm.apply_outputs([{"name": name, "enabled": on}])
+            return True
+        except WMError:
+            return False
     if hypr:
         line = f"{name}, preferred, auto, auto" if on else f"{name}, disable"
         r = subprocess.run(["hyprctl", "keyword", "monitor", line], capture_output=True, text=True)
@@ -1987,8 +2014,9 @@ def display_create_virtual() -> int:
 def display_fallback(quiet: bool = False) -> int:
     hypr = compositor() == "hyprland"
     try:
-        outs = hypr_display_list() if hypr else display_list()
-    except SystemExit:
+        wm = wm_backend()
+        outs = wm.outputs() if wm else hypr_display_list() if hypr else display_list()
+    except (SystemExit, WMError):
         return 1        # compositor not reachable
     # Hyprland adds a headless FALLBACK output when nothing is on; it doesn't count
     outs = [o for o in outs if o["name"] != "FALLBACK" and not o["name"].startswith("HEADLESS")]
@@ -2046,6 +2074,9 @@ def hdr_icc_signal(f):
 
 
 def cmd_display(args: list[str]) -> int:
+    wm = wm_backend() if "--from" not in args and args[:1] != ["commands"] else None
+    if wm:
+        return wm_guard(lambda: wm_display(wm, args))
     sub = args[0] if args else "list"
     hypr = compositor() == "hyprland" and "--from" not in args
     niri = compositor() == "niri" and "--from" not in args
@@ -3024,6 +3055,8 @@ def apply_pointer_input(text: str, p: dict) -> str:
 
 
 def cmd_pointer(args: list[str]) -> int:
+    if wm := wm_backend():
+        return wm_guard(lambda: wm_settings(wm, "pointer", args))
     sub = args[0] if args else "get"
     hypr = compositor() == "hyprland"
     if sub == "get":
@@ -3188,6 +3221,10 @@ def game_output_mode(*, remote=False):
             output = next(m for m in monitors if m.get("focused"))
             mode = output
             rotated = output.get("transform", 0) % 2
+        elif wm := wm_backend():
+            output = next(o for o in wm.outputs() if o["focused"] and o["current"])
+            mode = {"width": output["current"]["w"], "height": output["current"]["h"], "refresh_rate": output["current"]["r"]}
+            rotated = output["transform"] in ("90", "270", "flipped-90", "flipped-270")
         else:
             output = niri_game_output()
             index = output["current_mode"]
@@ -3551,6 +3588,8 @@ def write_niri_config(new: str, old: str) -> None:
 
 def cmd_keyboard(args: list[str]) -> int:
     sub = args[0] if args else "get"
+    if sub in ("get", "apply") and (wm := wm_backend()):
+        return wm_guard(lambda: wm_settings(wm, "keyboard", args))
     if compositor() == "hyprland" and sub in ("get", "apply"):
         if sub == "get":
             kb = {"layout": "", "variant": "", "options": "", "model": "", "repeatDelay": 600, "repeatRate": 25,
@@ -5016,6 +5055,11 @@ def record_state() -> dict | None:
 
 
 def focused_output() -> str:
+    if wm := wm_backend():
+        try:
+            return wm.focused_output()
+        except WMError:
+            return ""
     if compositor() == "hyprland":
         try:
             mons = json.loads(run_out(["hyprctl", "monitors", "-j"]) or "[]")
@@ -5280,6 +5324,8 @@ def hypr_keys() -> list[dict]:
 def cmd_keys(args: list[str]) -> int:
     if compositor() == "hyprland":
         keys = hypr_keys()
+    elif wm := wm_backend():
+        keys = wm_keys(wm)
     else:
         keys = niri_keys(NIRI_CONFIG.read_text() if NIRI_CONFIG.is_file() else "")
     if "--json" in args:
@@ -5324,9 +5370,9 @@ def cmd_emoji(args: list[str]) -> int:
 def cmd_pick_color(args: list[str]) -> int:
     """Pick a color on screen: copied to the clipboard as #rrggbb (and printed)."""
     hexv = ""
-    if compositor() == "hyprland":
+    if compositor() != "niri":
         if not shutil.which("hyprpicker"):
-            die("picking a color on Hyprland needs hyprpicker")
+            die("picking a color on this compositor needs hyprpicker")
         hexv = run_out(["hyprpicker", "-f", "hex"]).strip()
     else:
         out = run_out(["niri", "msg", "--json", "pick-color"]).strip()
@@ -8734,6 +8780,8 @@ SUPER_BIND = 'Mod { release { spawn "flamenco" "ipc" "superKey" "tap"; }; }'
 
 def native_super_supported() -> bool:
     # Probe the syntax instead of guessing which builds have release binds.
+    if compositor() == "umbriel":
+        return True
     if compositor() != "niri" or not shutil.which("niri"):
         return False
     import tempfile
@@ -8744,6 +8792,13 @@ def native_super_supported() -> bool:
 
 
 def configure_super(enabled: bool) -> bool:
+    if compositor() == "umbriel":
+        wm = Umbriel()
+        if not wm.linked():
+            return False
+        if bool(wm.state().get("superKey")) != enabled:
+            wm.update(superKey=enabled)
+        return enabled
     if compositor() != "niri" or not NIRI_CONFIG.is_file():
         return False
     old = NIRI_CONFIG.read_text()
@@ -9566,7 +9621,9 @@ def cmd_fingerprint(args: list[str]) -> int:
 # Which xdg-desktop-portal backend handles each feature is set per desktop in
 # ~/.config/xdg-desktop-portal/{niri,hyprland}-portals.conf.
 
-PORTAL_CONF = XDG_CONFIG / ("xdg-desktop-portal/" + ("hyprland" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or "hyprland" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower() else "niri") + "-portals.conf")
+PORTAL_CONF = XDG_CONFIG / f"xdg-desktop-portal/{compositor()}-portals.conf"
+# the backend that can capture the screen on each compositor
+CAPTURE_PORTALS = {"niri": "gnome", "hyprland": "hyprland", "umbriel": "umbriel", "sway": "wlr", "mango": "wlr"}
 PORTAL_IFACES = {
     "ScreenCast": "org.freedesktop.impl.portal.ScreenCast",
     "Screenshot": "org.freedesktop.impl.portal.Screenshot",
@@ -9579,10 +9636,15 @@ PORTAL_NIRI = {
     "kde": ("no", "its screen capture needs KWin (Plasma's own compositor); its file chooser and other dialogs are fine"),
     "cosmic": ("no", "relies on COSMIC compositor protocols niri doesn't implement"),
     "hyprland": ("works" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "no", "screens and windows on Hyprland" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "Hyprland only"),
+    "umbriel": ("no", "Umbriel only"),
     "gtk": ("n/a", "file chooser, settings and other basics; no screen capture"),
 }
+if compositor() in ("umbriel", "sway", "mango"):
+    PORTAL_NIRI["gnome"] = ("no", "its screen capture needs niri or GNOME; its file chooser is fine")
+    PORTAL_NIRI[CAPTURE_PORTALS[compositor()]] = ("works", f"screen sharing on {compositor().capitalize()}")
 PORTAL_PACKAGES = {"gnome": "xdg-desktop-portal-gnome", "hyprland": "xdg-desktop-portal-hyprland",
                    "kde": "xdg-desktop-portal-kde",
+                   "umbriel": "xdg-desktop-portal-umbriel", "wlr": "xdg-desktop-portal-wlr",
                    "gtk": "xdg-desktop-portal-gtk", "cosmic": "xdg-desktop-portal-cosmic"}
 
 
@@ -9641,9 +9703,9 @@ def portals_diagnose() -> int:
     procs = "\n".join(l[:140] for l in run("ps", "-eo", "comm=,args=").splitlines() if l.startswith(("xdg-desktop-por", ".xdg-desktop-po")))
     print("== running portal processes:\n" + (procs or "(none)"))
     for unit in ("xdg-desktop-portal", "xdg-desktop-portal-wlr", "xdg-desktop-portal-gnome",
-                 "xdg-desktop-portal-hyprland", "plasma-xdg-desktop-portal-kde"):
+                 "xdg-desktop-portal-hyprland", "xdg-desktop-portal-umbriel", "plasma-xdg-desktop-portal-kde"):
         print(f"== {unit}: " + run("systemctl", "--user", "is-active", unit + ".service"))
-    for b in ("niri", "Hyprland"):
+    for b in ("niri", "Hyprland", "umbriel", "sway"):
         if shutil.which(b):
             print(f"== {b}:", run(b, "--version").splitlines()[0] if run(b, "--version") else "?")
     xdpw = next((p for p in ("/usr/lib/xdg-desktop-portal-wlr", "/usr/libexec/xdg-desktop-portal-wlr") if Path(p).exists()), "")
@@ -9657,7 +9719,7 @@ def portals_diagnose() -> int:
         print("== recent portal logs:")
         print(run("journalctl", "--user", "-b", "--no-pager", "-n", "60", "-u", "xdg-desktop-portal-wlr.service",
                   "-u", "xdg-desktop-portal.service", "-u", "xdg-desktop-portal-gnome.service",
-                  "-u", "xdg-desktop-portal-hyprland.service", timeout=20))
+                  "-u", "xdg-desktop-portal-hyprland.service", "-u", "xdg-desktop-portal-umbriel.service", timeout=20))
     return 0
 
 
@@ -9771,7 +9833,7 @@ def cmd_portals(args: list[str]) -> int:
             die("usage: flamenco portals apply --json SPEC")
         spec = json.loads(args[args.index("--json") + 1])
         installed = {p["name"] for p in installed_portals()}
-        required_capture = "hyprland" if compositor() == "hyprland" else "gnome"
+        required_capture = CAPTURE_PORTALS[compositor()]
         for feature in ("ScreenCast", "Screenshot"):
             selected = spec.get(feature)
             if selected and selected != required_capture:
@@ -10861,15 +10923,6 @@ HYPR_KEYS = {"Comma": "comma", "Period": "period", "Slash": "slash", "BackSlash"
 HYPR_MODS = {"mod": "SUPER", "super": "SUPER", "ctrl": "CTRL", "alt": "ALT", "shift": "SHIFT"}
 
 
-def compositor() -> str:
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return "hyprland"
-    if os.environ.get("NIRI_SOCKET"):
-        return "niri"
-    desk = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
-    return "hyprland" if "hyprland" in desk else "niri"
-
-
 def hypr_niri_action(action: str) -> str | None:
     """Translate a niri action into a Hyprland dispatcher (None if there's no equivalent)."""
     a = action.split()
@@ -11585,6 +11638,1711 @@ def cmd_hypr_dispatch(args: list[str]) -> int:
     return 1
 
 
+# ─────────────────────────────── Umbriel, Sway, Mango ────────────────────────
+# Compositors beyond niri and Hyprland. Each one is a WM subclass that
+#   - reads live state and reports it in niri's shape (`flamenco wm events`),
+#   - runs niri-style actions (`flamenco wm action`, or lines on events' stdin),
+#   - writes one generated file, which the compositor's own config includes.
+# What the generated file is made from sits next to it in flamenco.json. It isn't
+# a comment in the file itself: Mango reads lines into a small fixed buffer.
+
+class WMError(RuntimeError):
+    pass
+
+
+# The defaults of data/niri/config.kdl. A Flamenco shortcut on the same key wins.
+WM_MEDIA_BINDS = [
+    ("XF86AudioRaiseVolume", "flamenco volume up || wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"),
+    ("XF86AudioLowerVolume", "flamenco volume down || wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),
+    ("XF86AudioMute", "flamenco volume mute || wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+    ("XF86AudioMicMute", "flamenco volume mic-mute || wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
+    ("XF86MonBrightnessUp", "flamenco brightness up || brightnessctl --class=backlight set +5%"),
+    ("XF86MonBrightnessDown", "flamenco brightness down || brightnessctl --class=backlight set 5%-"),
+    ("XF86KbdBrightnessUp", "flamenco brightness kbd up || brightnessctl --device='*::kbd_backlight' set +1"),
+    ("XF86KbdBrightnessDown", "flamenco brightness kbd down || brightnessctl --device='*::kbd_backlight' set 1-"),
+    ("XF86AudioPlay", "flamenco media toggle || playerctl play-pause"),
+    ("XF86AudioNext", "flamenco media next || playerctl next"),
+    ("XF86AudioPrev", "flamenco media previous || playerctl previous"),
+]
+WM_ACTION_BINDS = [
+    ("Mod+Shift+Slash", "show-hotkey-overlay"), ("Mod+O", "toggle-overview"), ("Mod+Q", "close-window"),
+    *[(f"Mod+{k}", a) for keys, a in (
+        (("Left", "H"), "focus-column-left"), (("Down", "J"), "focus-window-down"),
+        (("Up", "K"), "focus-window-up"), (("Right", "L"), "focus-column-right")) for k in keys],
+    *[(f"Mod+Ctrl+{k}", a) for keys, a in (
+        (("Left", "H"), "move-column-left"), (("Down", "J"), "move-window-down"),
+        (("Up", "K"), "move-window-up"), (("Right", "L"), "move-column-right")) for k in keys],
+    ("Mod+Home", "focus-column-first"), ("Mod+End", "focus-column-last"),
+    ("Mod+Ctrl+Home", "move-column-to-first"), ("Mod+Ctrl+End", "move-column-to-last"),
+    *[(f"Mod+Shift+{d.capitalize()}", f"focus-monitor-{d}") for d in ("left", "down", "up", "right")],
+    *[(f"Mod+Shift+Ctrl+{d.capitalize()}", f"move-column-to-monitor-{d}") for d in ("left", "down", "up", "right")],
+    ("Mod+Page_Down", "focus-workspace-down"), ("Mod+Page_Up", "focus-workspace-up"),
+    ("Mod+U", "focus-workspace-down"), ("Mod+I", "focus-workspace-up"),
+    ("Mod+Ctrl+Page_Down", "move-column-to-workspace-down"), ("Mod+Ctrl+Page_Up", "move-column-to-workspace-up"),
+    ("Mod+Ctrl+U", "move-column-to-workspace-down"), ("Mod+Ctrl+I", "move-column-to-workspace-up"),
+    ("Mod+Shift+Page_Down", "move-workspace-down"), ("Mod+Shift+Page_Up", "move-workspace-up"),
+    *[(f"Mod+{n}", f"focus-workspace {n}") for n in range(1, 10)],
+    *[(f"Mod+Ctrl+{n}", f"move-column-to-workspace {n}") for n in range(1, 10)],
+    ("Mod+BracketLeft", "consume-or-expel-window-left"), ("Mod+BracketRight", "consume-or-expel-window-right"),
+    ("Mod+R", "switch-preset-column-width"), ("Mod+Shift+R", "switch-preset-window-height"),
+    ("Mod+F", "maximize-column"), ("Mod+Shift+F", "fullscreen-window"), ("Mod+C", "center-column"),
+    ("Mod+Minus", 'set-column-width "-10%"'), ("Mod+Equal", 'set-column-width "+10%"'),
+    ("Mod+Shift+Minus", 'set-window-height "-10%"'), ("Mod+Shift+Equal", 'set-window-height "+10%"'),
+    ("Mod+V", "toggle-window-floating"), ("Mod+Shift+V", "switch-focus-between-floating-and-tiling"),
+    ("Mod+Shift+W", "toggle-column-tabbed-display"),
+    ("Print", "screenshot"), ("Ctrl+Print", "screenshot-screen"), ("Alt+Print", "screenshot-window"),
+    ("Mod+Shift+E", "quit"), ("Ctrl+Alt+Delete", "quit"), ("Mod+Shift+P", "power-off-monitors"),
+]
+# niri actions the shell does itself on these compositors
+WM_SHELL_ACTIONS = {
+    "screenshot": "flamenco screenshot region", "screenshot-screen": "flamenco screenshot screen",
+    "screenshot-window": "flamenco screenshot window", "show-hotkey-overlay": "flamenco keys show",
+}
+WM_ENV = {"QT_QPA_PLATFORMTHEME": "qt6ct", "ELECTRON_OZONE_PLATFORM_HINT": "auto",
+          "SDL_VIDEO_DRIVER": "wayland", "SDL_VIDEODRIVER": "wayland"}
+WM_VALUE_FLAGS = ("--id", "--window-id", "--workspace-id", "--output", "--focus", "-x", "-y")
+# the shell's surfaces that get blur (not the wallpaper, desktop, frame or invisible edges)
+WM_BLUR_LAYERS = ("^flamenco-(bar|dock|osd|notifications|notification-shade|power|switcher|wallpapers|widgets|"
+                  "display-confirm|control|calendar|volume|launcher|clipboard|notepad|assistant|keys|performance|"
+                  "wallpaper-grid|thirdparty|power-menu)$")
+
+
+def wm_parse(args: list[str]) -> tuple[str, list[str], dict]:
+    """niri action arguments → (name, positional arguments, options)."""
+    if not args:
+        raise WMError("no action given")
+    pos, opts, i = [], {}, 1
+    while i < len(args):
+        a = args[i]
+        if a in WM_VALUE_FLAGS and i + 1 < len(args):
+            opts[a.lstrip("-")] = args[i + 1]
+            i += 2
+            continue
+        if a.startswith("--"):
+            opts[a[2:]] = True
+        else:
+            pos.append(a)
+        i += 1
+    return args[0], pos, opts
+
+
+def wm_change(change: str) -> tuple[str, float, bool]:
+    """niri's size changes: "+5%", "-40", "50%", "1200" → (sign or "", amount, is a percentage)."""
+    m = re.fullmatch(r"([+-]?)(\d+(?:\.\d+)?)(%?)", change.strip())
+    if not m:
+        raise WMError(f"not a size: {change!r}")
+    return m.group(1), float(m.group(2)), bool(m.group(3))
+
+
+def wm_regex(s: str, exact: bool = False) -> str:
+    """A case-insensitive pattern without inline flags or backslashes: std::regex (Umbriel)
+    knows no (?i), and Sway and Mango each give backslashes, commas and colons a meaning."""
+    out = []
+    for c in s:
+        if c.isalpha() and c.isascii():
+            out.append(f"[{c.upper()}{c.lower()}]")
+        elif c in ".$*+?(){}|":
+            out.append(f"[{c}]")
+        elif c.isalnum() or c in " -_/@#&=!~":
+            out.append(c)
+        else:
+            out.append(".")
+    return f"^{''.join(out)}$" if exact else "".join(out)
+
+
+def wm_bind_key(key: str) -> str:
+    return norm_key(re.sub(r"(?i)(^|\+)mod(?=\+|$)", r"\1Super", key.strip()))
+
+
+class WM:
+    name = label = portal = ""
+    main = include = ""             # the compositor's config file, and the line that loads Flamenco's
+    comment = "#"
+    shell_actions = {}              # niri actions that need more than one step here
+    direct_command = re.compile(r"")    # shell commands that can stand in the config as they are
+
+    def __init__(self):
+        self.dir = XDG_CONFIG / self.name
+        self.config = self.dir / self.main
+        self.file = self.dir / ("flamenco" + self.config.suffix if self.config.suffix else "flamenco.conf")
+        self.state_file = self.dir / "flamenco.json"
+        self.scripts: dict[str, str] = {}
+
+    # ── what Settings chose ──
+    def state(self) -> dict:
+        try:
+            d = json.loads(self.state_file.read_text())
+            return d if isinstance(d, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def windows(self, st: dict) -> dict:
+        return window_norm(st.get("windows") or {})
+
+    def linked(self) -> bool:
+        try:
+            return any(self.file.name in l and not l.lstrip().startswith("#")
+                       for l in self.config.read_text().splitlines())
+        except OSError:
+            return False
+
+    def update(self, **parts):
+        """Change some settings, write the config and load it. A config the compositor
+        rejects is never put in place."""
+        if not self.linked():
+            die(f"{self.config} doesn't load Flamenco's settings (run `flamenco {self.name}-config` first)")
+        old = self.state()
+        new = {**old, **parts}
+        if new != old or not self.file.is_file():
+            self.commit(new)
+        self.reload()
+
+    def commit(self, st: dict):
+        self.scripts = {}
+        text = "\n".join([f"{self.comment} {MARKER}: managed by Flamenco Settings, regenerated on change",
+                          f"{self.comment} Your own settings belong in {self.config.name}.", *self.render(st)]) + "\n"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        if self.scripts:
+            self.script_dir().mkdir(exist_ok=True)
+        for name, body in self.scripts.items():
+            (self.script_dir() / name).write_text(body)
+        tmp = self.file.with_name(".flamenco-check" + self.file.suffix)
+        try:
+            tmp.write_text(text)
+            error = self.validate(tmp)
+            if error:
+                raise ValueError(f"{self.label} rejected the new settings, nothing was changed: {error}")
+            tmp.replace(self.file)
+        finally:
+            tmp.unlink(missing_ok=True)
+        tmp = self.state_file.with_name(".flamenco-state.json")
+        tmp.write_text(json.dumps(st, indent=1) + "\n")
+        tmp.replace(self.state_file)
+        if self.script_dir().is_dir():
+            for f in self.script_dir().glob("*.sh"):
+                if f.name not in self.scripts:
+                    f.unlink(missing_ok=True)
+
+    def check(self, cmd: list[str]) -> str:
+        """Run the compositor's own config check: "" when fine (or it isn't installed)."""
+        if not shutil.which(cmd[0]):
+            return ""
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        return "" if r.returncode == 0 else ((r.stderr or r.stdout).strip().splitlines() or ["invalid config"])[-1]
+
+    # ── key bindings ──
+    def script_dir(self) -> Path:
+        return self.dir / "flamenco-commands"
+
+    def command(self, cmd: str) -> str:
+        """A shell command as the config can carry it: as is, or through a small script when it
+        has characters the config format would interpret."""
+        if self.direct_command.fullmatch(cmd) and len(cmd) < 160:
+            return cmd
+        import hashlib
+        name = hashlib.sha256(cmd.encode()).hexdigest()[:12] + ".sh"
+        self.scripts[name] = f"#!/bin/sh\n{cmd}\n"
+        return f"sh {shlex.quote(str(self.script_dir() / name))}"
+
+    def binds(self, st: dict) -> list[dict]:
+        """Every binding: {key, title, locked, exec: shell command} or {…, native: compositor action}."""
+        shortcuts = st.get("shortcuts") or []
+        keys = [wm_bind_key(sc["key"]) for sc in shortcuts]
+        dup = {k for k in keys if keys.count(k) > 1}
+        if dup:
+            raise ValueError("the same key is used twice: " + ", ".join(sorted(dup)))
+        out, taken = [], set()
+        for sc in shortcuts:
+            key, t, v = sc["key"].strip(), sc.get("type"), str(sc.get("value", "")).strip()
+            if not re.fullmatch(r"[A-Za-z0-9_+]+", key):
+                raise ValueError(f"invalid key combination: {key!r}")
+            b = {"key": key, "title": sc.get("title", ""), "locked": bool(sc.get("locked"))}
+            if t == "none":
+                pass
+            elif t == "flamenco":
+                if v not in SHELL_FUNCTIONS:
+                    raise ValueError(f"unknown Flamenco function: {v!r}")
+                b["exec"] = shlex.join(["flamenco", *SHELL_FUNCTIONS[v][1]])
+            elif t == "app":
+                if not v:
+                    raise ValueError(f"{key}: no app chosen")
+                b["exec"] = app_launch_command(v)
+            elif t == "command":
+                if not v or "\n" in v:
+                    raise ValueError(f"{key}: not a one-line command")
+                b["exec"] = v
+            elif t == "niri":
+                b["locked"] = False
+                if not self.bind_action(b, v, st):
+                    continue            # nothing to bind here: leave the key to the defaults
+            else:
+                raise ValueError(f"{key}: unknown shortcut type {t!r}")
+            taken.add(wm_bind_key(key))
+            if t != "none":
+                out.append(b)
+        base = [{"key": k, "title": "Terminal", "exec": st.get("terminal") or pick_terminal()} for k in ("Mod+T", "Mod+Return")]
+        base += [{"key": k, "title": key_title("spawn-sh", [c]), "exec": c, "locked": True} for k, c in WM_MEDIA_BINDS]
+        for k, action in WM_ACTION_BINDS:
+            b = {"key": k, "title": ""}
+            if self.bind_action(b, action, st):
+                base.append(b)
+        return out + [b for b in base if wm_bind_key(b["key"]) not in taken]
+
+    def bind_action(self, b: dict, action: str, st: dict) -> bool:
+        shell = {**WM_SHELL_ACTIONS, **self.shell_actions}
+        try:
+            name, pos, _ = wm_parse(shlex.split(action))
+            native = None if name in shell else self.native(name, pos, st)
+        except (ValueError, WMError):
+            return False
+        if name in shell:
+            b["exec"] = shell[name]
+        elif native:
+            b["native"] = native
+        else:
+            return False
+        b["title"] = b["title"] or key_title(name, pos)
+        b["once"] = name.startswith(("toggle-", "close-", "fullscreen-", "maximize-")) or name == "quit"
+        return True
+
+    def wheel(self, st: dict) -> tuple[str, str] | None:
+        """(action for wheel down, for wheel up) with Super held; None when switched off."""
+        cfg = workspace_scroll_norm(st.get("workspaceScroll"))
+        pair = ("focus-workspace-down", "focus-workspace-up")
+        return None if not cfg["enabled"] else pair[::-1] if cfg["inverted"] else pair
+
+    # ── actions ──
+    def perform(self, args: list[str]):
+        name, pos, opts = wm_parse(args)
+        win = opts.get("id") or opts.get("window-id")
+        if name in WM_SHELL_ACTIONS:
+            subprocess.Popen(["sh", "-c", WM_SHELL_ACTIONS[name].replace("flamenco", shlex.quote(self_path()), 1)],
+                             start_new_session=True)
+        elif name in ("overview", "toggle-overview"):
+            self.run_native("toggle-overview", [], None)
+        elif name in ("power-off-monitors", "power-on-monitors"):
+            self.power(name == "power-on-monitors")
+        elif name == "quit":
+            self.quit("skip-confirmation" in opts)
+        elif name == "focus-window" and win:
+            self.focus_window(win)
+        elif name == "focus-workspace" and "workspace-id" in opts:
+            self.focus_workspace(opts["workspace-id"], opts.get("output", ""), pos[0] if pos else "")
+        elif name == "move-window-to-workspace" and win:
+            self.move_to_workspace(win, opts.get("workspace-id", ""), opts.get("output", ""), pos[-1] if pos else "")
+        elif name == "move-window-to-monitor" and win and pos:
+            self.move_to_output(win, pos[-1])
+        elif name in ("move-window-to-floating", "move-window-to-tiling") and win:
+            self.set_floating(win, name == "move-window-to-floating")
+        elif name == "move-floating-window" and win:
+            self.move_by(win, int(opts.get("x", 0)), int(opts.get("y", 0)))
+        elif name == "center-window":
+            self.center(win)
+        else:
+            self.run_native({"set-window-width": "set-column-width"}.get(name, name), pos, win)
+
+    def run_native(self, name: str, pos: list[str], win: str | None):
+        native = self.native(name, pos, self.state())
+        if not native:
+            raise WMError(f"{self.label} has no equivalent for {name!r}")
+        self.send(native, win)
+
+    # ── displays ──
+    def output_spec(self, st: dict, spec: list[dict]) -> dict:
+        """Saved outputs with `spec` merged in. Displays that aren't connected keep their settings."""
+        saved = dict(st.get("outputs") or {})
+        for o in spec:
+            keep = {k: o[k] for k in ("mode", "scale", "transform", "x", "y", "vrr") if o.get(k) is not None}
+            saved[o["name"]] = {**saved.get(o["name"], {}), **(keep if o.get("enabled", True) else {}),
+                                "enabled": bool(o.get("enabled", True))}
+        return saved
+
+    def focused_output(self) -> str:
+        return next((w["output"] for w in self.snapshot().get("workspaces", []) if w["is_focused"]), "")
+
+    def focused_window_geometry(self) -> str:
+        w = next((w for w in self.snapshot().get("windows", []) if w["is_focused"]), None)
+        if not w or not w.get("rect"):
+            raise WMError("no focused window")
+        x, y, width, height = w["rect"]
+        return f"{x},{y} {width}x{height}"
+
+    # each backend's own part
+    def reload(self): raise NotImplementedError
+    def validate(self, path: Path) -> str: raise NotImplementedError
+    def render(self, st: dict) -> list[str]: raise NotImplementedError
+    def native(self, name: str, pos: list[str], st: dict) -> str | None: raise NotImplementedError
+    def send(self, native: str, win: str | None = None): raise NotImplementedError
+    def snapshot(self) -> dict: raise NotImplementedError
+    def watch(self, emit): raise NotImplementedError
+    def outputs(self) -> list[dict]: raise NotImplementedError
+    def apply_outputs(self, spec: list[dict]): raise NotImplementedError
+    def version(self) -> str: raise NotImplementedError
+
+
+def wm_connect(path: str):
+    import socket
+    if not path:
+        raise WMError("the compositor's socket isn't set in this environment")
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(5)
+    try:
+        s.connect(path)
+    except OSError as e:
+        s.close()
+        raise WMError(f"couldn't reach the compositor: {e}") from None
+    return s
+
+
+def wm_ask(path: str, line: str) -> dict:
+    """One JSON reply to one line of text (Umbriel, Mango)."""
+    try:
+        with wm_connect(path) as s, s.makefile("rb") as f:
+            s.sendall(line.encode() + b"\n")
+            return json.loads(f.readline() or b"{}")
+    except (OSError, ValueError) as e:
+        raise WMError(f"no answer from the compositor: {e}") from None
+
+
+def wm_mode_list(modes, refresh_key: str, scale: int = 1) -> list[dict]:
+    return [{"w": m["width"], "h": m["height"], "r": round(m.get(refresh_key, 0) * scale),
+             "preferred": bool(m.get("preferred"))} for m in modes or []]
+
+
+def toml_str(v) -> str:
+    return json.dumps(re.sub(r"[\x00-\x1f\x7f]", " ", str(v)), ensure_ascii=False)
+
+
+# ── Umbriel ──
+
+class Umbriel(WM):
+    name, label, portal = "umbriel", "Umbriel", "umbriel"
+    main, include = "config.toml", '[include]\nfiles = ["flamenco.toml"]'
+    direct_command = re.compile(r"[^\x00-\x1f\x7f]+")
+    ACTIONS = {
+        "toggle-overview": "overview-toggle", "close-window": "window-close",
+        "fullscreen-window": "window-toggle-fullscreen", "maximize-column": "window-toggle-maximize",
+        "maximize-window-to-edges": "window-toggle-maximize-to-edges",
+        "toggle-window-floating": "window-toggle-floating", "center-column": "column-center",
+        "switch-focus-between-floating-and-tiling": "window-focus-switch-floating",
+        "toggle-column-tabbed-display": "column-toggle-tabbed", "focus-window-previous": "window-focus-last",
+        "focus-column-left": "window-focus-left", "focus-column-right": "window-focus-right",
+        "focus-window-up": "window-focus-up", "focus-window-down": "window-focus-down",
+        "focus-column-first": "column-focus-first", "focus-column-last": "column-focus-last",
+        "move-column-left": "column-move-left", "move-column-right": "column-move-right",
+        "move-window-up": "window-move-up", "move-window-down": "window-move-down",
+        "move-column-to-first": "column-move-to-first", "move-column-to-last": "column-move-to-last",
+        "consume-or-expel-window-left": "window-consume-or-expel-left",
+        "consume-or-expel-window-right": "window-consume-or-expel-right",
+        "focus-workspace-up": "workspace-previous", "focus-workspace-down": "workspace-next",
+        "focus-workspace-previous": "workspace-focus-last",
+        "move-workspace-up": "workspace-move-up", "move-workspace-down": "workspace-move-down",
+        "move-column-to-workspace-up": "column-move-to-workspace-previous",
+        "move-column-to-workspace-down": "column-move-to-workspace-next",
+        "move-window-to-workspace-up": "window-move-to-workspace-previous",
+        "move-window-to-workspace-down": "window-move-to-workspace-next",
+        "switch-preset-column-width": "window-cycle-primary-extent",
+        "switch-preset-window-height": "window-cycle-secondary-extent",
+        "toggle-keyboard-shortcuts-inhibit": "shortcuts-inhibit-toggle",
+        "power-off-monitors": "dpms-off", "power-on-monitors": "dpms-on", "quit": "session-quit",
+        **{f"focus-monitor-{d}": f"output-focus-{d}" for d in ("left", "right", "up", "down")},
+        **{f"move-column-to-monitor-{d}": f"column-move-to-output-{d}" for d in ("left", "right", "up", "down")},
+        **{f"move-window-to-monitor-{d}": f"window-move-to-output-{d}" for d in ("left", "right", "up", "down")},
+    }
+    # actions that take the window they're for; the others act on the focused one
+    TARGETED = ("window-close", "window-toggle-floating")
+    LAYOUTS = {"never": "never", "always": "always", "on-overflow": "on_overflow"}
+
+    def socket_path(self) -> str:
+        if os.environ.get("UMBRIEL_SOCKET"):
+            return os.environ["UMBRIEL_SOCKET"]
+        run, display = os.environ.get("XDG_RUNTIME_DIR"), os.environ.get("WAYLAND_DISPLAY")
+        return f"{run}/umbriel-{display}.sock" if run and display else ""
+
+    def ask(self, cmd: str, **fields):
+        r = wm_ask(self.socket_path(), json.dumps({"cmd": cmd, **fields}))
+        if "err" in r:
+            raise WMError(str(r["err"]))
+        return r.get("ok")
+
+    def act(self, action: str, **fields):
+        self.ask("action", action=action, **fields)
+
+    def reload(self):
+        # it also watches its files; this only makes the change immediate
+        try:
+            self.act("config-reload")
+        except WMError:
+            pass
+
+    def validate(self, path: Path) -> str:
+        if not shutil.which("umbriel"):
+            return ""
+        try:
+            d = json.loads(run_out(["umbriel", "config", "validate", "-c", str(path), "--json"]))
+            return next((x["message"] for x in d["diagnostics"] if x["severity"] == "error"), "")
+        except (ValueError, KeyError, TypeError):
+            return self.check(["umbriel", "config", "validate", "-c", str(path)])
+
+    def version(self) -> str:
+        return re.sub(r"(?i)^umbriel\s*v?", "", first_line(["umbriel", "--version"]))
+
+    def native(self, name, pos, st):
+        if name in self.ACTIONS:
+            return self.ACTIONS[name]
+        if name in ("focus-workspace", "move-column-to-workspace", "move-window-to-workspace") and pos:
+            verb = {"focus": "workspace-switch", "move-c": "column-move-to-workspace"}.get(
+                name[:5] if name.startswith("focus") else name[:6], "window-move-to-workspace")
+            if pos[0].isdigit():
+                return f"{verb} --index {pos[0]}" if 1 <= int(pos[0]) <= 64 else None
+            # the action syntax is split at spaces and has no quoting
+            return f"{verb} {pos[0]}" if re.fullmatch(r"[^\s-]\S*", pos[0]) else None
+        if name == "switch-layout":
+            return "keyboard-layout-next" if pos[:1] != ["prev"] else None
+        if name in ("set-column-width", "set-window-height") and pos:
+            sign, amount, percent = wm_change(pos[0])
+            if not percent or not amount:
+                return None             # pixels need the screen's size: send() works them out
+            extent = "primary" if name == "set-column-width" else "secondary"
+            if sign:
+                return f"window-modify-{extent}-extent {sign}{min(amount, 90) / 100:g}"
+            return f"window-set-{extent}-extent {max(10, min(amount, 100)) / 100:g}"
+        return None
+
+    def run_native(self, name, pos, win):
+        if name in ("set-column-width", "set-window-height") and pos and not pos[0].endswith("%"):
+            sign, amount, _ = wm_change(pos[0])
+            out = next((o for o in self.ask("outputs") if o.get("focused")), None)
+            size = (out or {}).get("logical_size", {}).get("width" if name == "set-column-width" else "height", 0)
+            if not size:
+                raise WMError("no focused output")
+            pos = [f"{sign}{100 * amount / size:.3f}%"]
+        elif name == "switch-layout" and pos[:1] == ["prev"]:
+            layouts = self.ask("keyboard-layouts")
+            n = len(layouts["names"])
+            self.act("keyboard-layout-set", index=(layouts["current_index"] - 1) % n + 1)
+            return
+        super().run_native(name, pos, win)
+
+    def send(self, native, win=None):
+        words = native.split()
+        if win and words[0] in self.TARGETED:
+            self.act(words[0], window=win)
+        elif win:
+            self.with_window(win, lambda: self.send(native))
+        else:
+            fields = {}
+            if words[0].endswith("-to-workspace") or words[0] == "workspace-switch":
+                fields["workspace"] = int(words[2]) if words[1] == "--index" else words[1]
+            elif len(words) > 1:
+                fields["delta" if "-modify-" in words[0] else "fraction"] = float(words[1])
+            self.act(words[0], **fields)
+
+    def with_window(self, win: str, do):
+        """Umbriel's other actions only act on the focused window: focus it, act, go back."""
+        before = next((w["id"] for w in self.ask("windows") if w.get("active")), "")
+        if before != win:
+            self.act("window-focus", window=win)
+        do()
+        if before and before != win:
+            self.act("window-focus", window=before)
+
+    def power(self, on):
+        self.act("dpms-on" if on else "dpms-off")
+
+    def quit(self, skip):
+        self.act("session-quit", skip_confirmation=skip)
+
+    def focus_window(self, win):
+        self.act("window-focus", window=win)
+
+    def focus_workspace(self, ident, output, idx):
+        self.ask("workspace-activate", args=[ident, output])
+
+    def move_to_workspace(self, win, ident, output, ref):
+        if ident:
+            ws = next((w for w in self.ask("workspaces") if w["id"] == ident), None)
+            if not ws or not ws.get("output"):
+                raise WMError("that workspace is gone")
+            fields = {"workspace": ws["index"], "output": ws["output"]}
+        else:
+            fields = {"workspace": int(ref) if ref.isdigit() else ref}
+        self.with_window(win, lambda: self.act("window-move-to-workspace-silent", **fields))
+
+    def move_to_output(self, win, output):
+        ws = next((w for w in self.ask("workspaces") if w.get("output") == output and w["active"]), None)
+        if not ws:
+            raise WMError(f"no workspace on {output}")
+        self.move_to_workspace(win, ws["id"], output, "")
+
+    def set_floating(self, win, on):
+        w = next((w for w in self.ask("windows") if w["id"] == win), None)
+        if w and bool(w["floating"]) != on:
+            self.act("window-toggle-floating", window=win)
+
+    def move_by(self, win, dx, dy):
+        self.act("window-move-by", dx=dx, dy=dy, window=win)
+
+    def center(self, win):
+        if win:
+            self.with_window(win, lambda: self.act("window-center"))
+        else:
+            self.act("window-center")
+
+    # live state
+    @staticmethod
+    def shape(family: str, data) -> dict:
+        if family == "workspaces":
+            # one without an output waits for its unplugged screen
+            return {"workspaces": [{"id": w["id"], "idx": w["index"], "name": w["name"] if w.get("named") else "",
+                                    "output": w["output"], "is_active": bool(w["active"]), "is_focused": bool(w["focused"]),
+                                    "is_urgent": bool(w.get("urgent")), "active_window_id": w.get("focused_window") or None}
+                                   for w in data or [] if w.get("output")]}
+        if family == "windows":
+            return {"windows": [{"id": w["id"], "app_id": w.get("app_id", ""), "title": w.get("title", ""),
+                                 "workspace_id": w.get("workspace") or None, "pid": max(0, w.get("pid", 0)),
+                                 "is_floating": bool(w.get("floating")), "is_focused": bool(w.get("active")),
+                                 "is_urgent": bool(w.get("urgent")), "rect": [w["x"], w["y"], w["w"], w["h"]],
+                                 "layout": {"window_size": [w["w"], w["h"]]}} for w in data or []]}
+        if family == "overview":
+            return {"overviewOpen": bool((data or {}).get("open"))}
+        if family == "keyboard_layout":
+            return {"layouts": (data or {}).get("names", []), "layoutIndex": (data or {}).get("current_index", 0)}
+        if family == "outputs":
+            on = [o for o in data or [] if o.get("enabled")]
+            return {"outputsAsleep": bool(on) and any(not o.get("powered") for o in on)}
+        return {}
+
+    def snapshot(self):
+        return {**self.shape("workspaces", self.ask("workspaces")), **self.shape("windows", self.ask("windows"))}
+
+    def watch(self, emit):
+        with wm_connect(self.socket_path()) as s, s.makefile("rb") as f:
+            s.sendall(json.dumps({"cmd": "subscribe", "events": ["workspaces", "windows", "overview",
+                                                                 "keyboard_layout", "outputs"]}).encode() + b"\n")
+            s.settimeout(None)
+            for line in f:
+                ev = json.loads(line)
+                if "err" in ev:
+                    raise WMError(str(ev["err"]))
+                if "event" in ev:
+                    emit(self.shape(ev["event"], ev.get("data")))
+
+    # displays
+    def outputs(self):
+        saved = self.state().get("outputs") or {}
+        out = []
+        for o in self.ask("outputs"):
+            modes = wm_mode_list(o.get("modes"), "refresh_mhz")
+            cur = next((i for i, m in enumerate(o.get("modes") or []) if m.get("current")), None)
+            size, at, phys = o.get("logical_size") or {}, o.get("position") or {}, o.get("physical_size") or {}
+            on = bool(o.get("enabled"))
+            item = {"name": o["name"], "make": o.get("make") or "", "model": o.get("model") or "", "modes": modes,
+                    "current": modes[cur] if on and cur is not None else None, "enabled": on,
+                    "x": at.get("x", 0), "y": at.get("y", 0), "logicalW": size.get("width", 0), "logicalH": size.get("height", 0),
+                    "scale": o.get("scale") or 1.0, "transform": norm_transform(o.get("transform")),
+                    "vrrSupported": o.get("adaptive_sync") is not None, "vrrEnabled": bool(o.get("adaptive_sync")),
+                    "physical": [phys["width_mm"], phys["height_mm"]] if phys.get("width_mm") else None,
+                    "focused": bool(o.get("focused")), "hdrSupported": display_hdr_capability(o["name"]) is True}
+            if item["hdrSupported"]:
+                item["hdrMode"] = saved.get(o["name"], {}).get("hdr", "off")
+                item["referenceLuminance"] = saved.get(o["name"], {}).get("sdrWhite", 203)
+            out.append(item)
+        return out
+
+    @staticmethod
+    def output_fields(o: dict) -> dict:
+        if not o.get("enabled", True):
+            return {"enabled": "false"}
+        f = {"enabled": "true"}
+        if o.get("mode"):
+            f["mode"] = toml_str(fmt_mode(o["mode"]))
+        if o.get("x") is not None:
+            f["position"] = f"[{int(o['x'])}, {int(o.get('y', 0))}]"
+        if o.get("scale"):
+            f["scale"] = repr(max(0.25, min(4.0, float(o["scale"]))))
+        if o.get("transform"):
+            f["transform"] = toml_str(norm_transform(o["transform"]))
+        if "vrr" in o:
+            f["vrr"] = toml_str("always" if o["vrr"] else "disabled")
+        if o.get("hdr"):
+            f["hdr"] = toml_str(o["hdr"])
+        if o.get("sdrWhite"):
+            f["sdr_white"] = repr(float(max(80, min(1000, o["sdrWhite"]))))
+        return f
+
+    def apply_outputs(self, spec):
+        # Runtime overrides, held in memory only: a mode that turns out not to work is gone
+        # with the session. Screens go on before others go off, so one is always left.
+        merged = self.output_spec(self.state(), spec)
+        for o in sorted(spec, key=lambda o: not o.get("enabled", True)):
+            fields = self.output_fields(merged[o["name"]])
+            self.ask("config-set", args=[f"output.{toml_str(o['name'])}",
+                                         "{ " + ", ".join(f"{k} = {v}" for k, v in fields.items()) + " }"])
+
+    def saved_outputs(self, spec):
+        # the file has it now: drop the overrides on top of it
+        for o in spec:
+            try:
+                self.ask("config-unset", args=[f"output.{toml_str(o['name'])}"])
+            except WMError:
+                pass
+
+    def render(self, st):
+        w, b = self.windows(st), lambda v: "true" if v else "false"
+        kb, p, cur = st.get("input") or {}, st.get("pointer"), st.get("cursor") or {}
+        ring = max(w["focusRingWidth"] if w["focusRing"] else 0, w["borderWidth"] if w["border"] else 0)
+        active, inactive = ((w["borderActiveColor"] or w["activeColor"], w["borderInactiveColor"] or w["inactiveColor"])
+                            if w["border"] else (w["activeColor"], w["inactiveColor"]))
+        out = ["", "[general]", 'autostart = ["flamenco run"]', f"show_cheatsheet = {b(not w['skipHotkeyOverlay'])}"]
+        if st.get("primary"):
+            out.append(f"xwayland_primary_output = {toml_str(st['primary'])}")
+        out += ["", "[environment]", *[f"{k} = {toml_str(v)}" for k, v in WM_ENV.items()],
+                "", "[layout]", 'mode = "scrolling"', f"gap = {w['gaps']}",
+                "", "[layout.struts]", f"left = {w['struts']}", f"right = {w['struts']}",
+                "", "[layout.scrolling]", f"center_focused = {toml_str(self.LAYOUTS[w['centerColumn']])}"]
+        if w["defaultWidth"]:
+            out.append(f"default_extent_fraction = {max(0.1, w['defaultWidth']):.5g}")
+        out += ["", "[workspaces]", f"back_and_forth = {b(w['workspaceBackForth'])}",
+                "", "[appearance]", f"prefer_no_csd = {b(w['preferNoCsd'])}", f"border_width = {ring}",
+                f"corner_radius = {w['cornerRadius']}",
+                "", "[appearance.shadow]", f"enabled = {b(w['shadows'])}",
+                "", "[colors.border]", f"focused = {toml_str(active)}", f"unfocused = {toml_str(inactive)}",
+                "", "[input.focus]", f"follows_mouse = {toml_str('sloppy' if w['focusFollowsMouse'] else 'off')}",
+                "follows_mouse_max_scroll = 0.0",
+                "", "[input.cursor]", f"follows_focus = {b(w['warpMouse'])}", f"hide_when_typing = {b(w['hideCursorTyping'])}",
+                f"hide_timeout_ms = {w['hideCursorAfter']}"]
+        if cur.get("theme"):
+            out += [f"theme = {toml_str(cur['theme'])}", f"size = {int(cur.get('size', 24))}"]
+        out += ["", "[input.keyboard]"]
+        out += [f"{k} = {toml_str(kb[k])}" for k in ("layout", "variant", "options", "model") if str(kb.get(k) or "").strip()]
+        out += [f"repeat_delay = {int(kb.get('repeatDelay', 600))}", f"repeat_rate = {int(kb.get('repeatRate', 25))}",
+                f"numlock_toggle = {b(kb.get('numlock', True))}",
+                f"track_layout = {toml_str('window' if kb.get('trackLayout') == 'window' else 'global')}"]
+        if p is not None:
+            p = pointer_norm(p)
+            out += ["", "[input.mouse]", f"natural_scroll = {b(p['mouseNatural'])}", f"left_handed = {b(p['mouseLeftHanded'])}",
+                    f"sensitivity = {float(p['mouseSpeed'])}", f"accel_profile = {toml_str(self.accel(p['mouseAccel']))}",
+                    f"scroll_factor = {float(p['mouseScroll'])}",
+                    "", "[input.touchpad]", f"natural_scroll = {b(p['touchNatural'])}", f"tap = {b(p['tap'])}",
+                    f"disable_while_typing = {b(p['dwt'])}", f"disable_on_external_mouse = {b(p['disableWithMouse'])}",
+                    f"sensitivity = {float(p['touchSpeed'])}", f"accel_profile = {toml_str(self.accel(p['touchAccel']))}",
+                    f"scroll_factor = {float(p['touchScroll'])}",
+                    "", "[input.tablet]", f"map_to_focused_window = {b(p['tabletFocusedWindow'])}"]
+        for corner in HOT_CORNERS:
+            out += ["", f"[hot_corners.{corner.replace('-', '_')}]", f"enabled = {b(corner in w['overviewCorners'])}",
+                    'action = "overview-open"']
+        for name, o in sorted((st.get("outputs") or {}).items()):
+            out += ["", f"[output.{toml_str(name)}]", *[f"{k} = {v}" for k, v in self.output_fields(o).items()]]
+            if name == st.get("primary"):
+                out.append("focus_at_startup = true")
+        if st.get("primary") and st["primary"] not in (st.get("outputs") or {}):
+            out += ["", f"[output.{toml_str(st['primary'])}]", "focus_at_startup = true"]
+        for ws in w["workspaces"]:
+            out += ["", "[[workspace]]", f"name = {toml_str(ws['name'])}"]
+            if ws["output"]:
+                out.append(f"home_output = {toml_str(ws['output'])}")
+        if w["floating"]:
+            out += ["", "[[window_rule]]", "default_floating = true"]
+        out += ["", "[[window_rule]]", 'match.title = "^Flamenco (Settings|Setup)$"', "default_floating = true",
+                "", "[[window_rule]]", 'match.app_id = "[Ff]irefox$"', 'match.title = "^Picture-in-Picture$"',
+                "default_floating = true"]
+        for r in w["windowRules"]:
+            rule = self.window_rule(r)
+            if rule:
+                out += ["", "[[window_rule]]", *rule]
+        if w["blur"]:
+            out += ["", "[[layer_rule]]", f"match.namespace = {toml_str(WM_BLUR_LAYERS)}", "blur = true", "blur_ignore_alpha = 0.2"]
+        out += ["", "[keybinds]"]
+        if st.get("superKey"):
+            out.append('"Mod" = "spawn flamenco ipc superKey tap"')
+        for bind in self.binds(st):
+            native = bind.get("native")
+            fields = [f"action = {toml_str(native or 'spawn ' + self.command(bind['exec']))}"]
+            if bind.get("locked"):
+                fields.append("allow_when_locked = true")
+            if bind.get("once") or (not native and not bind["key"].startswith("XF86")):
+                fields.append("repeat = false")
+            out.append(f"{toml_str(bind['key'])} = {{ {', '.join(fields)} }}")
+        wheel = self.wheel(st)
+        for key, action in (("WheelDown", wheel and wheel[0]), ("WheelUp", wheel and wheel[1]),
+                            ("Ctrl+WheelDown", "move-column-to-workspace-down"), ("Ctrl+WheelUp", "move-column-to-workspace-up"),
+                            ("Shift+WheelDown", "focus-column-right"), ("Shift+WheelUp", "focus-column-left"),
+                            ("WheelRight", "focus-column-right"), ("WheelLeft", "focus-column-left")):
+            if action:
+                cooldown = ", cooldown_ms = 150" if "workspace" in action else ""
+                out.append(f'"Mod+{key}" = {{ action = {toml_str(self.ACTIONS[action])}{cooldown} }}')
+        return out
+
+    @staticmethod
+    def accel(profile: str) -> str:
+        return "flat" if profile == "flat" else "adaptive"
+
+    @staticmethod
+    def window_rule(r: dict) -> list[str]:
+        rule = []
+        if r["floating"]:
+            rule.append(f"default_floating = {'true' if r['floating'] == 'yes' else 'false'}")
+        size = {}
+        for k in ("width", "height"):
+            v = r[k]
+            if v:
+                size[k] = (int(v[:-1]) / 100, True) if v.endswith("%") else (int(v), False)
+        if "width" in size and size["width"][0]:
+            v, percent = size["width"]
+            rule.append(f"default_scrolling_extent = {max(0.1, min(4.0, v)):g}" if percent else f"default_scrolling_extent_px = {v}")
+        if len(size) == 2 and size["width"][1] == size["height"][1] and all(v for v, _ in size.values()):
+            percent = size["width"][1]
+            fit = lambda v: f"{max(0.1, min(1.0, v)):g}" if percent else str(v)
+            rule.append(f"default_floating_size{'' if percent else '_px'} = "
+                        f"{{ width = {fit(size['width'][0])}, height = {fit(size['height'][0])} }}")
+        if r["maximized"]:
+            rule.append("default_maximize = true")
+        if r["fullscreen"]:
+            rule.append("default_fullscreen = true")
+        if r["output"]:
+            rule.append(f"default_output = {toml_str(r['output'])}")
+        if r["workspace"]:
+            position = r["workspace"].isdigit() and 1 <= int(r["workspace"]) <= 64
+            rule.append(f"default_workspace = {int(r['workspace']) if position else toml_str(r['workspace'])}")
+        if r["opacity"] < 1:
+            rule.append(f"opacity = {r['opacity']:g}")
+        if r["noScreencast"]:
+            rule.append("block_capture = true")
+        if not rule:
+            return []
+        match = ([f"match.app_id = {toml_str(wm_regex(r['app'], True))}"] if r["app"] else []) \
+            + ([f"match.title = {toml_str(wm_regex(r['title']))}"] if r["title"] else [])
+        return match + rule if match else []
+
+
+# ── Sway ──
+
+SWAY_KEYS = {**HYPR_KEYS}
+
+
+def sway_str(v) -> str:
+    return '"' + re.sub(r"[\x00-\x1f\x7f]", " ", str(v)).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+class Sway(WM):
+    name, label, portal = "sway", "Sway", "wlr"
+    main, include = "config", "include flamenco.conf"
+    # `;` and `,` separate Sway commands, `$` is a variable, and quotes are Sway's own
+    direct_command = re.compile(r"[A-Za-z0-9 _@%+=:./|&-]+")
+    COMMAND, WORKSPACES, SUBSCRIBE, OUTPUTS, TREE, VERSION, INPUTS = 0, 1, 2, 3, 4, 7, 100
+    ACTIONS = {
+        "close-window": "kill", "fullscreen-window": "fullscreen toggle", "toggle-window-floating": "floating toggle",
+        "switch-focus-between-floating-and-tiling": "focus mode_toggle", "center-window": "move position center",
+        "toggle-column-tabbed-display": "layout toggle tabbed split",
+        "focus-column-left": "focus left", "focus-column-right": "focus right",
+        "focus-window-up": "focus up", "focus-window-down": "focus down",
+        "move-column-left": "move left", "move-column-right": "move right",
+        "move-window-up": "move up", "move-window-down": "move down",
+        "focus-workspace-up": "workspace prev_on_output", "focus-workspace-down": "workspace next_on_output",
+        "focus-workspace-previous": "workspace back_and_forth",
+        **{f"move-{what}-to-workspace-{d}": f"move container to workspace {to}_on_output"
+           for what in ("column", "window") for d, to in (("up", "prev"), ("down", "next"))},
+        "power-off-monitors": "output * power off", "power-on-monitors": "output * power on", "quit": "exit",
+        **{f"focus-monitor-{d}": f"focus output {d}" for d in ("left", "right", "up", "down")},
+        **{f"move-{what}-to-monitor-{d}": f"move container to output {d}"
+           for what in ("column", "window") for d in ("left", "right", "up", "down")},
+    }
+    # Sway counts rotation clockwise, niri (and wl_output) counter-clockwise
+    TRANSFORM = {"90": "270", "270": "90", "flipped-90": "flipped-270", "flipped-270": "flipped-90"}
+
+    def exchange(self, sock, kind: int, payload: str = ""):
+        body = payload.encode()
+        sock.sendall(b"i3-ipc" + len(body).to_bytes(4, sys.byteorder) + kind.to_bytes(4, sys.byteorder) + body)
+
+    @staticmethod
+    def receive(sock) -> tuple[int, object]:
+        def exactly(n: int) -> bytes:
+            data = b""
+            while len(data) < n:
+                chunk = sock.recv(n - len(data))
+                if not chunk:
+                    raise WMError("Sway closed the connection")
+                data += chunk
+            return data
+        head = exactly(14)
+        if head[:6] != b"i3-ipc":
+            raise WMError("not a Sway socket")
+        size = int.from_bytes(head[6:10], sys.byteorder)
+        return int.from_bytes(head[10:14], sys.byteorder), json.loads(exactly(size) or b"null")
+
+    def ask(self, kind: int, payload: str = ""):
+        try:
+            with wm_connect(os.environ.get("SWAYSOCK", "")) as s:
+                self.exchange(s, kind, payload)
+                return self.receive(s)[1]
+        except (OSError, ValueError) as e:
+            raise WMError(f"no answer from Sway: {e}") from None
+
+    def send(self, native, win=None):
+        if win and not str(win).isdigit():
+            raise WMError(f"not a window: {win!r}")
+        for r in self.ask(self.COMMAND, (f"[con_id={win}] " if win else "") + native) or []:
+            if not r.get("success"):
+                raise WMError(r.get("error") or f"Sway rejected {native!r}")
+
+    def reload(self):
+        try:
+            self.send("reload")
+        except WMError:
+            pass
+
+    def validate(self, path):
+        return self.check(["sway", "-C", "-c", str(path)])
+
+    def version(self):
+        return re.sub(r"(?i)^sway (version )?", "", first_line(["sway", "--version"]))
+
+    def workspace_name(self, ref: str, st: dict) -> str:
+        """Sway knows a workspace by its whole name: number 2 may be called "2: web"."""
+        if ref.isdigit():
+            named = self.windows(st)["workspaces"]
+            return f"{ref}: {named[int(ref) - 1]['name']}" if 1 <= int(ref) <= len(named) else ref
+        return next((f"{i}: {w['name']}" for i, w in enumerate(self.windows(st)["workspaces"], 1) if w["name"] == ref), ref)
+
+    def workspace_ref(self, ref: str, st: dict) -> str:
+        name = self.workspace_name(ref, st)
+        return ("number " if name[:1].isdigit() else "") + sway_str(name)
+
+    def native(self, name, pos, st):
+        if name in self.ACTIONS:
+            return self.ACTIONS[name]
+        if name == "focus-workspace" and pos:
+            return "workspace " + self.workspace_ref(pos[0], st)
+        if name in ("move-column-to-workspace", "move-window-to-workspace") and pos:
+            return "move container to workspace " + self.workspace_ref(pos[0], st)
+        if name == "switch-layout":
+            return "input type:keyboard xkb_switch_layout " + ("prev" if pos[:1] == ["prev"] else "next")
+        if name in ("set-column-width", "set-window-height") and pos:
+            sign, amount, percent = wm_change(pos[0])
+            verb = {"+": "grow", "-": "shrink", "": "set"}[sign]
+            return f"resize {verb} {'width' if name == 'set-column-width' else 'height'} {amount:g} {'ppt' if percent else 'px'}"
+        return None
+
+    def power(self, on):
+        self.send("output * power " + ("on" if on else "off"))
+
+    def quit(self, skip):
+        self.send("exit")
+
+    def focus_window(self, win):
+        self.send("focus", win)
+
+    def focus_workspace(self, ident, output, idx):
+        self.send("workspace " + sway_str(ident))
+
+    def move_to_workspace(self, win, ident, output, ref):
+        self.send("move container to workspace " + (sway_str(ident) if ident else self.workspace_ref(ref, self.state())), win)
+
+    def move_to_output(self, win, output):
+        self.send("move container to output " + sway_str(output), win)
+
+    def set_floating(self, win, on):
+        self.send("floating " + ("enable" if on else "disable"), win)
+
+    def move_by(self, win, dx, dy):
+        for value, more, less in ((dx, "right", "left"), (dy, "down", "up")):
+            if value:
+                self.send(f"move {more if value > 0 else less} {abs(value)} px", win)
+
+    def center(self, win):
+        self.send("move position center", win)
+
+    @staticmethod
+    def shape(tree: dict, listed: list[dict]) -> dict:
+        info = {w["name"]: w for w in listed}
+        spaces, windows = [], []
+
+        def walk(node, workspace):
+            for child in [*node.get("nodes", []), *node.get("floating_nodes", [])]:
+                if child.get("pid") and not child.get("nodes"):
+                    r = child.get("rect") or {}
+                    rect = [r.get(k, 0) for k in ("x", "y", "width", "height")]
+                    windows.append({"id": child["id"], "app_id": child.get("app_id") or (child.get("window_properties") or {}).get("class") or "",
+                                    "title": child.get("name") or "", "workspace_id": workspace, "pid": child["pid"],
+                                    "is_floating": child.get("type") == "floating_con", "is_focused": bool(child.get("focused")),
+                                    "is_urgent": bool(child.get("urgent")), "rect": rect, "layout": {"window_size": rect[2:]}})
+                else:
+                    walk(child, workspace)
+
+        for output in tree.get("nodes", []):
+            for i, ws in enumerate(output.get("nodes", []), 1):
+                if output.get("name") == "__i3":        # the scratchpad: windows without a workspace
+                    walk(ws, None)
+                    continue
+                name, more = ws["name"], info.get(ws["name"], {})
+                m = re.match(r"(\d+)(?::\s*)?(.*)$", name)
+                spaces.append({"id": name, "idx": int(m.group(1)) if m else i, "name": m.group(2) if m else name,
+                               "output": output["name"], "is_active": bool(more.get("visible")),
+                               "is_focused": bool(more.get("focused")), "is_urgent": bool(more.get("urgent"))})
+                walk(ws, name)
+        return {"workspaces": spaces, "windows": windows}
+
+    def snapshot(self):
+        return self.shape(self.ask(self.TREE), self.ask(self.WORKSPACES))
+
+    def keyboard(self) -> dict:
+        boards = [i for i in self.ask(self.INPUTS) if i.get("type") == "keyboard" and i.get("xkb_layout_names")]
+        kb = max(boards, key=lambda i: len(i["xkb_layout_names"]), default={})
+        return {"layouts": [n or "" for n in kb.get("xkb_layout_names", [])], "layoutIndex": kb.get("xkb_active_layout_index", 0)}
+
+    def watch(self, emit):
+        import select
+        with wm_connect(os.environ.get("SWAYSOCK", "")) as s:
+            self.exchange(s, self.SUBSCRIBE, '["workspace","window","output","input"]')
+            self.receive(s)
+            changed = {"input", "output", "window"}
+            while True:
+                if "input" in changed:
+                    emit(self.keyboard())
+                if "output" in changed:
+                    on = [o for o in self.ask(self.OUTPUTS) if o.get("active")]
+                    emit({"outputsAsleep": bool(on) and any(o.get("power", o.get("dpms")) is False for o in on)})
+                if changed - {"input"}:
+                    emit(self.snapshot())
+                changed = set()
+                s.settimeout(None)
+                # wait for one event, then take the burst that comes with it
+                while not changed or select.select([s], [], [], 0.02)[0]:
+                    s.settimeout(None if not changed else 5)
+                    kind = self.receive(s)[0] & 0x7f
+                    changed.add({1: "output", 21: "input"}.get(kind, "window"))
+
+    def outputs(self):
+        out = []
+        for o in self.ask(self.OUTPUTS):
+            if o.get("non_desktop"):
+                continue
+            modes = wm_mode_list(o.get("modes"), "refresh")
+            on, cur, rect = bool(o.get("active")), o.get("current_mode") or {}, o.get("rect") or {}
+            current = {"w": cur.get("width", 0), "h": cur.get("height", 0), "r": cur.get("refresh", 0), "preferred": False}
+            t = norm_transform(o.get("transform"))
+            sync = o.get("adaptive_sync_status")
+            out.append({"name": o["name"], "make": o.get("make") or "", "model": o.get("model") or "", "modes": modes,
+                        "current": next((m for m in modes if (m["w"], m["h"], m["r"]) == (current["w"], current["h"], current["r"])), current) if on else None,
+                        "enabled": on, "x": rect.get("x", 0), "y": rect.get("y", 0),
+                        "logicalW": rect.get("width", 0), "logicalH": rect.get("height", 0),
+                        "scale": o.get("scale") if (o.get("scale") or 0) > 0 else 1.0, "transform": self.TRANSFORM.get(t, t),
+                        "vrrSupported": (o.get("features") or {}).get("adaptive_sync", sync is not None),
+                        "vrrEnabled": sync == "enabled", "physical": None, "focused": bool(o.get("focused")), "hdrSupported": False})
+        return out
+
+    def output_command(self, name: str, o: dict) -> str:
+        if not o.get("enabled", True):
+            return f"output {sway_str(name)} disable"
+        t = norm_transform(o.get("transform"))
+        parts = ["enable"]
+        if o.get("mode"):
+            parts.append(f"mode {fmt_mode(o['mode'])}Hz")
+        if "x" in o:
+            parts.append(f"position {int(o['x'])} {int(o.get('y', 0))}")
+        if o.get("scale"):
+            parts.append(f"scale {float(o['scale']):g}")
+        if o.get("transform"):
+            parts.append(f"transform {self.TRANSFORM.get(t, t)}")
+        if "vrr" in o:
+            parts.append(f"adaptive_sync {'on' if o['vrr'] else 'off'}")
+        return f"output {sway_str(name)} " + " ".join(parts)
+
+    def apply_outputs(self, spec):
+        merged = self.output_spec(self.state(), spec)
+        for o in sorted(spec, key=lambda o: not o.get("enabled", True)):
+            self.send(self.output_command(o["name"], merged[o["name"]]))
+
+    def key(self, key: str) -> str:
+        *mods, k = key.split("+")
+        mods = [{"mod": "Mod4", "super": "Mod4", "alt": "Mod1", "ctrl": "Ctrl", "control": "Ctrl", "shift": "Shift"}
+                .get(m.lower(), m) for m in mods]
+        return "+".join([*mods, k.lower() if len(k) == 1 else SWAY_KEYS.get(k, k)])
+
+    def render(self, st):
+        w, b = self.windows(st), lambda v: "yes" if v else "no"
+        kb, p, cur = st.get("input") or {}, st.get("pointer"), st.get("cursor") or {}
+        ring = max(w["focusRingWidth"] if w["focusRing"] else 0, w["borderWidth"] if w["border"] else 0)
+        active, inactive = ((w["borderActiveColor"] or w["activeColor"], w["borderInactiveColor"] or w["inactiveColor"])
+                            if w["border"] else (w["activeColor"], w["inactiveColor"]))
+        # Sway has no environment section: hand these to what the session starts
+        env = " ".join(f"{k}={v}" for k, v in WM_ENV.items())
+        out = ["", f"exec {env} flamenco run",
+               "", f"gaps inner {w['gaps']}", "gaps outer 0"]
+        if w["struts"]:
+            out.append(f"gaps horizontal {w['struts']}")
+        # default_border only reaches new windows: for_window covers those already open after a reload
+        out += [f"default_border pixel {ring}", f"default_floating_border pixel {ring}", "titlebar_border_thickness 0"]
+        for kind, c in (("focused", active), ("focused_inactive", inactive), ("unfocused", inactive)):
+            out.append(f"client.{kind} {c} {c} #ffffff {c} {c}")
+        out += [f"focus_follows_mouse {b(w['focusFollowsMouse'])}",
+                f"mouse_warping {'container' if w['warpMouse'] else 'none'}",
+                f"workspace_auto_back_and_forth {b(w['workspaceBackForth'])}",
+                "floating_modifier Mod4 normal",
+                f"seat * hide_cursor {w['hideCursorAfter']}",
+                f"seat * hide_cursor when-typing {'enable' if w['hideCursorTyping'] else 'disable'}"]
+        if cur.get("theme"):
+            out.append(f"seat * xcursor_theme {sway_str(cur['theme'])} {int(cur.get('size', 24))}")
+        out += ["", "input type:keyboard {"]
+        out += [f"    xkb_{k} {sway_str(kb[k])}" for k in ("layout", "variant", "options", "model") if str(kb.get(k) or "").strip()]
+        out += [f"    repeat_delay {int(kb.get('repeatDelay', 600))}", f"    repeat_rate {int(kb.get('repeatRate', 25))}",
+                f"    xkb_numlock {'enabled' if kb.get('numlock', True) else 'disabled'}", "}"]
+        if p is not None:
+            p, e = pointer_norm(p), lambda v: "enabled" if v else "disabled"
+            accel = lambda v: "flat" if v == "flat" else "adaptive"
+            out += ["input type:pointer {", f"    pointer_accel {p['mouseSpeed']:g}", f"    accel_profile {accel(p['mouseAccel'])}",
+                    f"    natural_scroll {e(p['mouseNatural'])}", f"    left_handed {e(p['mouseLeftHanded'])}",
+                    f"    scroll_factor {p['mouseScroll']:g}", "}",
+                    "input type:touchpad {", f"    pointer_accel {p['touchSpeed']:g}", f"    accel_profile {accel(p['touchAccel'])}",
+                    f"    natural_scroll {e(p['touchNatural'])}", f"    tap {e(p['tap'])}", f"    dwt {e(p['dwt'])}",
+                    f"    scroll_factor {p['touchScroll']:g}",
+                    f"    events {'disabled_on_external_mouse' if p['disableWithMouse'] else 'enabled'}", "}"]
+        out.append("")
+        out += [self.output_command(name, o) for name, o in sorted((st.get("outputs") or {}).items())]
+        if st.get("primary"):
+            out += [f"exec swaymsg focus output {sway_str(st['primary'])}"] if re.fullmatch(r"[\w.-]+", st["primary"]) else []
+        for i, ws in enumerate(w["workspaces"], 1):
+            if ws["output"]:
+                out.append(f"workspace {sway_str(self.workspace_name(str(i), st))} output {sway_str(ws['output'])}")
+        out.append("")
+        if w["floating"]:
+            out += ['for_window [app_id=".*"] floating enable', 'for_window [class=".*"] floating enable']
+        out += ['for_window [title="^Flamenco (Settings|Setup)$"] floating enable',
+                'for_window [app_id="[Ff]irefox$" title="^Picture-in-Picture$"] floating enable, sticky enable']
+        for r in w["windowRules"]:
+            out += self.window_rule(r, st)
+        out.append("")
+        for bind in self.binds(st):
+            native = bind.get("native")
+            flags = ("--locked " if bind.get("locked") else "") \
+                + ("--no-repeat " if bind.get("once") or (not native and not bind["key"].startswith("XF86")) else "")
+            out.append(f"bindsym {flags}{self.key(bind['key'])} {native or 'exec ' + self.command(bind['exec'])}")
+        wheel = self.wheel(st)
+        for key, action in (("button5", wheel and wheel[0]), ("button4", wheel and wheel[1]),
+                            ("Ctrl+button5", "move-column-to-workspace-down"), ("Ctrl+button4", "move-column-to-workspace-up"),
+                            ("Shift+button5", "focus-column-right"), ("Shift+button4", "focus-column-left")):
+            if action:
+                out.append(f"bindsym --whole-window Mod4+{key} {self.ACTIONS[action]}")
+        return out
+
+    def window_rule(self, r: dict, st: dict) -> list[str]:
+        cmds = []
+        if r["floating"]:
+            cmds.append("floating " + ("enable" if r["floating"] == "yes" else "disable"))
+        for k in ("width", "height"):
+            if r[k]:
+                cmds.append(f"resize set {k} {r[k][:-1] + ' ppt' if r[k].endswith('%') else r[k] + ' px'}")
+        if r["output"]:
+            cmds.append("move container to output " + sway_str(r["output"]))
+        if r["workspace"]:
+            cmds.append("move container to workspace " + self.workspace_ref(r["workspace"], st))
+        if r["fullscreen"]:
+            cmds.append("fullscreen enable")
+        if r["opacity"] < 1:
+            cmds.append(f"opacity {r['opacity']:g}")
+        title = f' title="{wm_regex(r["title"])}"' if r["title"] else ""
+        # Wayland apps have an app_id, X11 ones a class
+        matches = [f'{k}="{wm_regex(r["app"], True)}"{title}' for k in ("app_id", "class")] if r["app"] else [title.strip()]
+        return [f"for_window [{m}] {', '.join(cmds)}" for m in matches if m and cmds]
+
+
+# ── Mango (MangoWM, MangoWC) ──
+
+class Mango(WM):
+    name, label, portal = "mango", "Mango", "wlr"
+    main, include = "config.conf", "source=./flamenco.conf"
+    direct_command = re.compile(r"[A-Za-z0-9 _@%+=:./|&-]+")    # a comma ends an argument
+    shell_actions = {f"power-{x}-monitors": f"flamenco wm action power-{x}-monitors" for x in ("off", "on")}
+    ACTIONS = {
+        "toggle-overview": "toggleoverview", "close-window": "killclient", "fullscreen-window": "togglefullscreen",
+        "maximize-column": "togglemaximizescreen", "toggle-window-floating": "togglefloating",
+        "center-window": "centerwin", "focus-window-previous": "focuslast",
+        "focus-column-left": "focusdir,left", "focus-column-right": "focusdir,right",
+        "focus-window-up": "focusdir,up", "focus-window-down": "focusdir,down",
+        "move-column-left": "exchange_client,left", "move-column-right": "exchange_client,right",
+        "move-window-up": "exchange_client,up", "move-window-down": "exchange_client,down",
+        "consume-or-expel-window-left": "scroller_stack,left", "consume-or-expel-window-right": "scroller_stack,right",
+        "focus-workspace-up": "viewtoleft", "focus-workspace-down": "viewtoright", "focus-workspace-previous": "view,-1",
+        **{f"move-{what}-to-workspace-{d}": f"tagto{to}" for what in ("column", "window") for d, to in (("up", "left"), ("down", "right"))},
+        "switch-preset-column-width": "switch_proportion_preset", "switch-layout": "switch_keyboard_layout", "quit": "quit",
+        **{f"focus-monitor-{d}": f"focusmon,{d}" for d in ("left", "right", "up", "down")},
+        **{f"move-{what}-to-monitor-{d}": f"tagmon,{d}" for what in ("column", "window") for d in ("left", "right", "up", "down")},
+    }
+
+    def socket_path(self) -> str:
+        return os.environ.get("MANGO_INSTANCE_SIGNATURE", "")
+
+    def ask(self, what: str) -> dict:
+        r = wm_ask(self.socket_path(), what)
+        if "error" in r:
+            raise WMError(str(r["error"]))
+        return r
+
+    def send(self, native, win=None):
+        self.ask(f"dispatch {native}" + (f" client,{int(win)}" if win else ""))
+
+    def reload(self):
+        try:
+            self.send("reload_config")
+        except WMError:
+            pass
+
+    def validate(self, path):
+        return self.check(["mango", "-c", str(path), "-p"])
+
+    def version(self):
+        return re.sub(r"(?i)^mango\s*", "", first_line(["mango", "-v"]))
+
+    @staticmethod
+    def tag(ref: str, w: dict) -> int | None:
+        """Mango's workspaces are tags 1-9; a name is Flamenco's, for the tag at its place."""
+        n = int(ref) if ref.isdigit() else next((i for i, x in enumerate(w["workspaces"], 1) if x["name"] == ref), 0)
+        return n if 1 <= n <= 9 else None
+
+    def native(self, name, pos, st):
+        if name in self.ACTIONS:
+            return self.ACTIONS[name]
+        if name in ("focus-workspace", "move-column-to-workspace", "move-window-to-workspace") and pos:
+            tag = self.tag(pos[0], self.windows(st))
+            return tag and f"{'view' if name == 'focus-workspace' else 'tag'},{tag}"
+        if name == "set-column-width" and pos and re.fullmatch(r"\d+%", pos[0]):
+            return f"set_proportion,{max(10, min(100, int(pos[0][:-1]))) / 100:g}"
+        if name in ("set-column-width", "set-window-height") and pos:
+            sign, amount, percent = wm_change(pos[0])
+            if not sign:
+                return None             # on a tiled window Mango would add it: run_native() works out the change
+            # a key binding can't know the screen, so a share is of 1080p there
+            px = round(amount * (19.2 if name == "set-column-width" else 10.8)) if percent else round(amount)
+            return f"resizewin,{sign}{px},+0" if name == "set-column-width" else f"resizewin,+0,{sign}{px}"
+        return None
+
+    def run_native(self, name, pos, win):
+        if name in ("set-column-width", "set-window-height") and pos:
+            sign, amount, percent = wm_change(pos[0])
+            side = "width" if name == "set-column-width" else "height"
+            client = next((c for c in self.ask("get all-clients").get("clients", [])
+                           if (str(c["id"]) == str(win) if win else c.get("is_focused"))), None)
+            if not client:
+                raise WMError("that window is gone")
+            if sign or not percent or side == "height" or client.get("is_floating"):
+                if percent:
+                    amount *= next(m[side] for m in self.monitors() if m["name"] == client["monitor"]) / 100
+                change = round(amount) if sign == "+" else -round(amount) if sign else round(amount) - client[side]
+                pos = [f"{change:+d}"]
+        super().run_native(name, pos, win)
+
+    def monitors(self) -> list[dict]:
+        return self.ask("get all-monitors").get("monitors", [])
+
+    def power(self, on):
+        for m in self.monitors():
+            self.send(f"{'wakeup' if on else 'sleep'}_monitor,{m['name']}")
+
+    def quit(self, skip):
+        self.send("quit")
+
+    def focus_window(self, win):
+        self.send("focusid", win)
+
+    def focus_workspace(self, ident, output, idx):
+        output, _, tag = ident.rpartition(":")
+        if output != self.focused_output():
+            self.send(f"focusmon,{output}")
+        self.send(f"view,{int(tag)}")
+
+    def move_to_workspace(self, win, ident, output, ref):
+        client = next((c for c in self.ask("get all-clients").get("clients", []) if str(c["id"]) == str(win)), None)
+        if not client:
+            raise WMError("that window is gone")
+        if ident:
+            output, _, tag = ident.rpartition(":")
+        else:
+            output, tag = client["monitor"], self.tag(ref, self.windows(self.state()))
+        if not tag:
+            raise WMError(f"no workspace {ref!r}")
+        self.send(f"tagsilent,{tag}" if output == client["monitor"] else f"tagcrossmon,{tag},{output}", win)
+
+    def move_to_output(self, win, output):
+        self.send(f"tagmon,{output}", win)
+
+    def set_floating(self, win, on):
+        client = next((c for c in self.ask("get all-clients").get("clients", []) if str(c["id"]) == str(win)), None)
+        if client and bool(client["is_floating"]) != on:
+            self.send("togglefloating", win)
+
+    def move_by(self, win, dx, dy):
+        self.send(f"movewin,{dx:+d},{dy:+d}", win)
+
+    def center(self, win):
+        self.send("centerwin", win)
+
+    @staticmethod
+    def shape(monitors: list[dict], clients: list[dict], names: list[str]) -> dict:
+        spaces, windows, shown = [], [], {}
+        for m in monitors:
+            active = [t["index"] for t in m["tags"] if t["is_active"]]
+            shown[m["name"]] = active
+            for t in m["tags"]:
+                n = t["index"]
+                spaces.append({"id": f"{m['name']}:{n}", "idx": n, "name": names[n - 1] if n <= len(names) else "",
+                               "output": m["name"], "is_active": n in active,
+                               # several tags can be on view at once; one of them is the focused workspace
+                               "is_focused": bool(m.get("active")) and active[:1] == [n], "is_urgent": bool(t.get("is_urgent"))})
+        for c in clients:
+            tags = c.get("tags") or []
+            tag = next((t for t in tags if t in shown.get(c["monitor"], [])), tags[0] if tags else 0)
+            hidden = c.get("is_minimized") or (c.get("is_scratchpad") and not c.get("is_visible"))
+            windows.append({"id": c["id"], "app_id": c.get("appid") or "", "title": c.get("title") or "",
+                            "workspace_id": f"{c['monitor']}:{tag}" if tag and not hidden else None, "pid": max(0, c.get("pid", 0)),
+                            "is_floating": bool(c.get("is_floating")), "is_focused": bool(c.get("is_focused")),
+                            "is_urgent": bool(c.get("is_urgent")), "rect": [c["x"], c["y"], c["width"], c["height"]],
+                            "layout": {"window_size": [c["width"], c["height"]]}})
+        return {"workspaces": spaces, "windows": windows}
+
+    def names(self) -> list[str]:
+        return [w["name"] for w in self.windows(self.state())["workspaces"]]
+
+    def snapshot(self):
+        return self.shape(self.monitors(), self.ask("get all-clients").get("clients", []), self.names())
+
+    def watch(self, emit):
+        import select
+        # one stream per connection
+        streams, state, buffers = {}, {"monitors": [], "clients": []}, {}
+        try:
+            for what in ("all-monitors", "all-clients", "keyboardlayout"):
+                s = wm_connect(self.socket_path())
+                streams[s], buffers[s] = what, b""
+                s.sendall(f"watch {what}\n".encode())
+            while True:
+                changed = False
+                for s in select.select(list(streams), [], [])[0]:
+                    chunk = s.recv(65536)
+                    if not chunk:
+                        raise WMError("Mango closed the connection")
+                    *lines, buffers[s] = (buffers[s] + chunk).split(b"\n")
+                    for line in filter(None, lines):
+                        d = json.loads(line)
+                        if "layout" in d:
+                            # Mango names only the layout in use; the others are known by their codes
+                            codes = [c for c in str((self.state().get("input") or {}).get("layout", "")).split(",") if c]
+                            emit({"layouts": [d["layout"], *codes[1:]], "layoutIndex": 0})
+                        for k in state:
+                            if k in d:
+                                state[k], changed = d[k], True
+                if changed and state["monitors"]:
+                    emit(self.shape(state["monitors"], state["clients"], self.names()))
+        finally:
+            for s in streams:
+                s.close()
+
+    def outputs(self):
+        # its IPC has no mode list; wlr-output-management does
+        if not shutil.which("wlr-randr"):
+            raise WMError("display settings on Mango need wlr-randr")
+        try:
+            listed = json.loads(run_out(["wlr-randr", "--json"]))
+        except ValueError:
+            raise WMError("wlr-randr couldn't list the displays") from None
+        live = {m["name"]: m for m in self.monitors()}
+        out = []
+        for o in listed:
+            modes = wm_mode_list(o.get("modes"), "refresh", 1000)
+            cur = next((i for i, m in enumerate(o.get("modes") or []) if m.get("current")), None)
+            on, at, m = bool(o.get("enabled")), o.get("position") or {}, live.get(o["name"], {})
+            phys = o.get("physical_size") or {}
+            out.append({"name": o["name"], "make": o.get("make") or "", "model": o.get("model") or "", "modes": modes,
+                        "current": modes[cur] if on and cur is not None else None, "enabled": on,
+                        "x": at.get("x", 0), "y": at.get("y", 0), "logicalW": m.get("width", 0), "logicalH": m.get("height", 0),
+                        "scale": o.get("scale") or 1.0, "transform": norm_transform(o.get("transform")),
+                        "vrrSupported": "adaptive_sync" in o, "vrrEnabled": bool(o.get("adaptive_sync")),
+                        "physical": [phys["width"], phys["height"]] if phys.get("width") else None,
+                        "focused": bool(m.get("active")), "hdrSupported": False})
+        return out
+
+    def apply_outputs(self, spec):
+        merged = self.output_spec(self.state(), spec)
+        cmd = ["wlr-randr"]             # one call, so the layout changes as a whole
+        for o in spec:
+            m = merged[o["name"]]
+            cmd += ["--output", o["name"]]
+            if not m["enabled"]:
+                cmd.append("--off")
+                continue
+            cmd.append("--on")
+            if m.get("mode"):
+                cmd += ["--mode", fmt_mode(m["mode"]) + "Hz"]
+            if "x" in m:
+                cmd += ["--pos", f"{int(m['x'])},{int(m.get('y', 0))}"]
+            if m.get("scale"):
+                cmd += ["--scale", f"{float(m['scale']):g}"]
+            if m.get("transform"):
+                cmd += ["--transform", norm_transform(m["transform"])]
+            if "vrr" in m and o.get("vrrSupported", True):
+                cmd += ["--adaptive-sync", "enabled" if m["vrr"] else "disabled"]
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise WMError(f"couldn't run wlr-randr: {e}") from None
+        if r.returncode != 0:
+            raise WMError((r.stderr or r.stdout).strip() or "wlr-randr failed")
+
+    def key(self, key: str) -> tuple[str, str]:
+        mods, k = hypr_combo(key)
+        return "+".join(mods.split()) or "NONE", k
+
+    def render(self, st):
+        w, b = self.windows(st), lambda v: 1 if v else 0
+        kb, p, cur = st.get("input") or {}, st.get("pointer"), st.get("cursor") or {}
+        ring = max(w["focusRingWidth"] if w["focusRing"] else 0, w["borderWidth"] if w["border"] else 0)
+        active, inactive = ((w["borderActiveColor"] or w["activeColor"], w["borderInactiveColor"] or w["inactiveColor"])
+                            if w["border"] else (w["activeColor"], w["inactiveColor"]))
+        color = lambda c: "0x" + (c.lstrip("#") + "ff")[:8]
+        safe = lambda v: re.sub(r"[\x00-\x1f\x7f]", "", str(v)).strip()
+        out = ["", "exec_once=flamenco run", *[f"env={k},{v}" for k, v in WM_ENV.items()],
+               "", f"gap_inner_horizontal={w['gaps']}", f"gap_inner_vertical={w['gaps']}",
+               f"gap_outer_horizontal={w['gaps']}", f"gap_outer_vertical={w['gaps']}", f"border_px={ring}",
+               f"border_radius={w['cornerRadius']}", f"focus_color={color(active)}", f"border_color={color(inactive)}",
+               f"shadows={b(w['shadows'])}", "shadow_only_floating=0", f"blur_layer={b(w['blur'])}",
+               f"sloppy_focus={b(w['focusFollowsMouse'])}", f"warp_cursor={b(w['warpMouse'])}",
+               f"cursor_hide_on_keypress={b(w['hideCursorTyping'])}",
+               f"cursor_hide_timeout={math.ceil(w['hideCursorAfter'] / 1000)}",
+               f"view_current_to_back={b(w['workspaceBackForth'])}",
+               f"scroller_structs={w['struts']}", "scroller_prefer_overspread=0",
+               f"scroller_focus_center={b(w['centerColumn'] == 'always')}",
+               f"scroller_prefer_center={b(w['centerColumn'] == 'on-overflow')}"]
+        if w["defaultWidth"]:
+            out.append(f"scroller_default_proportion={max(0.1, w['defaultWidth']):.5g}")
+        if cur.get("theme"):
+            out += [f"cursor_theme={safe(cur['theme'])}", f"cursor_size={int(cur.get('size', 24))}"]
+        out.append("")
+        out += [f"xkb_rules_{k}={safe(kb[k])}" for k in ("layout", "variant", "options", "model") if str(kb.get(k) or "").strip()]
+        out += [f"repeat_delay={int(kb.get('repeatDelay', 600))}", f"repeat_rate={int(kb.get('repeatRate', 25))}",
+                f"numlock_on={b(kb.get('numlock', True))}"]
+        if p is not None:
+            p, accel = pointer_norm(p), lambda v: 1 if v == "flat" else 2
+            out += [f"mouse_natural_scrolling={b(p['mouseNatural'])}", f"mouse_left_handed={b(p['mouseLeftHanded'])}",
+                    f"mouse_accel_speed={p['mouseSpeed']:g}", f"mouse_accel_profile={accel(p['mouseAccel'])}",
+                    f"axis_scroll_factor={p['mouseScroll']:g}", f"trackpad_natural_scrolling={b(p['touchNatural'])}",
+                    f"tap_to_click={b(p['tap'])}", f"trackpad_disable_while_typing={b(p['dwt'])}",
+                    f"trackpad_accel_speed={p['touchSpeed']:g}", f"trackpad_accel_profile={accel(p['touchAccel'])}",
+                    f"trackpad_scroll_factor={p['touchScroll']:g}",
+                    f"trackpad_send_events_mode={2 if p['disableWithMouse'] else 0}"]
+        out.append("")
+        outputs = dict(st.get("outputs") or {})
+        if st.get("primary"):
+            outputs.setdefault(st["primary"], {})
+        for name, o in sorted(outputs.items()):
+            f = [f"name:^{wm_regex(name)}$"]
+            if not o.get("enabled", True):
+                f.append("disable:1")
+            else:
+                if o.get("mode"):
+                    f += [f"width:{int(o['mode']['w'])}", f"height:{int(o['mode']['h'])}", f"refresh:{int(o['mode']['r']) / 1000:.3f}"]
+                if "x" in o:
+                    f += [f"x:{int(o['x'])}", f"y:{int(o.get('y', 0))}"]
+                if o.get("scale"):
+                    f.append(f"scale:{float(o['scale']):g}")
+                f.append(f"rr:{TRANSFORMS.index(norm_transform(o.get('transform')))}")
+                if "vrr" in o:
+                    f.append(f"vrr:{b(o['vrr'])}")
+            if name == st.get("primary"):
+                f.append("primary:1")
+            out.append("monitor_rule=" + ",".join(f))
+        layout = "layout_name:scroller" + (",open_as_floating:1" if w["floating"] else "")
+        out.append(f"tag_rule=id:*,{layout}")
+        for i, ws in enumerate(w["workspaces"][:9], 1):
+            on = f"monitor_name:{ws['output']}," if ws["output"] else ""
+            out.append(f"tag_rule=id:{i},{on}no_hide:1,{layout}")
+        out += ["", "window_rule=is_floating:1,title:^Flamenco (Settings|Setup)$",
+                "window_rule=is_floating:1,app_id:[Ff]irefox$,title:^Picture-in-Picture$"]
+        for r in w["windowRules"]:
+            rule = self.window_rule(r, w)
+            if rule:
+                out.append(rule)
+        out.append("")
+        for bind in self.binds(st):
+            mods, key = self.key(bind["key"])
+            out.append(f"bind{'l' if bind.get('locked') else ''}={mods},{key},"
+                       + (bind.get("native") or "spawn_shell," + self.command(bind.get("exec", ""))))
+        out += ["mousebind=SUPER,btn_left,moveresize,curmove", "mousebind=SUPER,btn_right,moveresize,curresize"]
+        wheel = self.wheel(st)
+        for mods, way, action in (("SUPER", "DOWN", wheel and wheel[0]), ("SUPER", "UP", wheel and wheel[1]),
+                                  ("SUPER+CTRL", "DOWN", "move-column-to-workspace-down"), ("SUPER+CTRL", "UP", "move-column-to-workspace-up"),
+                                  ("SUPER+SHIFT", "DOWN", "focus-column-right"), ("SUPER+SHIFT", "UP", "focus-column-left")):
+            if action:
+                out.append(f"axisbind={mods},{way},{self.ACTIONS[action]}")
+        too_long = next((l for l in out if len(l.partition("=")[2].encode()) > 255), None)
+        if too_long:
+            raise ValueError(f"too long for Mango's config: {too_long[:60]}…")
+        return out
+
+    def window_rule(self, r: dict, w: dict) -> str:
+        f = []
+        if r["floating"]:
+            f.append(f"is_floating:{1 if r['floating'] == 'yes' else 0}")
+        for k in ("width", "height"):
+            if r[k]:
+                # below 1 is a share of the screen, so 100% has to be just under it
+                f.append(f"{k}:{min(int(r[k][:-1]) / 100, 0.999):g}" if r[k].endswith("%") else f"{k}:{int(r[k])}")
+        if r["maximized"]:
+            f.append("is_maximized:1")
+        if r["fullscreen"]:
+            f.append("is_fullscreen:1")
+        if r["output"]:
+            f.append(f"monitor:{r['output']}")
+        if r["workspace"] and self.tag(r["workspace"], w):
+            f.append(f"tags:{self.tag(r['workspace'], w)}")
+        if r["opacity"] < 1:
+            f += [f"focused_opacity:{r['opacity']:g}", f"unfocused_opacity:{r['opacity']:g}"]
+        if r["noScreencast"]:
+            f.append("shield_when_capture:1")
+        match = ([f"app_id:{wm_regex(r['app'], True)}"] if r["app"] else []) + ([f"title:{wm_regex(r['title'])}"] if r["title"] else [])
+        return "window_rule=" + ",".join(f + match) if f and match else ""
+
+
+WMS = {c.name: c for c in (Umbriel, Sway, Mango)}
+
+
+def wm_backend() -> WM | None:
+    """The running compositor's backend; None on niri and Hyprland, which have their own code."""
+    cls = WMS.get(compositor())
+    return cls() if cls else None
+
+
+def wm_seed() -> dict:
+    """A first state for a new config, from what's already chosen in Settings."""
+    try:
+        saved = json.loads((CONFIG_DIR / "settings.json").read_text())
+    except (OSError, ValueError):
+        saved = {}
+    keyboard, spaces = saved.get("keyboard") or {}, saved.get("workspaces") or {}
+    st = {"shortcuts": keyboard.get("shortcuts") or DEFAULT_SHORTCUTS,
+          "input": {k: keyboard[k] for k in ("layout", "variant", "options", "model", "repeatDelay", "repeatRate",
+                                             "numlock", "trackLayout") if k in keyboard},
+          "windows": window_norm({**(saved.get("windows") or {}), "workspaces": spaces.get("named") or []}),
+          "workspaceScroll": workspace_scroll_norm(spaces)}
+    if saved.get("pointer"):
+        st["pointer"] = pointer_norm(saved["pointer"])
+    return st
+
+
+def cmd_wm_config(name: str, args: list[str]) -> int:
+    import time
+    wm = WMS[name]()
+    st = {**wm_seed(), **wm.state()}
+    if "--print" in args:
+        print("\n".join(wm.render(st)).lstrip("\n"))
+        return 0
+    main = (f"# {wm.label} configuration for Flamenco Shell, written by `flamenco {name}-config`.\n"
+            f"# {wm.file.name} is generated by Flamenco Settings; your own settings go in this file.\n"
+            f"\n{wm.include}\n")
+    try:
+        wm.commit(st)
+    except ValueError as e:
+        die(str(e))
+    if wm.linked():
+        print(f"{wm.config} already loads Flamenco's settings; left as it is")
+    else:
+        if wm.config.exists():
+            backup = wm.config.with_name(f"{wm.config.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+            backup.write_text(wm.config.read_text())
+            print(f"previous config saved as {backup}")
+        wm.config.write_text(main)
+        print(f"wrote {wm.config}")
+    print(f"wrote {wm.file}")
+    print(f"terminal: {pick_terminal()}  (Super+T / Super+Return)")
+    if compositor() == name:
+        wm.reload()
+    return 0
+
+
+def cmd_wm(args: list[str]) -> int:
+    """events: live state as JSON lines, taking actions (JSON arrays) on stdin with --stdin.
+    action: one niri-style action."""
+    import threading
+    import time
+    wm = wm_backend()
+    if not wm:
+        die("`flamenco wm` is for Umbriel, Sway and Mango")
+    sub, rest = (args[0], args[1:]) if args else ("", [])
+    if sub == "action" and rest:
+        try:
+            wm.perform(rest)
+        except (WMError, ValueError) as e:
+            print(f"flamenco: {wm.label}: {e}", file=sys.stderr)
+            return 1
+        return 0
+    if sub != "events":
+        die("usage: flamenco wm events [--stdin] | action ACTION [ARGS]")
+
+    def actions():
+        for line in sys.stdin:
+            try:
+                wm.perform([str(a) for a in json.loads(line)])
+            except Exception as e:      # one failed action mustn't end the stream
+                print(f"flamenco: {wm.label}: {e}", file=sys.stderr, flush=True)
+        os._exit(0)                     # the shell is gone
+
+    if "--stdin" in rest:
+        threading.Thread(target=actions, daemon=True).start()
+
+    def emit(patch: dict):
+        if patch:
+            print(json.dumps(patch), flush=True)
+
+    while True:
+        try:
+            wm.watch(emit)
+        except BrokenPipeError:
+            os._exit(0)
+        except (WMError, OSError, ValueError, KeyError, TypeError) as e:
+            print(f"flamenco: {wm.label}: {e}; trying again", file=sys.stderr, flush=True)
+        time.sleep(2)
+
+
+def wm_virtual(wm: WM, sub: str, args: list[str]) -> int:
+    if wm.name != "umbriel":
+        die(f"virtual displays aren't available on {wm.label}")
+    if sub == "virtual-remove":
+        if len(args) != 2 or not args[1].startswith("HEADLESS-FLAMENCO-"):
+            die("only Flamenco virtual outputs (HEADLESS-FLAMENCO-...) can be removed here")
+        wm.ask("output-destroy", args=[args[1]])
+        print(f"display: removed {args[1]}")
+        return 0
+    spec = json.loads(args[args.index("--json") + 1]) if "--json" in args[:-1] else None
+    if not isinstance(spec, dict) or not isinstance(spec.get("name"), str):
+        die("usage: flamenco display virtual-create --json {name,width,height,refresh}")
+    name = niri_virtual_name(spec["name"].strip())
+    try:
+        width, height, refresh = int(spec["width"]), int(spec["height"]), float(spec["refresh"])
+    except (KeyError, TypeError, ValueError):
+        die("width, height and refresh are required numeric values")
+    if not 320 <= width <= 16384 or not 200 <= height <= 16384 or not 1 <= refresh <= 1000:
+        die("use a resolution from 320×200 to 16384×16384, at 1 to 1000 Hz")
+    wm.ask("output-create", args=[name, f"{width}x{height}@{refresh:g}"])
+    print(f"display: created {name} at {width}×{height}@{refresh:g} Hz")
+    return 0
+
+
+def wm_display(wm: WM, args: list[str]) -> int:
+    """`flamenco display …` on Umbriel, Sway and Mango."""
+    sub = args[0] if args else "list"
+    if sub == "virtual-support":
+        print(json.dumps({"supported": wm.name == "umbriel", "compositor": wm.name}))
+        return 0
+    if sub in ("virtual-create", "virtual-remove"):
+        return wm_virtual(wm, sub, args)
+    if sub == "fallback":
+        return display_fallback("--quiet" in args)
+    if sub == "list":
+        st, outs = wm.state(), sorted(wm.outputs(), key=lambda d: (d["x"], d["y"], d["name"]))
+        for o in outs:
+            o["hdrPq"], o["primary"] = display_hdr_capability(o["name"]), o["name"] == st.get("primary")
+        if "--json" in args:
+            print(json.dumps(outs))
+        else:
+            for o in outs:
+                state = f"{fmt_mode(o['current'])} scale {fmt_scale(o['scale'])} {o['transform']} at {o['x']},{o['y']}" if o["current"] else "on" if o["enabled"] else "off"
+                print(f"{o['name']:<10} {(o['make'] + ' ' + o['model']).strip():<30} {state}")
+        return 0
+
+    def with_live(name: str) -> dict:
+        """Saved outputs, with this one's current layout if it was never saved."""
+        saved = wm.state().get("outputs") or {}
+        if name in saved:
+            return saved
+        o = next(o for o in wm.outputs() if o["name"] == name)
+        return wm.output_spec(wm.state(), [{**o, "mode": o["current"], "vrr": o["vrrEnabled"] if o["vrrSupported"] else None}])
+
+    if sub == "primary" and len(args) == 2:
+        if not any(o["name"] == args[1] and o["enabled"] for o in wm.outputs()):
+            die("Choose a connected, enabled display.")
+        wm.update(primary=args[1], outputs=with_live(args[1]))
+        return 0
+    if sub == "hdr" and wm.name == "umbriel":
+        if len(args) not in (3, 4) or args[2] not in ("off", "auto", "on"):
+            die("usage: flamenco display hdr OUTPUT off|auto|on [NITS]")
+        if not any(o["name"] == args[1] and o["hdrSupported"] for o in wm.outputs()):
+            die("This output does not report HDR support.")
+        saved = with_live(args[1])
+        entry = {**saved.get(args[1], {}), "hdr": args[2]}
+        if len(args) == 4:
+            if not re.fullmatch(r"\d{2,4}", args[3]) or not 80 <= int(args[3]) <= 1000:
+                die("Invalid SDR reference luminance")
+            entry["sdrWhite"] = int(args[3])
+        wm.update(outputs={**saved, args[1]: entry})
+        return 0
+    if sub in ("apply", "save") and "--json" in args[:-1]:
+        spec = json.loads(args[args.index("--json") + 1])
+        if not any(o.get("enabled", True) for o in spec):
+            die("Keep at least one display enabled.")
+        if sub == "apply":
+            wm.apply_outputs(spec)
+            return 0
+        FALLBACK_STATE.unlink(missing_ok=True)      # a layout chosen by hand wins
+        wm.update(outputs=wm.output_spec(wm.state(), spec))
+        if hasattr(wm, "saved_outputs"):
+            wm.saved_outputs(spec)
+        print(f"displays: saved to {wm.file}")
+        return 0
+    die(f"`flamenco display {sub}` isn't available on {wm.label}")
+
+
+def wm_settings(wm: WM, part: str, args: list[str]) -> int:
+    """`flamenco keyboard | pointer | compositor  get | apply --json SPEC`."""
+    st, sub = wm.state(), args[0] if args else "get"
+    if sub == "get":
+        if part == "keyboard":
+            out = {"layout": "", "variant": "", "options": "", "model": "", "repeatDelay": 600, "repeatRate": 25,
+                   "numlock": True, "trackLayout": "global", **(st.get("input") or {}),
+                   "shortcuts": st.get("shortcuts"), "others": [], "replaced": []}
+        elif part == "pointer":
+            out = {**pointer_norm(st.get("pointer") or {}), "pinchSupported": False,
+                   "tabletWindowSupported": wm.name == "umbriel"}
+        else:
+            out = {**wm.windows(st), "imported": bool(st.get("windows")), "compositor": wm.name, "outputsOnlySupported": False}
+        print(json.dumps(out))
+        return 0
+    if sub != "apply" or "--json" not in args[:-1]:
+        die(f"usage: flamenco {part} get | apply --json SPEC")
+    spec = json.loads(args[args.index("--json") + 1])
+    if part == "keyboard":
+        parts = {k: spec[k] for k in ("input", "shortcuts") if spec.get(k) is not None}
+    elif part == "pointer":
+        parts = {"pointer": pointer_norm(spec)}
+    else:
+        parts = {"windows": window_norm(spec), "workspaceScroll": workspace_scroll_norm(spec.get("workspaceScroll"))}
+    wm.update(**parts)
+    print(f"{part}: {wm.label} config updated")
+    return 0
+
+
+def wm_answers(wm: WM) -> bool:
+    try:
+        return bool(wm.snapshot())
+    except (WMError, KeyError, TypeError):
+        return False
+
+
+def wm_guard(run) -> int:
+    """Turn a backend's failure into the CLI's usual one-line error."""
+    try:
+        return run()
+    except (WMError, ValueError) as e:
+        die(str(e))
+
+
+def wm_keys(wm: WM) -> list[dict]:
+    st = wm.state()
+    return [{"key": b["key"], "title": b["title"] or key_title("spawn-sh", [b.get("exec", "")]),
+             "group": key_group(b["key"], b.get("native") or "spawn " + b.get("exec", ""))} for b in wm.binds(st)]
+
+
 # ─────────────────────────────── apps-theme ──────────────────────────────────
 
 # ─────────────────────────────── theming: back to a desktop's defaults ───────
@@ -12187,7 +13945,9 @@ def doctor_checks() -> list[dict]:
 
     # ── core ──
     add("Core", "Quickshell", "Runs the shell", have("qs", "quickshell"), "quickshell", True)
-    add("Core", "niri", "Compositor", have("niri"), "niri", True)
+    wm = wm_backend()
+    if not wm:
+        add("Core", "niri", "Compositor", have("niri"), "niri", True)
     add("Core", "Icon font", "Material Symbols (bundled)",
         (shell_dir() / "assets/fonts/MaterialSymbolsRounded.ttf").is_file() or font_installed("Material Symbols Rounded"), "", True)
     add("Core", "Google Sans Flex", "the default font (bundled; other apps need it installed, which the package does)",
@@ -12204,6 +13964,14 @@ def doctor_checks() -> list[dict]:
             "", True, hint="run `flamenco hyprland-config`")
         add("Session", "Flamenco settings files", "hyprland.conf sources the flamenco-*.conf files",
             "flamenco-binds.conf" in hcfg or 'flamenco("binds")' in hcfg, "", False, hint="run `flamenco hyprland-config`")
+    if wm:
+        add("Session", "Compositor", wm.label, True, "", True)
+        add("Session", "Flamenco settings file", f"{wm.config} loads {wm.file.name}, which starts the shell",
+            wm.linked() and wm.file.is_file(), "", True, hint=f"run `flamenco {wm.name}-config`")
+        add("Session", "Compositor connection", f"{wm.label}'s socket answers", wm_answers(wm), "", True,
+            hint=f"restart the shell from inside {wm.label}")
+        if wm.name == "mango":
+            add("Session", "wlr-randr", "Settings → Displays on Mango", have("wlr-randr"), "wlr-randr")
     cfg = NIRI_CONFIG.read_text() if NIRI_CONFIG.is_file() and compositor() == "niri" else ""
     if compositor() == "niri" and have("niri") and cfg:
         r = subprocess.run(["niri", "validate", "-c", str(NIRI_CONFIG)], capture_output=True, text=True)
@@ -12228,7 +13996,7 @@ def doctor_checks() -> list[dict]:
             have("mako") and have("makoctl"), "mako")
     portals = {p["name"] for p in installed_portals()}
     portal_conf = effective_portals()
-    required_capture = "hyprland" if compositor() == "hyprland" else "gnome"
+    required_capture = CAPTURE_PORTALS[compositor()]
     portal_package = PORTAL_PACKAGES[required_capture]
     add("Session", "Screen sharing portal", f"{portal_package} for {compositor()}",
         required_capture in portals, portal_package,
@@ -12237,7 +14005,10 @@ def doctor_checks() -> list[dict]:
     if sc and sc != required_capture:
         add("Session", "Screen sharing backend", f"portal config selects '{sc}', but {compositor()} uses {required_capture}",
             False, "", False, hint=f"choose {required_capture} in Settings → Screen sharing")
-    add("Session", "XWayland", "X11 apps (Steam, older apps)", have("xwayland-satellite"), "xwayland-satellite")
+    if wm:
+        add("Session", "XWayland", "X11 apps (Steam, older apps)", have("Xwayland"), "xorg-xwayland")
+    else:
+        add("Session", "XWayland", "X11 apps (Steam, older apps)", have("xwayland-satellite"), "xwayland-satellite")
     if compositor() == "niri" and have("xwayland-satellite"):
         add("Session", "XWayland DPI", "use the primary monitor's scale for X11 apps",
             have("xsettingsd") and have("xrandr") and have("xrdb"), "xsettingsd xorg-xrandr xorg-xrdb",
@@ -12309,6 +14080,8 @@ def doctor_checks() -> list[dict]:
     if compositor() == "hyprland":
         add("Extras", "hyprpicker", "the color picker on Hyprland", have("hyprpicker"), "hyprpicker")
         add("Extras", "jq", "window screenshots on Hyprland", have("jq"), "jq")
+    if wm:
+        add("Extras", "hyprpicker", f"the color picker on {wm.label}", have("hyprpicker"), "hyprpicker")
     add("Extras", "Emoji font", "emoji in the launcher (:) and everywhere else", font_installed("Noto Color Emoji"), "noto-fonts-emoji")
     add("Extras", "Package updates", "the updates widget (checkupdates, apt or dnf)", have("checkupdates") or pkg_manager() in ("apt", "dnf"), "pacman-contrib")
     add("Extras", "AUR helper", "AUR updates in the updates widget, and installing AUR packages here", have("paru", "yay"), "",
@@ -12758,6 +14531,8 @@ def about_info() -> dict:
         except json.JSONDecodeError:
             pass
         comp_name = "Hyprland"
+    elif wm := wm_backend():
+        comp_name, comp_ver = wm.label, wm.version()
     else:
         comp_name, comp_ver = "niri", re.sub(r"^niri\s*", "", first_line(["niri", "--version"]))
     qs_exe = shutil.which("qs") or shutil.which("quickshell")
@@ -12822,7 +14597,7 @@ def autostart_system_dirs() -> list[Path]:
 
 
 def desktop_names() -> list[str]:
-    desk = os.environ.get("XDG_CURRENT_DESKTOP", "") or ("Hyprland" if compositor() == "hyprland" else "niri")
+    desk = os.environ.get("XDG_CURRENT_DESKTOP", "") or compositor()
     return [d.lower() for d in desk.split(":") if d]
 
 
@@ -12916,7 +14691,7 @@ def autostart_run(delay: float = 0) -> int:
             ["systemctl", "--user", "-q", "is-active", "xdg-desktop-autostart.target"]).returncode == 0:
         return 0        # systemd already started them
     runtime = RUN_DIR
-    session = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or os.environ.get("NIRI_SOCKET") or os.environ.get("WAYLAND_DISPLAY", "")
+    session = session_socket() or os.environ.get("WAYLAND_DISPLAY", "")
     stamp = runtime / "flamenco-autostart"
     try:
         if stamp.read_text() == session:
@@ -13368,6 +15143,18 @@ def terminal_rebind(command: str) -> list[str]:
             hypr = True
     if hypr:
         hypr_reload()
+    for cls in WMS.values():
+        wm = cls()
+        if not wm.linked() or wm.state().get("terminal") == command:
+            continue
+        try:
+            wm.commit({**wm.state(), "terminal": command})
+        except ValueError as e:
+            print(f"note: {e}", file=sys.stderr)
+            continue
+        done.append(str(wm.file))
+        if compositor() == wm.name:
+            wm.reload()
     return done
 
 
@@ -14106,6 +15893,8 @@ def niri_recent_colors(text: str, accent: str, urgent: str) -> str:
 
 
 def cmd_compositor(args: list[str]) -> int:
+    if wm := wm_backend():
+        return 0 if args[:1] == ["recent-colors"] else wm_guard(lambda: wm_settings(wm, "compositor", args))
     sub = args[0] if args else "get"
     hypr = compositor() == "hyprland"
     if sub == "recent-colors" and len(args) == 3:
@@ -14152,7 +15941,7 @@ def cmd_compositor(args: list[str]) -> int:
 
 # ─────────────────────────────── screenshots ─────────────────────────────────
 # niri: its own screenshot actions (region picker UI, screen, window), which copy
-# to the clipboard and save to screenshot-path. Hyprland: grim + slurp.
+# to the clipboard and save to screenshot-path. Everywhere else: grim + slurp.
 
 def shot_settings() -> dict:
     try:
@@ -14176,18 +15965,25 @@ def hypr_screenshot(mode: str, s: dict) -> int:
         if r.returncode != 0:
             return 1        # cancelled
         geo = r.stdout.strip()
+    elif mode == "window" and (wm := wm_backend()):
+        try:
+            geo = wm.focused_window_geometry()
+        except WMError as e:
+            die(str(e))
     elif mode == "window":
         try:
             win = json.loads(run_out(["hyprctl", "activewindow", "-j"]) or "{}")
             geo = f"{win['at'][0]},{win['at'][1]} {win['size'][0]}x{win['size'][1]}"
         except (json.JSONDecodeError, KeyError, IndexError):
             die("no focused window")
-    else:
+    elif compositor() == "hyprland":
         try:
             mon = next(m for m in json.loads(run_out(["hyprctl", "monitors", "-j"]) or "[]") if m.get("focused"))
             cmd += ["-o", mon["name"]]
         except (StopIteration, json.JSONDecodeError, KeyError):
             pass
+    if mode == "screen" and wm_backend() and (output := focused_output()):
+        cmd += ["-o", output]
     if geo:
         cmd += ["-g", geo]
     path = Path(os.path.expanduser(time.strftime(s["path"])))
@@ -14219,7 +16015,7 @@ def cmd_screenshot(args: list[str]) -> int:
         s["showPointer"] = "--pointer" in args
     if s["delay"]:
         time.sleep(s["delay"])
-    if compositor() == "hyprland":
+    if compositor() != "niri":
         return hypr_screenshot(mode, s)
     b = lambda v: "true" if v else "false"
     action = {"region": "screenshot", "screen": "screenshot-screen", "window": "screenshot-window"}[mode]
@@ -14329,6 +16125,10 @@ def main(argv: list[str]) -> int:
         return cmd_hypr_dispatch(rest)
     if cmd == "hyprland-config":
         return cmd_hyprland_config(rest)
+    if cmd == "wm":
+        return cmd_wm(rest)
+    if cmd in ("umbriel-config", "sway-config", "mango-config"):
+        return cmd_wm_config(cmd.removesuffix("-config"), rest)
     if cmd == "keyring":
         return cmd_keyring(rest)
     if cmd == "firewall":

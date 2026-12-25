@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Commons
 
-// Monitor configuration through niri (`flamenco display …`).
+// Monitor configuration through the compositor (`flamenco display …`).
 Singleton {
     id: root
 
@@ -60,7 +60,7 @@ Singleton {
         preferenceWriter.running = true;
     }
     function setLease(name, on) {
-        if (busy || confirming || Niri.hyprland)
+        if (busy || confirming || !Niri.isNiri)
             return;
         preferenceWriter.command = [Paths.bin, "display", "drm-lease", name, on ? "on" : "off"];
         preferenceWriter.running = true;
@@ -71,7 +71,7 @@ Singleton {
         preferenceWriter.running = true;
     }
     function setAppOutput(name) {
-        if (busy || confirming || Niri.hyprland)
+        if (busy || confirming || !Niri.isNiri)
             return;
         preferenceWriter.command = [Paths.bin, "display", "app-output", name || "--default"];
         preferenceWriter.running = true;
@@ -90,7 +90,8 @@ Singleton {
                     : I18n.tr("Could not save the ICC profile. Check the RGB profile and display configuration.");
                 root.refresh();
             } else if (command[2] === "hdr") {
-                root.status = code === 0 ? I18n.tr("HDR preference saved. Restart Biri to refresh color management.")
+                root.status = code === 0 && Niri.bridged ? I18n.tr("HDR preference saved.")
+                    : code === 0 ? I18n.tr("HDR preference saved. Restart Biri to refresh color management.")
                     : I18n.tr("Could not save HDR settings. Check the output configuration.");
                 root.refresh();
             } else if (command[2] === "app-output") {

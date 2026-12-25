@@ -12,7 +12,7 @@ Singleton {
     id: root
 
     // Niri owns Meta+Tab. Sync just its highlights, independently of window borders.
-    readonly property string recentColors: Settings.ready && !Niri.hyprland && Quickshell.env("NIRI_SOCKET")
+    readonly property string recentColors: Settings.ready && Niri.isNiri && Quickshell.env("NIRI_SOCKET")
         ? [Theme.palette.accent, Theme.palette.error].map(c => String(Qt.color(c)).slice(0, 7)).join(" ") : ""
     onRecentColorsChanged: if (recentColors) paletteDelay.restart()
     Timer {

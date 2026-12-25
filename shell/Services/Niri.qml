@@ -6,13 +6,28 @@ import Quickshell.Io
 import qs.Commons
 
 // Live compositor state. On niri: `niri msg --json event-stream`. On Hyprland:
-// its event socket + `hyprctl -j`, mapped onto the same model so the rest of
-// the shell doesn't care which compositor it runs on.
+// its event socket + `hyprctl -j`. On Umbriel, Sway and Mango: `flamenco wm
+// events`. All of them end up in niri's model, so the rest of the shell doesn't
+// care which compositor it runs on.
 Singleton {
     id: root
 
-    readonly property bool hyprland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
-    readonly property string compositor: hyprland ? "hyprland" : "niri"
+    // decided the same way as compositor() in bin/flamenco
+    readonly property string compositor: {
+        const vars = { hyprland: "HYPRLAND_INSTANCE_SIGNATURE", niri: "NIRI_SOCKET", umbriel: "UMBRIEL_SOCKET",
+            mango: "MANGO_INSTANCE_SIGNATURE", sway: "SWAYSOCK" };
+        const named = String(Quickshell.env("XDG_CURRENT_DESKTOP") || "").toLowerCase().split(":").filter(d => d in vars);
+        const running = Object.keys(vars).filter(c => !!Quickshell.env(vars[c]));
+        return named.find(c => running.includes(c)) ?? running.concat(named)[0] ?? "niri";
+    }
+    readonly property string label: ({ hyprland: "Hyprland", umbriel: "Umbriel", mango: "Mango", sway: "Sway" })[compositor] ?? "niri"
+    readonly property bool isNiri: compositor === "niri"
+    readonly property bool hyprland: compositor === "hyprland"
+    readonly property bool bridged: !isNiri && !hyprland        // through `flamenco wm`
+    // what the compositor can do, for the pages and menus that depend on it
+    readonly property bool hasOverview: compositor !== "sway"
+    readonly property bool hasColumns: isNiri || compositor === "umbriel" || compositor === "mango"
+    readonly property bool ownCorners: isNiri || compositor === "umbriel"
 
     property var workspaces: []          // sorted by output, then idx
     property var windows: []
@@ -65,6 +80,14 @@ Singleton {
     }
 
     function action(...args) {
+        if (bridged) {
+            const line = args.map(String);
+            if (bridge.running)
+                bridge.write(JSON.stringify(line) + "\n");
+            else
+                Quickshell.execDetached([Paths.bin, "wm", "action", ...line]);
+            return;
+        }
         if (!hyprland) {
             Quickshell.execDetached(["niri", "msg", "action", ...args]);
             return;
@@ -75,7 +98,9 @@ Singleton {
     }
 
     function focusWorkspace(ws) {
-        if (hyprland)
+        if (bridged)
+            action("focus-workspace", "--workspace-id", String(ws.id), "--output", ws.output, String(ws.idx));
+        else if (hyprland)
             action("focus-workspace", String(ws.id));
         else if (ws.output && ws.output !== focusedOutput)
             Quickshell.execDetached(["sh", "-c", 'niri msg action focus-monitor "$1" && niri msg action focus-workspace "$2"', "sh", ws.output, String(ws.idx)]);
@@ -93,6 +118,10 @@ Singleton {
 
     // ── window menu actions (bar window title) ──
     function moveWindowToWorkspace(win, ws) {
+        if (bridged) {
+            action("move-window-to-workspace", "--window-id", String(win.id), "--workspace-id", String(ws.id), "--output", ws.output, String(ws.idx));
+            return;
+        }
         if (hyprland) {
             action("move-window-to-workspace", "--window-id", String(win.id), String(ws.id));
             return;
@@ -193,6 +222,51 @@ Singleton {
         } else if (ev.OverviewOpenedOrClosed) {
             overviewOpen = ev.OverviewOpenedOrClosed.is_open;
         }
+    }
+
+    // ── Umbriel, Sway, Mango ──
+    // One long-lived process: state comes out of it as JSON lines, actions go in.
+    function patch(line) {
+        let d;
+        try {
+            d = JSON.parse(line);
+        } catch (e) {
+            return;
+        }
+        if (d.workspaces)
+            workspaces = sortWorkspaces(d.workspaces);
+        if (d.windows) {
+            windows = d.windows;
+            focusedWindowId = windows.find(w => w.is_focused)?.id ?? null;
+        }
+        if (d.layouts)
+            layouts = d.layouts;
+        if (d.layoutIndex !== undefined)
+            layoutIndex = d.layoutIndex;
+        if (d.overviewOpen !== undefined)
+            overviewOpen = d.overviewOpen;
+        if (d.outputsAsleep !== undefined)
+            outputsAsleep = d.outputsAsleep;
+    }
+
+    Process {
+        id: bridge
+        running: root.bridged
+        stdinEnabled: true
+        command: [Paths.bin, "wm", "events", "--stdin"]
+        stdout: SplitParser {
+            onRead: line => root.patch(line)
+        }
+        stderr: SplitParser {
+            onRead: line => console.warn(line)
+        }
+        onExited: if (root.bridged) bridgeRetry.start()
+    }
+
+    Timer {
+        id: bridgeRetry
+        interval: 3000
+        onTriggered: bridge.running = true
     }
 
     // ── Hyprland ──
@@ -386,12 +460,12 @@ Singleton {
     // ── niri ──
     Process {
         id: events
-        running: !root.hyprland
+        running: root.isNiri
         command: ["niri", "msg", "--json", "event-stream"]
         stdout: SplitParser {
             onRead: line => root.handle(line)
         }
-        onExited: if (!root.hyprland) retry.start()
+        onExited: if (root.isNiri) retry.start()
     }
 
     Timer {

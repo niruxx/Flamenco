@@ -268,7 +268,7 @@ Singleton {
         }
         onExited: code => {
             if (code === 0)
-                root.status = I18n.tr(Niri.hyprland ? "Saved to Hyprland config" : "Saved to niri config") + " · " + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP");
+                root.status = (Niri.bridged ? I18n.tr("Saved to the compositor config") : I18n.tr(Niri.hyprland ? "Saved to Hyprland config" : "Saved to niri config")) + " · " + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP");
             getter.running = true;
         }
     }

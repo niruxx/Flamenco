@@ -4,14 +4,14 @@ import QtQuick
 import Quickshell
 import qs.Services as FS
 
-// Flamenco shim for Noctalia's CompositorService, from Flamenco's niri/Hyprland state.
+// Flamenco shim for Noctalia's CompositorService, from Flamenco's compositor state.
 Singleton {
     id: root
 
-    readonly property bool isNiri: !FS.Niri.hyprland
+    readonly property bool isNiri: FS.Niri.isNiri
     readonly property bool isHyprland: FS.Niri.hyprland
-    readonly property bool isSway: false
-    readonly property bool isMango: false
+    readonly property bool isSway: FS.Niri.compositor === "sway"
+    readonly property bool isMango: FS.Niri.compositor === "mango"
     readonly property bool isLabwc: false
     readonly property bool overviewActive: FS.Niri.overviewOpen
     // Noctalia's shape: { id, idx, name, output, isActive, isFocused, isUrgent }

@@ -6,7 +6,7 @@ import Quickshell.Io
 import qs.Commons
 
 // Hot corner actions (Settings → Screen edges).
-// On niri, a corner set to Overview is niri's own hot corner (written into its
+// On niri and Umbriel, a corner set to Overview is the compositor's own hot corner (written into its
 // config by `flamenco compositor apply`): it reacts even while you drag a window.
 // Every other corner is a small shell window, and niri's corner there is off.
 Singleton {
@@ -15,11 +15,11 @@ Singleton {
     readonly property var cfg: Settings.data.edges
     readonly property var names: ({ topLeft: "top-left", topRight: "top-right", bottomLeft: "bottom-left", bottomRight: "bottom-right" })
     // niri 25.11 can turn on any corner; older versions only the top-left one
-    property bool perCorner: false
+    property bool perCorner: !Niri.isNiri
 
     // the corners niri itself should open the overview from
     function overviewCorners() {
-        if (Niri.hyprland)
+        if (!Niri.ownCorners)
             return [];
         if (!cfg.niriImported)
             return Settings.data.windows.hotCorners ? ["top-left"] : [];
@@ -30,11 +30,11 @@ Singleton {
 
     // niri handles this corner, so the shell's corner window stays out of its way
     function nativeCorner(key) {
-        return !Niri.hyprland && cfg.niriImported && cfg.enabled && cfg[key] === "overview" && (perCorner || key === "topLeft");
+        return Niri.ownCorners && cfg.niriImported && cfg.enabled && cfg[key] === "overview" && (perCorner || key === "topLeft");
     }
 
     Process {
-        running: !Niri.hyprland
+        running: Niri.isNiri
         command: ["niri", "--version"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -47,7 +47,7 @@ Singleton {
     // once: bring niri's own hot corners into Screen edges, so turning them on or
     // off here doesn't lose what niri's config had
     Process {
-        running: Settings.ready && !Niri.hyprland && !root.cfg.niriImported
+        running: Settings.ready && Niri.ownCorners && !root.cfg.niriImported
         command: [Paths.bin, "compositor", "get"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -57,7 +57,7 @@ Singleton {
                 } catch (e) {
                     return;
                 }
-                if (d.compositor !== "niri" || !Array.isArray(d.overviewCorners))
+                if (d.compositor !== Niri.compositor || !Array.isArray(d.overviewCorners))
                     return;
                 const e = root.cfg;
                 const wasOn = e.enabled;

@@ -59,7 +59,8 @@ Scope {
             return;
         const action = pending;
         pending = "";
-        power.command = Niri.hyprland ? [Paths.bin, "hypr-dispatch", action]
+        power.command = Niri.bridged ? [Paths.bin, "wm", "action", action]
+                                     : Niri.hyprland ? [Paths.bin, "hypr-dispatch", action]
                                      : ["niri", "msg", "action", action];
         power.running = true;
     }

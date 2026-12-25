@@ -431,7 +431,7 @@ LazyLoader {
                         icon: "fullscreen"
                         size: 34
                         iconSize: 18
-                        onClicked: Niri.action(Niri.hyprland ? "fullscreen-window" : "maximize-column")
+                        onClicked: Niri.action(!Niri.hasColumns ? "fullscreen-window" : "maximize-column")
                     }
                     FIconButton {
                         icon: "close"

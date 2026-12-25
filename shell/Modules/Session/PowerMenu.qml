@@ -61,7 +61,7 @@ Variants {
         // instead (Settings → Lock & Login → Session), so nothing covers the screen if
         // you cancel it
         function finish(a) {
-            if (a.id === "logout" && Settings.data.session.logout === "niri" && !Niri.hyprland)
+            if (a.id === "logout" && Settings.data.session.logout === "niri" && Niri.isNiri)
                 a.run();
             else
                 SessionFx.playOutro(a.verb + "…", a.run, false);

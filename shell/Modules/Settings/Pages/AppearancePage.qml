@@ -438,9 +438,11 @@ Page {
         OpacityRow { title: I18n.tr("Settings window"); icon: "settings"; target: page.a; key: "settingsOpacity"; from: 0.5 }
         SwitchRow {
             title: I18n.tr("Blur behind")
-            subtitle: Niri.hyprland ? I18n.tr("Blurs what's behind the see-through parts (Hyprland layer blur; costs some GPU)") : I18n.tr("Hyprland only: niri doesn't blur behind other programs' surfaces yet")
+            subtitle: Niri.hyprland ? I18n.tr("Blurs what's behind the see-through parts (Hyprland layer blur; costs some GPU)")
+                : enabled ? I18n.tr("Blurs what's behind the see-through parts (costs some GPU)")
+                : Niri.bridged ? I18n.tr("This compositor can't blur behind other programs' surfaces") : I18n.tr("Hyprland only: niri doesn't blur behind other programs' surfaces yet")
             icon: "blur_on"
-            enabled: Niri.hyprland
+            enabled: ["hyprland", "umbriel", "mango"].includes(Niri.compositor)
             opacity: enabled ? 1 : 0.5
             target: page.a
             key: "blur"

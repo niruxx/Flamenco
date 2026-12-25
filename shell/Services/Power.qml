@@ -149,7 +149,7 @@ Singleton {
         Quickshell.execDetached(["systemctl", "poweroff"]);
     }
     function logout() {
-        if (Settings.data.session.logout === "niri" && !Niri.hyprland)
+        if (Settings.data.session.logout === "niri" && Niri.isNiri)
             Niri.action("quit");                   // niri asks "Exit niri?" itself
         else
             Niri.action("quit", "--skip-confirmation");

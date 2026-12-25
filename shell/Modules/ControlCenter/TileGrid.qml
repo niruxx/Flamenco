@@ -350,7 +350,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 0
                     FText { Layout.fillWidth: true; text: Users.me + (SystemStats.hostname ? " @ " + SystemStats.hostname : ""); font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    FText { Layout.fillWidth: true; text: (Niri.hyprland ? I18n.tr("Hyprland") : "niri") + "  ·  up " + SystemStats.uptimeText; dim: true; font.pixelSize: Theme.fsXs; elide: Text.ElideRight }
+                    FText { Layout.fillWidth: true; text: Niri.label + "  ·  up " + SystemStats.uptimeText; dim: true; font.pixelSize: Theme.fsXs; elide: Text.ElideRight }
                 }
             }
             StateLayer { radius: parent.radius; onClicked: Panels.openSettings("users"); onPressAndHold: root.startEdit() }

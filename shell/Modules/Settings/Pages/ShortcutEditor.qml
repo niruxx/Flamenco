@@ -181,9 +181,9 @@ Rectangle {
                 }
             }
             FText {
-                visible: root.type === "niri" && Niri.hyprland
+                visible: root.type === "niri" && !Niri.isNiri
                 Layout.fillWidth: true
-                text: I18n.tr("On Hyprland, only niri actions with a Hyprland equivalent will work.")
+                text: Niri.bridged ? I18n.tr("Only niri actions with an equivalent on this compositor will work.") : I18n.tr("On Hyprland, only niri actions with a Hyprland equivalent will work.")
                 dim: true
                 wrapMode: Text.Wrap
             }

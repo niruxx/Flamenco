@@ -11,7 +11,7 @@ Group {
     readonly property var cfg: Settings.data.gaming
     property bool available: false
     property string selected: ""
-    readonly property var output: Displays.outputs.find(o => !Niri.hyprland && o.enabled
+    readonly property var output: Displays.outputs.find(o => Niri.isNiri && o.enabled
         && o.name === Settings.data.displays.appOutput) ?? Displays.outputs.find(o => o.name === Niri.focusedOutput && o.enabled)
     readonly property var games: Apps.all.filter(e => (e.categories ?? []).includes("Game"))
         .map(e => {
@@ -71,7 +71,7 @@ Group {
                 return I18n.tr("Updating the session…");
             if (Paths.remoteActive)
                 return Paths.remotePlay.size.join(" × ") + " · " + I18n.tr("New apps share Gamescope. Turn off to restore normal launches. Existing windows stay in their session.");
-            if (Niri.hyprland)
+            if (!Niri.isNiri)
                 return I18n.tr("Session-wide routing requires Niri. Individual games can still use Gamescope.");
             if (!root.available)
                 return I18n.tr("Install Gamescope to use Remote Play.");
@@ -81,7 +81,7 @@ Group {
         FSwitch {
             accessibleName: I18n.tr("Remote Play for all apps")
             checked: Paths.remoteActive
-            enabled: !session.running && (checked || (root.available && !Niri.hyprland))
+            enabled: !session.running && (checked || (root.available && Niri.isNiri))
             onToggled: on => {
                 root.sessionError = "";
                 session.command = [Paths.bin, "remote-play", on ? "on" : "off"];

@@ -13,7 +13,7 @@ CompactPage {
         { value: "recording", label: I18n.tr("Recording") }
     ]
     title: I18n.tr("Screenshots")
-    subtitle: Niri.hyprland ? I18n.tr("Screenshots with grim and slurp. They're copied to the clipboard and can be saved too.") : I18n.tr("Screenshots with niri's own picker. They're copied to the clipboard and can be saved too.")
+    subtitle: !Niri.isNiri ? I18n.tr("Screenshots with grim and slurp. They're copied to the clipboard and can be saved too.") : I18n.tr("Screenshots with niri's own picker. They're copied to the clipboard and can be saved too.")
     readonly property var s: Settings.data.screenshot
 
     Component.onCompleted: Compositor.load()
