@@ -2,8 +2,8 @@
 #
 # Builds from this local checkout:  cd packaging/arch && makepkg -si
 pkgname=flamenco-shell
-pkgver=1.0.0rc1
-pkgrel=30
+pkgver=1.0.0rc2
+pkgrel=1
 options=(!debug)
 pkgdesc="Quickshell desktop shell for Umbriel, niri and Hyprland, with Qt and GTK app theming"
 arch=('any')

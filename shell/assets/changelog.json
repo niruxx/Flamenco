@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.0.0-RC2",
+    "items": [
+      "Umbriel is now the primary compositor. Settings covers its displays, shortcuts, window rules and screen sharing. Sway and Mango support is new and not yet widely tested.",
+      "Clicking a workspace in the bar switches to it on Umbriel 1.1.",
+      "Settings → App theming has a Dark mode switch that GTK and Qt apps follow.",
+      "Settings → Displays can set an ICC profile on Umbriel, from a file or from the display's own color data.",
+      "Choose KDE's file picker in Settings → Screen sharing & files, on every compositor but niri.",
+      "Disable key in Settings → Keyboard also turns off Umbriel's own shortcut for that key.",
+      "Settings has an application menu editor, and the bar shows which apps are capturing the screen.",
+      "The desktop menu opens on the display you clicked and closes from any display."
+    ]
+  },
+  {
     "version": "1.0.0-RC1",
     "items": [
       "Press and hold the Meta+L background to arrange widgets. With Flamenco Greeter 1.0.0rc1-4 or newer, both screens share the layout, clock style and control visibility. Notes are visible before login.",
