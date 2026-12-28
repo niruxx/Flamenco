@@ -18,7 +18,6 @@ Singleton {
     readonly property bool watching: othersWatching || (textWatch.running && imageWatch.running)
     // [{ id, line, text, image, kind, size }]: newest first
     property var entries: []
-    property bool loading: lister.running
     readonly property string previewDir: Paths.runDir + "/flamenco-clipboard"
     property var previews: ({})                   // id → image file, once decoded
 

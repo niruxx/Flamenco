@@ -252,7 +252,7 @@ LazyLoader {
                         spacing: Theme.sp3
                         FText {
                             Layout.fillWidth: true
-                            text: I18n.tr("Step ") + win.index + " of " + (win.steps.length - 2)
+                            text: I18n.tr("Step ") + win.index + I18n.tr(" of ") + (win.steps.length - 2)
                             dim: true
                         }
                         FButton {

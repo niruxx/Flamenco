@@ -37,7 +37,7 @@ CompactPage {
         SettingRow {
             title: I18n.tr("Bluetooth")
             subtitle: !BluetoothState.available ? I18n.tr("No Bluetooth adapter found (is bluetooth.service running? Settings → System check)")
-                : BluetoothState.enabled ? (BluetoothState.connected.length ? "Connected to " + BluetoothState.connected.map(d => d.name).join(", ") : "On") : "Off"
+                : BluetoothState.enabled ? (BluetoothState.connected.length ? I18n.tr("Connected to ") + BluetoothState.connected.map(d => d.name).join(", ") : I18n.tr("On")) : I18n.tr("Off")
             icon: BluetoothState.icon
             FSwitch {
                 enabled: BluetoothState.available
@@ -80,7 +80,7 @@ CompactPage {
                 readonly property bool moving: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
                 title: modelData.name || modelData.address
                 subtitle: (moving ? (modelData.state === BluetoothDeviceState.Connecting ? I18n.tr("Connecting…") : I18n.tr("Disconnecting…")) : modelData.connected ? I18n.tr("Connected") : I18n.tr("Not connected"))
-                    + (modelData.batteryAvailable ? " · battery " + Math.round(modelData.battery * 100) + "%" : "")
+                    + (modelData.batteryAvailable ? I18n.tr(" · battery ") + Math.round(modelData.battery * 100) + "%" : "")
                 icon: BluetoothState.kindIcon(modelData)
                 Row {
                     spacing: 6
@@ -122,7 +122,7 @@ CompactPage {
         title: I18n.tr("Nearby")
         SettingRow {
             title: BluetoothState.scanning ? I18n.tr("Searching…") : I18n.tr("Not searching")
-            subtitle: BluetoothState.nearby.length ? BluetoothState.nearby.length + " found" : I18n.tr("Put the device in pairing mode (often: hold its power or Bluetooth button until a light blinks)")
+            subtitle: BluetoothState.nearby.length ? BluetoothState.nearby.length + I18n.tr(" found") : I18n.tr("Put the device in pairing mode (often: hold its power or Bluetooth button until a light blinks)")
             icon: "bluetooth_searching"
             FButton {
                 text: BluetoothState.scanning ? I18n.tr("Stop") : I18n.tr("Search again")
@@ -137,7 +137,7 @@ CompactPage {
                 required property var modelData
                 readonly property int bars: BluetoothState.bars(modelData)
                 title: modelData.name || modelData.address
-                subtitle: (bars > 0 ? ["", "Weak signal", "Fair signal", "Good signal", "Strong signal"][bars] + " · " : "") + modelData.address
+                subtitle: (bars > 0 ? ["", I18n.tr("Weak signal"), I18n.tr("Fair signal"), I18n.tr("Good signal"), I18n.tr("Strong signal")][bars] + " · " : "") + modelData.address
                 icon: BluetoothState.kindIcon(modelData)
                 FButton {
                     text: BluetoothState.pairing === nrow.modelData.address ? I18n.tr("Pairing…") : I18n.tr("Pair")

@@ -46,10 +46,10 @@ Singleton {
     function streamName(n) {
         const p = n?.properties ?? {};
         if (/quickshell/i.test(p["application.name"] ?? "") || /quickshell/i.test(p["application.process.binary"] ?? ""))
-            return "Flamenco sounds";
+            return I18n.tr("Flamenco sounds");
         if (/^webrtc voiceengine$/i.test(p["application.name"] || "") && p["application.process.binary"])
             return p["application.process.binary"];
-        return p["application.name"] || p["media.name"] || n?.description || n?.name || "App";
+        return p["application.name"] || p["media.name"] || n?.description || n?.name || I18n.tr("App");
     }
     // what a stream is playing ("Song – Artist", a tab's title), when it says more than the app's name
     function streamTitle(n) {
@@ -127,7 +127,7 @@ Singleton {
     readonly property string icon: muted || volume <= 0 ? "volume_off" : volume < 0.34 ? "volume_mute" : volume < 0.67 ? "volume_down" : "volume_up"
 
     function nodeName(n) {
-        return n?.description || n?.nickname || n?.name || "Unknown";
+        return n?.description || n?.nickname || n?.name || I18n.tr("Unknown");
     }
 
     function setVolume(v) {

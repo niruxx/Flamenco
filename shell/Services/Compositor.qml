@@ -19,7 +19,6 @@ Singleton {
         "hideCursorTyping", "hideCursorAfter", "preferNoCsd", "hotCorners", "skipHotkeyOverlay", "workspaceBackForth", "floating"]
     property string status: ""
     property bool failed: false
-    readonly property bool busy: applier.running
     // a change made before the compositor config was read in; applied right after
     property bool pending: false
 
@@ -45,7 +44,7 @@ Singleton {
     // windows already open move over too
     property var pendingFloating: null
     function setFloating(on) {
-        if (cfg.floating === on)
+        if (cfg.floating === on || !S.Niri.canPlace)
             return;
         cfg.floating = on;
         if (!cfg.imported)
@@ -167,7 +166,7 @@ Singleton {
                     if (root.pending || JSON.stringify(S.Edges.overviewCorners()) !== JSON.stringify(d.overviewCorners ?? []))
                         root.queue();
                 } catch (e) {
-                    root.fail("couldn't read the compositor config");
+                    root.fail(I18n.tr("couldn't read the compositor config"));
                 }
                 root.pending = false;
             }
@@ -181,7 +180,7 @@ Singleton {
             return;
         failed = true;
         lastError = msg;
-        Quickshell.execDetached(["notify-send", "-a", "Flamenco Settings", "-i", "dialog-warning", "Window settings weren't applied", msg]);
+        Quickshell.execDetached(["notify-send", "-a", "Flamenco Settings", "-i", "dialog-warning", I18n.tr("Window settings weren't applied"), msg]);
     }
     property string lastError: ""
 
@@ -196,7 +195,7 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0) {
-                root.fail(root.status || "flamenco compositor apply failed");
+                root.fail(root.status || I18n.tr("flamenco compositor apply failed"));
             } else {
                 root.failed = false;
                 root.lastError = "";

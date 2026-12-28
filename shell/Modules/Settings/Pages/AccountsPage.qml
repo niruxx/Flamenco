@@ -24,21 +24,21 @@ CompactPage {
 
     readonly property var providers: [
         { kind: "icloud", label: I18n.tr("iCloud"), icon: "cloud", tint: "#4a90e2", server: "https://caldav.icloud.com/", userHint: I18n.tr("Apple ID email"),
-          help: "Use an app-specific password: appleid.apple.com → Sign-In and Security → App-Specific Passwords", helpUrl: "https://appleid.apple.com/account/manage" },
+          help: I18n.tr("Use an app-specific password: appleid.apple.com → Sign-In and Security → App-Specific Passwords"), helpUrl: "https://appleid.apple.com/account/manage" },
         { kind: "nextcloud", label: I18n.tr("Nextcloud"), icon: "cloud_circle", tint: "#0082c9", server: "", serverHint: "https://cloud.example.com", userHint: I18n.tr("User name"),
-          help: "Create an app password in Nextcloud: Settings → Security → Devices & sessions" },
+          help: I18n.tr("Create an app password in Nextcloud: Settings → Security → Devices & sessions") },
         { kind: "fastmail", label: I18n.tr("Fastmail"), icon: "mail", tint: "#2c6ce0", server: "https://caldav.fastmail.com/dav/", userHint: I18n.tr("Fastmail email"),
-          help: "Create an app password with CalDAV access: Settings → Privacy & Security → App passwords", helpUrl: "https://app.fastmail.com/settings/security/apps" },
-        { kind: "caldav", label: I18n.tr("Other CalDAV"), icon: "dns", tint: "#6b7380", server: "", serverHint: "https://dav.example.com (or just the host)", userHint: I18n.tr("User name"),
-          help: "Radicale, Baïkal, mailbox.org, Zoho, Yahoo, Synology… the server's address and your sign-in" },
+          help: I18n.tr("Create an app password with CalDAV access: Settings → Privacy & Security → App passwords"), helpUrl: "https://app.fastmail.com/settings/security/apps" },
+        { kind: "caldav", label: I18n.tr("Other CalDAV"), icon: "dns", tint: "#6b7380", server: "", serverHint: I18n.tr("https://dav.example.com (or just the host)"), userHint: I18n.tr("User name"),
+          help: I18n.tr("Radicale, Baïkal, mailbox.org, Zoho, Yahoo, Synology… the server's address and your sign-in") },
         { kind: "google", label: I18n.tr("Google"), icon: "event", tint: "#34a853", ics: true,
-          help: "Google Calendar on the web → Settings → pick a calendar → Integrate calendar → copy \"Secret address in iCal format\" and paste it below. One link per calendar.",
+          help: I18n.tr("Google Calendar on the web → Settings → pick a calendar → Integrate calendar → copy \"Secret address in iCal format\" and paste it below. One link per calendar."),
           helpUrl: "https://calendar.google.com/calendar/r/settings" },
         { kind: "outlook", label: I18n.tr("Outlook"), icon: "calendar_month", tint: "#0f6cbd", ics: true,
-          help: "Outlook on the web → Settings → Calendar → Shared calendars → Publish a calendar (Can view all details) → copy the ICS link and paste it below.",
+          help: I18n.tr("Outlook on the web → Settings → Calendar → Shared calendars → Publish a calendar (Can view all details) → copy the ICS link and paste it below."),
           helpUrl: "https://outlook.live.com/calendar/0/options/calendar/SharedCalendars" },
         { kind: "ics", label: I18n.tr("Calendar link"), icon: "link", tint: "#8e6cf0", ics: true,
-          help: "Any ICS or webcal:// address: a team calendar, holidays, sports fixtures…" }
+          help: I18n.tr("Any ICS or webcal:// address: a team calendar, holidays, sports fixtures…") }
     ]
     property var adding: null                 // the provider being set up
     property string step: "form"              // form | signing | pick
@@ -91,7 +91,7 @@ CompactPage {
                     page.found = (d.calendars ?? []).map((c, i) => ({ url: c.url, name: c.name, color: c.color || page.nextColor((page.cal.sources || []).length + i), on: true }));
                     page.step = "pick";
                 } catch (e) {
-                    page.error = "Couldn't sign in (is `flamenco` up to date?)";
+                    page.error = I18n.tr("Couldn't sign in (is `flamenco` up to date?)");
                     page.step = "form";
                 }
             }
@@ -154,7 +154,7 @@ CompactPage {
                 readonly property var mine: (page.cal.sources || []).filter(s => s.account === modelData.id)
                 property bool asking: false
                 title: modelData.name
-                subtitle: modelData.server + " · " + mine.length + (mine.length === 1 ? " calendar" : " calendars") + (Events.errors?.[mine[0]?.name] ? " · " + Events.errors[mine[0].name] : "")
+                subtitle: modelData.server + " · " + mine.length + (mine.length === 1 ? I18n.tr(" calendar") : I18n.tr(" calendars")) + (Events.errors?.[mine[0]?.name] ? " · " + Events.errors[mine[0].name] : "")
                 icon: prov.icon
                 Row {
                     spacing: 6
@@ -339,7 +339,7 @@ CompactPage {
         }
 
         SettingRow {
-            title: page.step === "signing" ? I18n.tr("Signing in…") : page.step === "pick" ? page.found.filter(c => c.on).length + " of " + page.found.length + " calendars" : ""
+            title: page.step === "signing" ? I18n.tr("Signing in…") : page.step === "pick" ? page.found.filter(c => c.on).length + I18n.tr(" of ") + page.found.length + I18n.tr(" calendars") : ""
             icon: ""
             Row {
                 spacing: 8

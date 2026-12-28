@@ -29,7 +29,7 @@ Singleton {
     function test() {
         const was = armed;
         armed = true;
-        show("modes", "notifications_active", "Toasts are on", "Like this one");
+        show("modes", "notifications_active", I18n.tr("Toasts are on"), I18n.tr("Like this one"));
         armed = was;
     }
 
@@ -49,9 +49,9 @@ Singleton {
         target: LockKeys
         function onChanged(key, on) {
             if (key === "caps")
-                root.show("lockKeys", "keyboard_capslock", on ? "Caps Lock on" : "Caps Lock off");
+                root.show("lockKeys", "keyboard_capslock", on ? I18n.tr("Caps Lock on") : I18n.tr("Caps Lock off"));
             else
-                root.show("lockKeys", "dialpad", on ? "Num Lock on" : "Num Lock off");
+                root.show("lockKeys", "dialpad", on ? I18n.tr("Num Lock on") : I18n.tr("Num Lock off"));
         }
     }
 
@@ -72,36 +72,36 @@ Singleton {
     Connections {
         target: Network
         function onWifiEnabledChanged() {
-            root.show("connections", Network.wifiEnabled ? "wifi" : "wifi_off", Network.wifiEnabled ? "Wi-Fi on" : "Wi-Fi off");
+            root.show("connections", Network.wifiEnabled ? "wifi" : "wifi_off", Network.wifiEnabled ? I18n.tr("Wi-Fi on") : I18n.tr("Wi-Fi off"));
         }
     }
     Connections {
         target: BluetoothState
         function onEnabledChanged() {
-            root.show("connections", BluetoothState.enabled ? "bluetooth" : "bluetooth_disabled", BluetoothState.enabled ? "Bluetooth on" : "Bluetooth off");
+            root.show("connections", BluetoothState.enabled ? "bluetooth" : "bluetooth_disabled", BluetoothState.enabled ? I18n.tr("Bluetooth on") : I18n.tr("Bluetooth off"));
         }
     }
     Connections {
         target: Settings.data.notifications
         function onDndChanged() {
             const dnd = Settings.data.notifications.dnd;
-            root.show("modes", dnd ? "do_not_disturb_on" : "notifications", dnd ? "Do Not Disturb on" : "Do Not Disturb off", dnd ? "Only critical notifications pop up" : "");
+            root.show("modes", dnd ? "do_not_disturb_on" : "notifications", dnd ? I18n.tr("Do Not Disturb on") : I18n.tr("Do Not Disturb off"), dnd ? I18n.tr("Only critical notifications pop up") : "");
         }
     }
     Connections {
         target: Toggles
         function onNightLightChanged() {
-            root.show("modes", "nightlight", Toggles.nightLight ? "Night light on" : "Night light off");
+            root.show("modes", "nightlight", Toggles.nightLight ? I18n.tr("Night light on") : I18n.tr("Night light off"));
         }
         function onCaffeineChanged() {
-            root.show("modes", "coffee", Toggles.caffeine ? "Keeping awake" : "Keep awake off", Toggles.caffeine ? "The screen won't lock or turn off by itself" : "");
+            root.show("modes", "coffee", Toggles.caffeine ? I18n.tr("Keeping awake") : I18n.tr("Keep awake off"), Toggles.caffeine ? I18n.tr("The screen won't lock or turn off by itself") : "");
         }
     }
     Connections {
         target: Settings.data.appearance
         function onModeChanged() {
             const dark = Settings.data.appearance.mode !== "light";
-            root.show("modes", dark ? "dark_mode" : "light_mode", dark ? "Dark mode" : "Light mode");
+            root.show("modes", dark ? "dark_mode" : "light_mode", dark ? I18n.tr("Dark mode") : I18n.tr("Light mode"));
         }
     }
 }

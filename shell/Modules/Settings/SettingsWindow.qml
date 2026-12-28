@@ -62,7 +62,10 @@ LazyLoader {
         implicitHeight: 780
         color: Theme.alpha(Theme.bg, Theme.settingsOp)
         visible: true
-        onVisibleChanged: if (!visible) Panels.settingsOpen = false
+        onVisibleChanged: if (!visible) {
+            Panels.settingsOpen = false;
+            Panels.advancedOnce = false;
+        }
 
         readonly property var pages: [
             { id: "network", icon: "wifi", label: I18n.tr("Wi-Fi & Network"), comp: networkC },
@@ -72,6 +75,7 @@ LazyLoader {
             { id: "power", icon: "battery_charging_full", label: I18n.tr("Power"), comp: powerC },
             { id: "effects", icon: "auto_awesome", label: I18n.tr("Effects"), comp: effectsC },
             { id: "appearance", icon: "palette", label: I18n.tr("Appearance"), comp: appearanceC },
+            { id: "accessibility", icon: "accessibility_new", label: I18n.tr("Accessibility"), comp: accessC },
             { id: "wallpaper", icon: "wallpaper", label: I18n.tr("Wallpaper"), comp: wallpaperC },
             { id: "notifications", icon: "notifications", label: I18n.tr("Notifications"), comp: notifC },
             { id: "apps", icon: "format_paint", label: I18n.tr("App Theming"), comp: appsC },
@@ -110,6 +114,7 @@ LazyLoader {
             { id: "antivirus", icon: "shield", label: I18n.tr("Antivirus"), comp: antivirusC },
             { id: "firewall", icon: "shield", label: I18n.tr("Firewall"), comp: firewallC },
             { id: "keyring", icon: "key", label: I18n.tr("Keyring"), comp: keyringC },
+            { id: "tools", icon: "handyman", label: I18n.tr("System tools"), comp: toolsC },
             { id: "system", icon: "health_and_safety", label: I18n.tr("System check"), comp: systemC },
             { id: "about", icon: "info", label: I18n.tr("About"), comp: aboutC }
         ].concat(Biri.available ? [{ id: "biri", icon: "view_carousel", label: "Biri", comp: biriC }] : [])
@@ -120,36 +125,42 @@ LazyLoader {
         // first (connections and hardware, then the look, the desktop…), About last
         readonly property var defaultSections: [
             { key: "connections", label: I18n.tr("Connections & hardware"), tint: "#6fb6ff", ids: ["network", "bluetooth", "displays", "sound", "power"] },
-            { key: "personalization", label: I18n.tr("Personalization"), tint: "#a993ff", ids: ["appearance", "effects", "wallpaper", "notifications", "apps", "get"] },
+            { key: "personalization", label: I18n.tr("Personalization"), tint: "#a993ff", ids: ["appearance", "effects", "wallpaper", "notifications", "accessibility", "apps", "get"] },
             { key: "desktop", label: I18n.tr("Desktop"), tint: "#8fa6ff", ids: ["bar", "dock", "quicksettings", "launcher", "desktop", "app-switcher", "edges", "clock"] },
             { key: "input", label: I18n.tr("Input & tools"), tint: "#ff9d6e", ids: ["keyboard", "pointer", "gaming", "night", "printers", "screenshots"] },
             { key: "windows", label: I18n.tr("Windows"), tint: "#5fc9c2", ids: ["windows", "workspaces"].concat(Biri.available ? ["biri"] : []) },
-            { key: "accounts", label: I18n.tr("Accounts & session"), tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock", "boot"] },
-            { key: "applications", label: I18n.tr("Applications"), tint: "#e98fd0", ids: ["defaults", "app-menu", "autostart", "flatpak", "ai"] },
-            { key: "security", label: I18n.tr("Security & system"), tint: "#b8bcc8", ids: ["security", "antivirus", "firewall", "keyring", "system", "about"] }
+            { key: "accounts", label: I18n.tr("Accounts & session"), tint: "#6fcf8f", ids: ["users", "accounts", "sharing", "datetime", "region", "wellbeing", "lock"] },
+            { key: "applications", label: I18n.tr("Applications"), tint: "#e98fd0", ids: ["defaults", "app-menu", "autostart", "ai"] },
+            { key: "security", label: I18n.tr("Security & system"), tint: "#b8bcc8", ids: ["security", "tools", "system", "about"] }
         ]
+        // rarely needed: listed on the System tools page instead of the sidebar
+        readonly property var toolPages: ["firewall", "antivirus", "keyring", "flatpak", "boot"]
         // Search results keep a short description for each page.
         readonly property var descs: ({
-                appearance: "Theme, palette, dark mode", effects: "Animations, timing, visualizer effects", wallpaper: "Pictures, live wallpapers, transitions", apps: "Qt and GTK apps, color scheme", bluetooth: "Devices, pairing", region: "Language and formats", get: "Icons, cursors, GTK themes, fonts online", lock: "Lock screen, login, session", boot: "Plymouth themes at startup",
-                bar: "Style, layout, widgets", dock: "Position, pinned apps, style", launcher: "Grid of apps and instant search", quicksettings: "Tiles, sliders, layout",
-                desktop: "Clocks, photos, monitors", "app-switcher": "Alt+Tab windows", edges: "Hot corners and edges", clock: "Clock, weather, calendars",
-                notifications: "Popups, do not disturb, mako", wellbeing: "Screen time and app limits", sound: "Devices, sounds, app volumes", screenshots: "Capture, save, copy",
-                displays: "Layout, scale, refresh rate", night: "Warmth and schedule", keyboard: "Layouts and shortcuts", pointer: "Speed, scrolling, gestures",
-                gaming: "Resolution, Steam, game controllers", power: "Profiles, sleep, laptop lid", printers: "Printers and print jobs",
-                windows: "Tiling or floating, gaps, borders", workspaces: "Names and behaviour",
-                network: "Wi-Fi, wired, VPN", accounts: "Calendars from the web", sharing: "Screen sharing and the file picker",
-                "app-menu": "Edit launch commands and duplicate applications",
-                defaults: "Browser, files, terminal", autostart: "Apps at login", flatpak: "Flatpak permissions", ai: "The AI assistant",
-                security: "Theme scripts, session locking and privacy", reset: "Restore defaults",
-                antivirus: "ClamAV download scanning",
-                users: "Your account and others", datetime: "Time zone and clock sync", firewall: "ufw or firewalld", keyring: "Passwords and secrets",
-                system: "What's installed and working", about: "This computer and Flamenco"
+                appearance: I18n.tr("Theme, palette, dark mode"), effects: I18n.tr("Animations, timing, visualizer effects"), wallpaper: I18n.tr("Pictures, live wallpapers, transitions"), apps: I18n.tr("Qt and GTK apps, color scheme"), bluetooth: I18n.tr("Devices, pairing"), region: I18n.tr("Language and formats"), get: I18n.tr("Icons, cursors, GTK themes, fonts online"), lock: I18n.tr("Lock screen, login, session"), boot: I18n.tr("Plymouth themes at startup"),
+                bar: I18n.tr("Style, layout, widgets"), dock: I18n.tr("Position, pinned apps, style"), launcher: I18n.tr("Grid of apps and instant search"), quicksettings: I18n.tr("Tiles, sliders, layout"),
+                desktop: I18n.tr("Clocks, photos, monitors"), "app-switcher": I18n.tr("Alt+Tab windows"), edges: I18n.tr("Hot corners and edges"), clock: I18n.tr("Clock, weather, calendars"),
+                notifications: I18n.tr("Popups, do not disturb, mako"), wellbeing: I18n.tr("Screen time and app limits"), sound: I18n.tr("Devices, sounds, app volumes"), screenshots: I18n.tr("Capture, save, copy"),
+                displays: I18n.tr("Layout, scale, refresh rate"), night: I18n.tr("Warmth and schedule"), keyboard: I18n.tr("Layouts and shortcuts"), pointer: I18n.tr("Speed, scrolling, gestures"),
+                gaming: I18n.tr("Resolution, Steam, game controllers"), power: I18n.tr("Profiles, sleep, laptop lid"), printers: I18n.tr("Printers and print jobs"),
+                windows: I18n.tr("Tiling or floating, gaps, borders"), workspaces: I18n.tr("Names and behaviour"),
+                network: I18n.tr("Wi-Fi, wired, VPN"), accounts: I18n.tr("Calendars from the web"), sharing: I18n.tr("Screen sharing and the file picker"),
+                "app-menu": I18n.tr("Edit launch commands and duplicate applications"),
+                defaults: I18n.tr("Browser, files, terminal"), autostart: I18n.tr("Apps at login"), flatpak: I18n.tr("Flatpak permissions"), ai: I18n.tr("The AI assistant"),
+                security: I18n.tr("Theme scripts, session locking and privacy"), reset: I18n.tr("Restore defaults"),
+                accessibility: I18n.tr("Text size, contrast, motion"),
+                tools: I18n.tr("Firewall, antivirus, keyring, Flatpak permissions, boot splash"),
+                antivirus: I18n.tr("ClamAV download scanning"),
+                users: I18n.tr("Your account and others"), datetime: I18n.tr("Time zone and clock sync"), firewall: I18n.tr("ufw or firewalld"), keyring: I18n.tr("Passwords and secrets"),
+                system: I18n.tr("What's installed and working"), about: I18n.tr("This computer and Flamenco")
             })
         readonly property var tints: {
             const m = {};
             for (const sec of sections)
                 for (const id of sec.ids)
                     m[id] = sec.tint;
+            for (const id of toolPages)
+                m[id] = m.tools;
             return m;
         }
         function tint(id) {
@@ -290,9 +301,10 @@ LazyLoader {
         function go(e) {
             if (!e)
                 return;
-            if (e.kind === "page")
+            if (e.kind === "page") {
+                Panels.advancedOnce = false;
                 Panels.settingsPage = e.page;
-            else
+            } else
                 Panels.findSetting(e.page, e.title);
             listOpen = false;
         }
@@ -352,6 +364,8 @@ LazyLoader {
         Component { id: keyringC; KeyringPage {} }
         Component { id: powerC; PowerSettingsPage {} }
         Component { id: printersC; PrintersPage {} }
+        Component { id: accessC; AccessibilityPage {} }
+        Component { id: toolsC; ToolsPage {} }
         Component { id: systemC; SystemCheckPage {} }
         Component { id: usersC; UsersPage {} }
         Component { id: wellbeingC; WellbeingPage {} }
@@ -661,7 +675,7 @@ LazyLoader {
                                                 readonly property bool excluded: win.excluded.includes(modelData.id)
                                                 visible: win.editingSidebar || !excluded
                                                 opacity: excluded ? 0.45 : 1
-                                                readonly property bool sel: !win.editingSidebar && win.page.id === modelData.id
+                                                readonly property bool sel: !win.editingSidebar && (win.page.id === modelData.id || modelData.id === "tools" && win.toolPages.includes(win.page.id))
                                                 width: category.width
                                                 height: Math.max(36, Theme.controlHeight)
                                                 radius: Theme.buttonRadius(width, height)

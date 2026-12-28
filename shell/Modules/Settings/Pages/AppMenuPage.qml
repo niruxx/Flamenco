@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
 import qs.Commons
+import qs.Services
 import qs.Widgets
 
 CompactPage {
@@ -34,6 +35,20 @@ CompactPage {
         runner.running = true;
     }
 
+    // opened from the launcher's right-click menu
+    function pickAsked() {
+        const id = Panels.launcherToEdit.replace(/\.desktop$/, "");
+        const entry = id && entries.find(e => e.id.replace(/\.desktop$/, "") === id);
+        if (!entry)
+            return false;
+        Panels.launcherToEdit = "";
+        selectEntry(entry);
+        return true;
+    }
+    Connections {
+        target: Panels
+        function onLauncherToEditChanged() { page.pickAsked(); }
+    }
     Component.onCompleted: run(["list"])
 
     Process {
@@ -47,7 +62,8 @@ CompactPage {
                         return;
                     }
                     page.entries = result.entries;
-                    page.selectEntry(page.entries.find(e => e.id === result.selected) ?? null);
+                    if (result.selected || !page.pickAsked())
+                        page.selectEntry(page.entries.find(e => e.id === result.selected) ?? null);
                     if (result.selected)
                         page.status = I18n.tr("Launcher saved.");
                     else if (runner.command[2] === "remove")

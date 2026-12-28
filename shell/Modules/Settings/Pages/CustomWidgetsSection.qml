@@ -39,7 +39,7 @@ Group {
     }
 
     SettingRow {
-        title: root.ids.length ? root.ids.length + (root.ids.length === 1 ? " custom widget" : " custom widgets") : I18n.tr("None yet")
+        title: root.ids.length ? root.ids.length + (root.ids.length === 1 ? I18n.tr(" custom widget") : I18n.tr(" custom widgets")) : I18n.tr("None yet")
         subtitle: I18n.tr("A widget from your own command, e.g. a script that prints the weather, a countdown or a server's status. Then add it to a section below")
         icon: "terminal"
         FButton { text: I18n.tr("New"); icon: "add"; variant: "tonal"; onClicked: root.add() }
@@ -56,7 +56,7 @@ Group {
             spacing: 0
             SettingRow {
                 title: card.c.name || card.modelData
-                subtitle: (card.c.exec ? card.c.exec : I18n.tr("No command yet")) + (card.placed ? "" : " · not in the bar yet")
+                subtitle: (card.c.exec ? card.c.exec : I18n.tr("No command yet")) + (card.placed ? "" : I18n.tr(" · not in the bar yet"))
                 icon: card.c.icon || "terminal"
                 Row {
                     spacing: 2

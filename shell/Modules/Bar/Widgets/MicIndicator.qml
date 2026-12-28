@@ -16,6 +16,7 @@ Item {
     readonly property string when: Settings.data.bar.micIndicator || "inuse"
     readonly property string look: Settings.data.bar.micStyle || "icon"
     readonly property bool live: Audio.micInUse && !Audio.micMuted
+    readonly property bool pulsing: live && barVisible && Theme.ambientMotion && Theme.areaSpeed("bar") > 0
     property bool barVisible: Audio.source !== null && (when === "always" || Audio.micInUse || when === "inuse-muted" && Audio.micMuted)
     // what it's in: muted (error), recording (accent), idle (text)
     readonly property color tone: Audio.micMuted ? Theme.error : live ? Theme.accent : Theme.textDim
@@ -66,7 +67,7 @@ Item {
         anchors.right: btn.right
         anchors.margins: 3
         SequentialAnimation on opacity {
-            running: root.look === "icon" && root.live
+            running: root.look === "icon" && root.pulsing
             loops: Animation.Infinite
             NumberAnimation { to: 0.35; duration: 700; easing.type: Easing.InOutSine }
             NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
@@ -83,7 +84,7 @@ Item {
         border.width: 2
         border.color: root.tone
         Rectangle {
-            visible: root.live
+            visible: root.live && root.pulsing
             anchors.centerIn: parent
             width: parent.width
             height: width
@@ -92,12 +93,12 @@ Item {
             border.width: 2
             border.color: Theme.accent
             SequentialAnimation on scale {
-                running: root.look === "ring" && root.live
+                running: root.look === "ring" && root.pulsing
                 loops: Animation.Infinite
                 NumberAnimation { from: 1; to: 1.35; duration: 1100; easing.type: Easing.OutCubic }
             }
             SequentialAnimation on opacity {
-                running: root.look === "ring" && root.live
+                running: root.look === "ring" && root.pulsing
                 loops: Animation.Infinite
                 NumberAnimation { from: 0.8; to: 0; duration: 1100; easing.type: Easing.OutCubic }
             }
@@ -116,7 +117,7 @@ Item {
         border.width: Audio.micMuted ? 2 : 0
         border.color: Theme.error
         SequentialAnimation on opacity {
-            running: root.look === "dot" && root.live
+            running: root.look === "dot" && root.pulsing
             loops: Animation.Infinite
             onRunningChanged: if (!running) dot.opacity = 1
             NumberAnimation { to: 0.45; duration: 800; easing.type: Easing.InOutSine }
@@ -151,7 +152,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, 130)
                 text: root.look === "text" ? (Audio.micMuted ? I18n.tr("MUTED") : I18n.tr("MIC"))
-                    : Audio.micMuted ? "Muted" : root.live ? (Audio.micUsers || "Recording") : "Mic"
+                    : Audio.micMuted ? I18n.tr("Muted") : root.live ? (Audio.micUsers || I18n.tr("Recording")) : I18n.tr("Mic")
                 color: root.tone
                 font.pixelSize: root.look === "text" ? Theme.fsXs : Theme.fsSm
                 font.weight: Font.DemiBold

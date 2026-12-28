@@ -30,9 +30,10 @@ CompactPage {
     }
 
     Group {
+        advanced: true
         title: I18n.tr("Feel")
         visible: page.e.enabled
-        SliderRow { title: I18n.tr("Delay"); subtitle: I18n.tr("How long the pointer has to rest in the corner") + (!Niri.isNiri ? "" : ". Overview corners are niri's own and react at once."); icon: "timer"; target: page.e; key: "delay"; from: 0; to: 1000; stepSize: 50; suffix: " ms" }
+        SliderRow { title: I18n.tr("Delay"); subtitle: I18n.tr("How long the pointer has to rest in the corner") + (!Niri.isNiri ? "" : I18n.tr(". Overview corners are niri's own and react at once.")); icon: "timer"; target: page.e; key: "delay"; from: 0; to: 1000; stepSize: 50; suffix: " ms" }
         SliderRow { title: I18n.tr("Corner size"); subtitle: I18n.tr("The area that reacts, in pixels"); icon: "crop_free"; target: page.e; key: "size"; from: 1; to: 12; stepSize: 1; suffix: " px" }
     }
 
@@ -40,7 +41,7 @@ CompactPage {
         Layout.fillWidth: true
         visible: Niri.isNiri && page.e.enabled
         text: I18n.tr("Corners set to Overview are niri's own hot corners, so they also work while you drag a window. niri's corner is turned off everywhere else, so it doesn't get in the way of these actions.")
-            + (S.Edges.perCorner ? "" : " This niri only has its own top-left corner; other Overview corners are done by Flamenco.")
+            + (S.Edges.perCorner ? "" : I18n.tr(" This niri only has its own top-left corner; other Overview corners are done by Flamenco."))
         dim: true
         wrapMode: Text.Wrap
     }

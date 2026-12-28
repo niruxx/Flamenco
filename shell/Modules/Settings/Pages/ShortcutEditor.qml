@@ -75,7 +75,7 @@ Rectangle {
                 FTextField {
                     id: typed
                     implicitWidth: 200
-                    placeholder: "or type: Mod+Shift+S"
+                    placeholder: I18n.tr("or type: Mod+Shift+S")
                     text: root.key
                     onEdited: t => root.key = t.trim()
                 }
@@ -87,8 +87,8 @@ Rectangle {
                 font.pixelSize: Theme.fsSm
                 color: root.duplicate || (root.key && !root.validKey) ? Theme.error : Theme.warning
                 text: root.key && !root.validKey ? I18n.tr("Use key names joined by +, e.g. Mod+Shift+S, Ctrl+Alt+T, XF86AudioPlay")
-                    : root.duplicate ? "Another Flamenco shortcut already uses " + root.key
-                    : root.conflict ? I18n.tr("Replaces your compositor binding: ") + root.conflict + " (it's commented out, not deleted)" : ""
+                    : root.duplicate ? I18n.tr("Another Flamenco shortcut already uses ") + root.key
+                    : root.conflict ? I18n.tr("Replaces your compositor binding: ") + root.conflict + I18n.tr(" (it's commented out, not deleted)") : ""
             }
             FText {
                 Layout.fillWidth: true
@@ -127,7 +127,7 @@ Rectangle {
             FDropdown {
                 visible: root.type === "flamenco"
                 Layout.fillWidth: true
-                options: Keyboard.functions
+                options: Keyboard.functions.map(f => ({ value: f.value, label: KeyTitles.of(f.label) }))
                 current: root.value
                 onSelected: v => root.value = v
             }
@@ -145,7 +145,7 @@ Rectangle {
                 visible: root.type === "command"
                 Layout.fillWidth: true
                 icon: "terminal"
-                placeholder: "e.g. grim -g \"$(slurp)\" - | wl-copy"
+                placeholder: I18n.tr("e.g. grim -g \"$(slurp)\" - | wl-copy")
                 text: root.type === "command" ? root.value : ""
                 onEdited: t => root.value = t
             }
@@ -175,7 +175,7 @@ Rectangle {
                 FTextField {
                     id: niriText
                     Layout.fillWidth: true
-                    placeholder: "any niri action, e.g. focus-workspace 3"
+                    placeholder: I18n.tr("any niri action, e.g. focus-workspace 3")
                     text: root.type === "niri" ? root.value : ""
                     onEdited: t => root.value = t.trim()
                 }

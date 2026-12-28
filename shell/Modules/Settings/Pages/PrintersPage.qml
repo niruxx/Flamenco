@@ -29,7 +29,7 @@ CompactPage {
         later.restart();
     }
     function inTerminal(args) {
-        Quickshell.execDetached(Paths.termHold(page.bin + " printers " + args.join(" ")));
+        Paths.start(Paths.termHold(page.bin + " printers " + args.join(" ")));
         later.restart();
     }
 
@@ -56,12 +56,12 @@ CompactPage {
         title: I18n.tr("CUPS isn't installed")
         SettingRow {
             title: I18n.tr("Install printing support")
-            subtitle: "cups, cups-pdf (print to PDF) and system-config-printer (adding printers)"
+            subtitle: I18n.tr("cups, cups-pdf (print to PDF) and system-config-printer (adding printers)")
             icon: "print_disabled"
             FButton {
                 text: I18n.tr("Install")
                 icon: "download"
-                onClicked: Quickshell.execDetached(Paths.termHold("sudo pacman -S --needed cups cups-pdf system-config-printer && sudo systemctl enable --now cups.socket"))
+                onClicked: Paths.start(Paths.termHold("sudo pacman -S --needed cups cups-pdf system-config-printer && sudo systemctl enable --now cups.socket"))
             }
         }
     }
@@ -72,7 +72,7 @@ CompactPage {
         title: I18n.tr("Service")
         SettingRow {
             title: page.running ? I18n.tr("CUPS is running") : I18n.tr("CUPS is stopped")
-            subtitle: "cups.service " + (page.st.service?.raw ?? "?") + " · cups.socket " + (page.st.socket?.raw ?? "?") + ((page.st.socket?.enabled || page.st.service?.enabled) ? " · starts at boot" : " · doesn't start at boot")
+            subtitle: "cups.service " + (page.st.service?.raw ?? "?") + I18n.tr(" · cups.socket ") + (page.st.socket?.raw ?? "?") + ((page.st.socket?.enabled || page.st.service?.enabled) ? I18n.tr(" · starts at boot") : I18n.tr(" · doesn't start at boot"))
             icon: page.running ? "print" : "print_disabled"
             Row {
                 spacing: 6
@@ -104,7 +104,7 @@ CompactPage {
         SettingRow {
             visible: page.st.printers.length === 0
             title: I18n.tr("No printers yet")
-            subtitle: I18n.tr("Add one with ") + (page.st.configTool || "the CUPS web interface")
+            subtitle: I18n.tr("Add one with ") + (page.st.configTool || I18n.tr("the CUPS web interface"))
             icon: "print_add"
         }
 
@@ -113,7 +113,7 @@ CompactPage {
             SettingRow {
                 id: prow
                 required property var modelData
-                title: modelData.name.replace(/_/g, " ") + (modelData.default ? "  (default)" : "")
+                title: modelData.name.replace(/_/g, " ") + (modelData.default ? I18n.tr("  (default)") : "")
                 subtitle: modelData.state + (modelData.uri ? " · " + modelData.uri : "")
                 icon: modelData.state === "disabled" ? "print_disabled" : modelData.state === "printing" ? "print_connect" : "print"
                 Row {

@@ -17,7 +17,7 @@ ColumnLayout {
         const d = new Date(e.start), t = new Date(Time.now);
         const k = Events.key(d), today = Events.key(t);
         t.setDate(t.getDate() + 1);
-        return k === today ? "Today" : k === Events.key(t) ? "Tomorrow" : I18n.locale.toString(d, "ddd d MMM");
+        return k === today ? I18n.tr("Today") : k === Events.key(t) ? I18n.tr("Tomorrow") : I18n.locale.toString(d, "ddd d MMM");
     }
     implicitWidth: Math.round(270 * k)
     spacing: Math.round(Theme.sp2 * k)

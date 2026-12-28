@@ -20,11 +20,12 @@ CompactPage {
 
     Group {
         pane: "layout"
+        eligible: Niri.canPlace
         title: I18n.tr("Window mode")
         SettingRow {
             title: I18n.tr("How windows open")
             subtitle: page.w.floating ? I18n.tr("Floating: windows open on top of each other where you like, like a classic desktop. Super+V tiles one")
-                : "Tiling: windows open side by side and never overlap. Super+V floats one"
+                : I18n.tr("Tiling: windows open side by side and never overlap. Super+V floats one")
             icon: page.w.floating ? "stack" : "view_column"
             FSegmented {
                 implicitWidth: 260
@@ -58,6 +59,7 @@ CompactPage {
         }
         SwitchRow {
             visible: Niri.ownCorners
+            advanced: true
             title: I18n.tr("Ask apps to skip their own title bars")
             subtitle: I18n.tr("Leave this off for resize cursors and draggable edges in supported apps. Reopen apps after changing it.")
             icon: "web_asset_off"
@@ -66,6 +68,7 @@ CompactPage {
             onEdited: Compositor.queue()
         }
         SwitchRow {
+            advanced: true
             title: I18n.tr("Window frames when floating")
             subtitle: I18n.tr("Apps draw their own frames while windows float, so you can resize them by their edges, with the resize cursor. Takes effect for apps opened afterwards")
             icon: "open_in_full"
@@ -95,6 +98,7 @@ CompactPage {
         ColorRow { title: I18n.tr("Unfocused color"); icon: "colorize"; visible: !page.w.syncColors; target: page.w; key: "inactiveColor" }
         SettingRow {
             visible: page.w.border
+            advanced: true
             title: I18n.tr("Border colors of its own")
             subtitle: page.w.borderActiveColor ? I18n.tr("Different from the focus ring") : I18n.tr("Off: the border uses the focus ring's colors")
             icon: "border_color"
@@ -109,7 +113,7 @@ CompactPage {
         }
         ColorRow { title: I18n.tr("Border, focused"); icon: "colorize"; visible: page.w.border && page.w.borderActiveColor !== ""; target: page.w; key: "borderActiveColor" }
         ColorRow { title: I18n.tr("Border, unfocused"); icon: "colorize"; visible: page.w.border && page.w.borderActiveColor !== ""; target: page.w; key: "borderInactiveColor" }
-        SwitchRow { title: I18n.tr("Gradient on the focused window"); subtitle: I18n.tr("Blends the focused color into a second one"); icon: "gradient"; visible: !Niri.bridged && (page.w.focusRing || page.w.border); target: page.w; key: "gradient"; onEdited: Compositor.queue() }
+        SwitchRow { advanced: true; title: I18n.tr("Gradient on the focused window"); subtitle: I18n.tr("Blends the focused color into a second one"); icon: "gradient"; visible: !Niri.bridged && (page.w.focusRing || page.w.border); target: page.w; key: "gradient"; onEdited: Compositor.queue() }
         ColorRow { title: I18n.tr("Gradient to"); subtitle: page.w.gradientTo ? "" : I18n.tr("Following the palette's second accent"); icon: "colorize"; visible: !Niri.bridged && page.w.gradient && (page.w.focusRing || page.w.border); target: page.w; key: "gradientTo" }
         SliderRow { title: I18n.tr("Gradient angle"); icon: "rotate_right"; visible: !Niri.bridged && page.w.gradient && (page.w.focusRing || page.w.border); target: page.w; key: "gradientAngle"; from: 0; to: 360; stepSize: 15; suffix: "°"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Shadows"); icon: "shadow"; visible: Niri.compositor !== "sway"; target: page.w; key: "shadows"; onEdited: Compositor.queue() }
@@ -121,6 +125,7 @@ CompactPage {
         SwitchRow { title: I18n.tr("Focus follows the mouse"); subtitle: page.w.focusOutputsOnly && Compositor.outputsOnlySupported ? I18n.tr("Focus follows the pointer across monitors") : I18n.tr("Hovering a window focuses it"); icon: "ads_click"; target: page.w; key: "focusFollowsMouse"; onEdited: Compositor.queue() }
         SwitchRow {
             visible: Compositor.outputsOnlySupported && page.w.focusFollowsMouse
+            advanced: true
             title: I18n.tr("Only between monitors")
             subtitle: I18n.tr("Keep the focused window when moving across the same monitor.")
             icon: "monitor"
@@ -130,9 +135,9 @@ CompactPage {
         }
         SwitchRow { title: I18n.tr("Move the pointer with focus"); subtitle: I18n.tr("The pointer jumps to a window focused from the keyboard"); icon: "jump_to_element"; target: page.w; key: "warpMouse"; onEdited: Compositor.queue() }
         SwitchRow { title: I18n.tr("Hide the pointer while typing"); icon: "keyboard"; target: page.w; key: "hideCursorTyping"; onEdited: Compositor.queue() }
-        SliderRow { title: I18n.tr("Hide the pointer when idle"); subtitle: I18n.tr("Off at 0"); icon: "timer"; target: page.w; key: "hideCursorAfter"; from: 0; to: 30; stepSize: 1; suffix: " s"; onEdited: Compositor.queue() }
+        SliderRow { advanced: true; title: I18n.tr("Hide the pointer when idle"); subtitle: I18n.tr("Off at 0"); icon: "timer"; target: page.w; key: "hideCursorAfter"; from: 0; to: 30; stepSize: 1; suffix: " s"; onEdited: Compositor.queue() }
         SettingRow { title: I18n.tr("Hot corners"); subtitle: I18n.tr("Set in Screen edges, including the corners that open niri's overview"); icon: "north_west"; visible: Niri.isNiri }
-        SwitchRow { title: I18n.tr("Skip the shortcut help at login"); subtitle: Niri.isNiri ? I18n.tr("niri shows its key cheat sheet when it starts") : ""; icon: "help"; visible: Niri.ownCorners; target: page.w; key: "skipHotkeyOverlay"; onEdited: Compositor.queue() }
+        SwitchRow { advanced: true; title: I18n.tr("Skip the shortcut help at login"); subtitle: Niri.isNiri ? I18n.tr("niri shows its key cheat sheet when it starts") : ""; icon: "help"; visible: Niri.ownCorners; target: page.w; key: "skipHotkeyOverlay"; onEdited: Compositor.queue() }
     }
 
     FText {

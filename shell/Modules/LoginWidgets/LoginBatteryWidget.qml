@@ -25,7 +25,7 @@ LoginWidgetCard {
                 color: Power.hasBattery && Power.percent <= 15 && !Power.charging ? Theme.error : Theme.accent
             }
             FText {
-                text: Power.hasBattery ? Power.percent + "%" : "No battery"
+                text: Power.hasBattery ? Power.percent + "%" : I18n.tr("No battery")
                 font.pixelSize: Power.hasBattery ? Theme.fsXxl : Theme.fsLg
                 font.weight: Font.Bold
             }
@@ -48,7 +48,7 @@ LoginWidgetCard {
 
         FText {
             visible: Power.hasBattery
-            text: Power.charging ? "Charging" : "On battery"
+            text: Power.charging ? I18n.tr("Charging") : I18n.tr("On battery")
             dim: true
         }
     }

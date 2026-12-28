@@ -29,8 +29,12 @@ BarChip {
     readonly property string symbol: kind === "custom" && !image && b.startCustom ? b.startCustom : "apps"
     property string logo: ""
 
-    radius: Settings.data.appearance.layoutPreset === "classic" ? Math.round(3 * Theme.scale) : Theme.buttonRadius(width, height)
-    padding: label ? 10 : (cross - glyph.width) / 2
+    // the start menu's button is filled: a tint, and the accent itself while it's open
+    readonly property bool filled: Settings.data.launcher.startMenu
+    readonly property color ink: filled && highlighted ? Theme.accentText : Theme.accent
+    radius: Theme.buttonRadius(width, height)
+    color: filled ? (highlighted ? Theme.accent : Theme.accentContainer) : highlighted ? Theme.alpha(Theme.accent, 0.18) : "transparent"
+    padding: label ? (filled ? 13 : 10) : (cross - glyph.width) / 2
     highlighted: Panels.current === "launcher" && Panels.screen === screenName
     onClicked: Panels.toggle("launcher", screenName, root)
 
@@ -47,7 +51,7 @@ BarChip {
                 visible: !root.image || pic.status === Image.Error
                 icon: root.symbol
                 size: Math.round(root.cross * 0.6)
-                color: Theme.accent
+                color: root.ink
                 fill: root.highlighted ? 1 : 0
             }
             Image {
@@ -74,7 +78,7 @@ BarChip {
                 visible: root.kind === "flamenco"
                 source: flame
                 colorization: 1
-                colorizationColor: Theme.accent
+                colorizationColor: root.ink
             }
         }
         FText {
@@ -82,7 +86,7 @@ BarChip {
             anchors.verticalCenter: parent.verticalCenter
             text: root.label
             font.weight: Font.DemiBold
-            color: root.highlighted ? Theme.accent : Theme.text
+            color: root.filled && root.highlighted ? Theme.accentText : root.highlighted ? Theme.accent : Theme.text
         }
     }
 

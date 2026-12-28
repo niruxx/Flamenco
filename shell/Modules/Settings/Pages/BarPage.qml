@@ -16,20 +16,24 @@ CompactPage {
         { value: "indicators", label: I18n.tr("Indicators") }
     ]
     title: I18n.tr("Bar")
+    readonly property string cornerName: {
+        const at = [page.edge, Theme.barCorner], v = at.includes("bottom"), h = at.includes("right");
+        return v ? (h ? I18n.tr("bottom right") : I18n.tr("bottom left")) : h ? I18n.tr("top right") : I18n.tr("top left");
+    }
     readonly property var b: Settings.data.bar
     // built-in widgets and user-defined shell commands
     readonly property var allWidgets: {
         const out = Object.assign({}, builtinWidgets);
         for (const k in page.b.customs || {})
-            out[k] = (page.b.customs[k].name || "Custom") + " (custom)";
+            out[k] = (page.b.customs[k].name || I18n.tr("Custom")) + I18n.tr(" (custom)");
         return out;
     }
     readonly property var builtinWidgets: ({
-            launcher: "Start button (launcher)", workspaces: "Workspaces", window: "Active window", taskbar: "Taskbar (running apps)", clock: "Clock", media: "Media and live activities",
-            tray: "System tray", sysstats: "CPU / RAM", keyboard: "Keyboard layout", network: "Network", bluetooth: "Bluetooth",
-            audio: "Volume", mic: "Microphone (while in use)", privacy: "Privacy (camera, screen sharing)", recording: "Screen recording (while recording)", updates: "Package updates (when there are some)", notepad: "Notepad", visualizer: "Audio visualizer (cava, while playing)", brightness: "Brightness", battery: "Battery", notifications: "Notifications", weather: "Weather", quicksettings: "Quick settings", assistant: "AI assistant", power: "Power", clipboard: "Clipboard history", separator: "Separator (a thin line)",
-            lockkeys: "Caps Lock / Num Lock", netspeed: "Network speed", disk: "Disk usage", gpu: "Graphics card (usage, temperature)", vpn: "VPN",
-            lyrics: "Lyrics (the line being sung)", spacer: "Spacer (room between widgets)", island: "Dynamic island"
+            launcher: I18n.tr("Start button (launcher)"), workspaces: I18n.tr("Workspaces"), window: I18n.tr("Active window"), taskbar: I18n.tr("Taskbar (running apps)"), clock: I18n.tr("Clock"), media: I18n.tr("Media and live activities"), activities: I18n.tr("Activity panel"),
+            tray: I18n.tr("System tray"), sysstats: "CPU / RAM", keyboard: I18n.tr("Keyboard layout"), network: I18n.tr("Network"), bluetooth: I18n.tr("Bluetooth"),
+            audio: I18n.tr("Volume"), mic: I18n.tr("Microphone (while in use)"), privacy: I18n.tr("Privacy (camera, screen sharing)"), recording: I18n.tr("Screen recording (while recording)"), updates: I18n.tr("Package updates (when there are some)"), notepad: I18n.tr("Notepad"), visualizer: I18n.tr("Audio visualizer (cava, while playing)"), brightness: I18n.tr("Brightness"), battery: I18n.tr("Battery"), notifications: I18n.tr("Notifications"), weather: I18n.tr("Weather"), quicksettings: I18n.tr("Quick settings"), assistant: I18n.tr("AI assistant"), power: I18n.tr("Power"), wallpaper: I18n.tr("Wallpaper switcher"), clipboard: I18n.tr("Clipboard history"), separator: I18n.tr("Separator (a thin line)"),
+            lockkeys: I18n.tr("Caps Lock / Num Lock"), netspeed: I18n.tr("Network speed"), disk: I18n.tr("Disk usage"), gpu: I18n.tr("Graphics card (usage, temperature)"), vpn: I18n.tr("VPN"),
+            lyrics: I18n.tr("Lyrics (the line being sung)"), spacer: I18n.tr("Spacer (room between widgets)"), island: I18n.tr("Dynamic island")
         })
     // which layout is being edited: "" = the shared one, else a screen with its own
     property string screenSel: ""
@@ -150,8 +154,9 @@ CompactPage {
         }
         SettingRow {
             visible: page.edge === "top" || page.edge === "bottom"
+            advanced: true
             title: I18n.tr("Corner")
-            subtitle: Theme.barCorner ? I18n.tr("Just around its widgets, in the ") + page.edge + "-" + Theme.barCorner + " corner. Windows still keep clear of the edge" : I18n.tr("Along the whole edge, or tucked into one of its corners")
+            subtitle: Theme.barCorner ? I18n.tr("Just around its widgets, in the ") + page.cornerName + I18n.tr(" corner. Windows still keep clear of the edge") : I18n.tr("Along the whole edge, or tucked into one of its corners")
             icon: "picture_in_picture"
             FSegmented {
                 implicitWidth: 3 * 110
@@ -162,6 +167,7 @@ CompactPage {
         }
         ChoiceRow {
             visible: !Theme.barCorner && page.edge !== "free" && page.b.style !== "capsule"
+            advanced: true
             title: I18n.tr("Length")
             subtitle: (page.b.length || "full") === "fit" ? I18n.tr("Just as long as its widgets") : I18n.tr("Edge to edge")
             icon: page.vert ? "height" : "width"
@@ -172,6 +178,7 @@ CompactPage {
         }
         ChoiceRow {
             visible: Theme.barFit && !Theme.barCorner && page.edge !== "free"
+            advanced: true
             title: I18n.tr("Where on the edge")
             icon: page.vert ? "vertical_align_center" : "align_horizontal_center"
             target: page.b
@@ -181,19 +188,20 @@ CompactPage {
         }
         ChoiceRow {
             visible: !Theme.barFit
+            advanced: true
             title: I18n.tr("Widgets")
-            subtitle: (page.b.arrange || "spread") === "spread" ? I18n.tr("Each section at its own spot: ") + (page.vert ? "top, middle and bottom" : "left, center and right")
-                : "All sections side by side, " + ({ start: page.vert ? "at the top" : "on the left", center: "in the middle", end: page.vert ? "at the bottom" : "on the right" })[page.b.arrange]
+            subtitle: (page.b.arrange || "spread") === "spread" ? I18n.tr("Each section at its own spot: ") + (page.vert ? I18n.tr("top, middle and bottom") : I18n.tr("left, center and right"))
+                : I18n.tr("All sections side by side, ") + ({ start: page.vert ? I18n.tr("at the top") : I18n.tr("on the left"), center: I18n.tr("in the middle"), end: page.vert ? I18n.tr("at the bottom") : I18n.tr("on the right") })[page.b.arrange]
             icon: "view_column"
             target: page.b
             key: "arrange"
             segWidth: 86
             options: [{ value: "spread", label: I18n.tr("Spread") }, { value: "start", label: page.vert ? I18n.tr("Top") : I18n.tr("Left") }, { value: "center", label: page.vert ? I18n.tr("Middle") : I18n.tr("Center") }, { value: "end", label: page.vert ? I18n.tr("Bottom") : I18n.tr("Right") }]
         }
-        SliderRow { title: I18n.tr("Icon size"); subtitle: I18n.tr("The bar's icons (they never outgrow its thickness)"); icon: "format_size"; target: page.b; key: "iconScale"; from: 0.8; to: 1.4; stepSize: 0.05; factor: 100; suffix: "%" }
+        SliderRow { advanced: true; title: I18n.tr("Icon size"); subtitle: I18n.tr("The bar's icons (they never outgrow its thickness)"); icon: "format_size"; target: page.b; key: "iconScale"; from: 0.8; to: 1.4; stepSize: 0.05; factor: 100; suffix: "%" }
         ChoiceRow { title: I18n.tr("Workspace indicator"); subtitle: page.b.workspaceStyle === "apps" ? I18n.tr("Each workspace shows its apps' icons; the active one is filled") : ""; icon: "view_week"; target: page.b; key: "workspaceStyle"; options: [{ value: "pills", label: I18n.tr("Pills") }, { value: "numbers", label: I18n.tr("Numbers") }, { value: "dots", label: I18n.tr("Dots") }, { value: "apps", label: I18n.tr("App icons") }] }
-        ChoiceRow { title: I18n.tr("CPU / RAM"); icon: "memory"; target: page.b; key: "statsStyle"; segWidth: 120; options: [{ value: "text", label: I18n.tr("Icons") }, { value: "rings", label: I18n.tr("Ring gauges") }] }
-        SwitchRow { title: I18n.tr("Temperature with CPU / RAM"); icon: "thermostat"; target: page.b; key: "statsTemp" }
+        ChoiceRow { title: I18n.tr("CPU / RAM"); icon: "memory"; target: page.b; key: "statsStyle"; segWidth: 120; options: [{ value: "text", label: I18n.tr("Icons") }, { value: "rings", label: I18n.tr("Ring gauges") }, { value: "gauges", label: I18n.tr("Rings only") }] }
+        SwitchRow { advanced: true; title: I18n.tr("Temperature with CPU / RAM"); icon: "thermostat"; target: page.b; key: "statsTemp" }
         SettingRow {
             title: I18n.tr("Clock")
             subtitle: I18n.tr("Its layout, alignment and position are in Clock & Weather")
@@ -212,19 +220,19 @@ CompactPage {
         ChoiceRow {
             title: I18n.tr("Hide the bar")
             subtitle: page.b.hide === "auto" ? I18n.tr("Out of the way until you move the pointer to the screen's edge")
-                : page.b.hide === "windows" ? "Hidden while windows are open on the workspace; shown on an empty one, or at the edge"
-                : "Always shown. A shortcut can still hide it (Show / hide the bar, in Keyboard → Flamenco functions)"
+                : page.b.hide === "windows" ? I18n.tr("Hidden while windows are open on the workspace; shown on an empty one, or at the edge")
+                : I18n.tr("Always shown. A shortcut can still hide it (Show / hide the bar, in Keyboard → Flamenco functions)")
             icon: "visibility_off"
             target: page.b
             key: "hide"
             segWidth: 120
             options: [{ value: "never", label: I18n.tr("Never") }, { value: "auto", label: I18n.tr("Auto-hide") }, { value: "windows", label: I18n.tr("With windows") }]
         }
-        SliderRow { visible: page.b.hide !== "never"; title: I18n.tr("Hide after"); subtitle: I18n.tr("Once the pointer leaves the bar"); icon: "timer"; target: page.b; key: "hideDelay"; from: 0; to: 3000; stepSize: 100; suffix: " ms" }
-        SliderRow { visible: page.b.hide !== "never"; title: I18n.tr("Edge to reveal it"); subtitle: I18n.tr("How close to the edge the pointer has to be"); icon: "border_outer"; target: page.b; key: "revealSize"; from: 1; to: 12; stepSize: 1; suffix: " px" }
-        SwitchRow { title: I18n.tr("Hide during the overview"); subtitle: I18n.tr("Out of the way while niri's overview is open"); icon: "overview_key"; target: page.b; key: "hideOnOverview" }
-        SwitchRow { visible: page.b.hide !== "never"; title: I18n.tr("Show when switching workspaces"); subtitle: I18n.tr("For a moment, so you see where you are"); icon: "view_carousel"; target: page.b; key: "showOnSwitch" }
-        SwitchRow { visible: page.b.hide !== "never"; title: I18n.tr("Keep its space"); subtitle: I18n.tr("Windows stay clear of the bar's spot while it's hidden, so it never covers them"); icon: "space_bar"; target: page.b; key: "hideKeepSpace" }
+        SliderRow { advanced: true; visible: page.b.hide !== "never"; title: I18n.tr("Hide after"); subtitle: I18n.tr("Once the pointer leaves the bar"); icon: "timer"; target: page.b; key: "hideDelay"; from: 0; to: 3000; stepSize: 100; suffix: " ms" }
+        SliderRow { advanced: true; visible: page.b.hide !== "never"; title: I18n.tr("Edge to reveal it"); subtitle: I18n.tr("How close to the edge the pointer has to be"); icon: "border_outer"; target: page.b; key: "revealSize"; from: 1; to: 12; stepSize: 1; suffix: " px" }
+        SwitchRow { advanced: true; title: I18n.tr("Hide during the overview"); subtitle: I18n.tr("Out of the way while niri's overview is open"); icon: "overview_key"; target: page.b; key: "hideOnOverview" }
+        SwitchRow { advanced: true; visible: page.b.hide !== "never"; title: I18n.tr("Show when switching workspaces"); subtitle: I18n.tr("For a moment, so you see where you are"); icon: "view_carousel"; target: page.b; key: "showOnSwitch" }
+        SwitchRow { advanced: true; visible: page.b.hide !== "never"; title: I18n.tr("Keep its space"); subtitle: I18n.tr("Windows stay clear of the bar's spot while it's hidden, so it never covers them"); icon: "space_bar"; target: page.b; key: "hideKeepSpace" }
         SettingRow {
             title: Panels.barHidden ? I18n.tr("Hidden by hand") : I18n.tr("Hide it now")
             subtitle: Panels.barHidden ? I18n.tr("Until you show it again or the shell restarts. Also: flamenco bar toggle") : I18n.tr("Until you show it again (the pointer at the edge still brings it out). Also: flamenco bar toggle")
@@ -239,6 +247,7 @@ CompactPage {
 
     Group {
         pane: "behavior"
+        advanced: true
         title: I18n.tr("Clicks on the empty bar")
         ChoiceRow {
             title: I18n.tr("Scrolling")
@@ -269,7 +278,7 @@ CompactPage {
                     icon: "terminal"
                     target: page.b
                     key: crow.modelData.k + "Command"
-                    placeholder: "e.g. kitty"
+                    placeholder: I18n.tr("e.g. kitty")
                 }
             }
         }
@@ -277,10 +286,11 @@ CompactPage {
 
     Group {
         pane: "widgets"
+        advanced: true
         title: I18n.tr("Widget options")
-        SwitchRow { title: I18n.tr("Caps Lock / Num Lock always shown"); subtitle: I18n.tr("Off: only while one is on"); icon: "keyboard_capslock"; target: page.b; key: "lockKeysAlways" }
-        TextRow { title: I18n.tr("Disk"); subtitle: I18n.tr("Where the disk widget's disk is mounted"); icon: "hard_drive"; target: page.b; key: "diskMount"; placeholder: "/" }
-        SliderRow { title: I18n.tr("Lyrics width"); subtitle: I18n.tr("The widest the lyric line gets"); icon: "lyrics"; target: page.b; key: "lyricsWidth"; from: 160; to: 600; stepSize: 20; suffix: " px" }
+        SwitchRow { advanced: true; title: I18n.tr("Caps Lock / Num Lock always shown"); subtitle: I18n.tr("Off: only while one is on"); icon: "keyboard_capslock"; target: page.b; key: "lockKeysAlways" }
+        TextRow { advanced: true; title: I18n.tr("Disk"); subtitle: I18n.tr("Where the disk widget's disk is mounted"); icon: "hard_drive"; target: page.b; key: "diskMount"; placeholder: "/" }
+        SliderRow { advanced: true; title: I18n.tr("Lyrics width"); subtitle: I18n.tr("The widest the lyric line gets"); icon: "lyrics"; target: page.b; key: "lyricsWidth"; from: 160; to: 600; stepSize: 20; suffix: " px" }
     }
 
     CustomWidgetsSection { pane: "widgets" }
@@ -316,6 +326,7 @@ CompactPage {
         TextRow { title: I18n.tr("Label"); subtitle: I18n.tr("Text beside the icon, e.g. Start. Empty for just the icon."); icon: "label"; target: page.b; key: "startLabel"; placeholder: I18n.tr("Start") }
         SettingRow {
             visible: page.b.startIcon === "custom"
+            advanced: true
             title: I18n.tr("Icon image")
             subtitle: iconPicker.unavailable ? I18n.tr("No file chooser available. Enter the image path above.") : ""
             icon: "folder_open"
@@ -343,6 +354,7 @@ CompactPage {
 
     Group {
         pane: "indicators"
+        advanced: true
         title: I18n.tr("System tray (app indicators)")
         SwitchRow { title: I18n.tr("Hide passive icons"); subtitle: I18n.tr("Apps that mark themselves idle stay out of the bar"); icon: "visibility_off"; target: page.b; key: "trayHidePassive" }
         SliderRow { title: I18n.tr("Icons before overflow"); icon: "more_horiz"; target: page.b; key: "trayMaxVisible"; from: 2; to: 16; stepSize: 1 }
@@ -351,6 +363,7 @@ CompactPage {
 
     Group {
         pane: "indicators"
+        advanced: true
         title: I18n.tr("Microphone")
         SettingRow {
             visible: !page.used.includes("mic")
@@ -360,7 +373,7 @@ CompactPage {
         }
         ChoiceRow {
             title: I18n.tr("Show it")
-            subtitle: Audio.micInUse ? I18n.tr("In use now by ") + Audio.micUsers : I18n.tr("Nothing is recording right now") + (Audio.micMuted ? " (the mic is muted)" : "")
+            subtitle: Audio.micInUse ? I18n.tr("In use now by ") + Audio.micUsers : I18n.tr("Nothing is recording right now") + (Audio.micMuted ? I18n.tr(" (the mic is muted)") : "")
             icon: "mic"
             target: page.b
             key: "micIndicator"
@@ -409,17 +422,18 @@ CompactPage {
     Group {
         pane: "widgets"
         eligible: Quickshell.screens.length > 1
+        advanced: true
         title: I18n.tr("Layout for")
         SettingRow {
             title: page.screenSel === "" ? I18n.tr("Every screen") : page.screenSel
-            subtitle: page.screenSel === "" ? I18n.tr("The shared layout, on every screen without its own") + (Object.keys(page.b.perScreen || {}).length ? " (" + Object.keys(page.b.perScreen).join(", ") + " have their own)" : "")
-                : page.own ? "This screen has its own widgets" : "This screen uses the shared layout"
+            subtitle: page.screenSel === "" ? I18n.tr("The shared layout, on every screen without its own") + (Object.keys(page.b.perScreen || {}).length ? " (" + Object.keys(page.b.perScreen).join(", ") + I18n.tr(" have their own)") : "")
+                : page.own ? I18n.tr("This screen has its own widgets") : I18n.tr("This screen uses the shared layout")
             icon: "monitor"
             Row {
                 spacing: 8
                 FDropdown {
                     implicitWidth: 200
-                    options: [{ value: "", label: I18n.tr("Every screen") }].concat(Quickshell.screens.map(x => ({ value: x.name, label: x.name + ((page.b.perScreen || {})[x.name] ? " (own)" : "") })))
+                    options: [{ value: "", label: I18n.tr("Every screen") }].concat(Quickshell.screens.map(x => ({ value: x.name, label: x.name + ((page.b.perScreen || {})[x.name] ? I18n.tr(" (own)") : "") })))
                     current: page.screenSel
                     onSelected: v => page.screenSel = v
                 }
@@ -454,7 +468,7 @@ CompactPage {
             id: grp
             pane: "widgets"
             required property var modelData
-            title: modelData.label + " section" + (page.own ? " · " + page.screenSel : "")
+            title: I18n.tr("%1 section").arg(modelData.label) + (page.own ? " · " + page.screenSel : "")
             // a screen using the shared layout isn't edited here: pick "Every screen", or give it its own
             eligible: page.screenSel === "" || !!page.own
 

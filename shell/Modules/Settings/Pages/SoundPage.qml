@@ -48,13 +48,13 @@ CompactPage {
                 spacing: 6
                 Repeater {
                     model: [
-                        { e: "message-new-instant", l: "Notification" },
-                        { e: "audio-volume-change", l: "Volume" },
-                        { e: "brightness-change", l: "Brightness" },
-                        { e: "dialog-warning", l: "Warning" },
-                        { e: "complete", l: "Complete" },
-                        { e: "bell", l: "Bell" },
-                        { e: "screen-capture", l: "Screenshot" }
+                        { e: "message-new-instant", l: I18n.tr("Notification") },
+                        { e: "audio-volume-change", l: I18n.tr("Volume") },
+                        { e: "brightness-change", l: I18n.tr("Brightness") },
+                        { e: "dialog-warning", l: I18n.tr("Warning") },
+                        { e: "complete", l: I18n.tr("Complete") },
+                        { e: "bell", l: I18n.tr("Bell") },
+                        { e: "screen-capture", l: I18n.tr("Screenshot") }
                     ]
                     FButton {
                         required property var modelData
@@ -138,7 +138,7 @@ CompactPage {
         pane: "app-volumes"
         title: I18n.tr("App volumes")
         SwitchRow { title: I18n.tr("Allow up to 150%"); subtitle: I18n.tr("For quiet apps; above 100% can distort"); icon: "volume_up"; target: page.sd; key: "mixerBoost" }
-        SwitchRow { title: I18n.tr("Set each stream"); subtitle: I18n.tr("An app playing several things (browser tabs) opens up to set each one"); icon: "format_list_bulleted"; target: page.sd; key: "mixerStreams" }
+        SwitchRow { advanced: true; title: I18n.tr("Set each stream"); subtitle: I18n.tr("An app playing several things (browser tabs) opens up to set each one"); icon: "format_list_bulleted"; target: page.sd; key: "mixerStreams" }
         AppMixer {
             Layout.fillWidth: true
             Layout.margins: Theme.sp3
@@ -155,7 +155,7 @@ CompactPage {
             icon: "star"
             target: Settings.data.media
             key: "preferred"
-            options: [{ value: "", label: I18n.tr("None") }].concat((Settings.data.media.seen || []).map(n => ({ value: n, label: n + (Media.names.includes(n) ? "" : " (closed)") })))
+            options: [{ value: "", label: I18n.tr("None") }].concat((Settings.data.media.seen || []).map(n => ({ value: n, label: n + (Media.names.includes(n) ? "" : I18n.tr(" (closed)")) })))
         }
         SettingRow {
             visible: (Settings.data.media.seen || []).length === 0

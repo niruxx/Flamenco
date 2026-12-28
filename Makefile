@@ -11,7 +11,9 @@ install:
 	install -Dm644 data/niri/config.kdl $(SHARE)/niri/config.kdl
 	install -Dm644 data/hypr/hyprland.conf $(SHARE)/hypr/hyprland.conf
 	install -Dm644 data/hypr/hyprland.lua $(SHARE)/hypr/hyprland.lua
-	install -m 755 bin/flamenco $(SHARE)/flamenco
+	install -m 755 bin/flamenco-launcher $(SHARE)/flamenco
+	install -m 644 bin/flamenco $(SHARE)/flamenco_cli.py
+	python3 -m compileall -q -f --invalidation-mode checked-hash $(SHARE)/flamenco_cli.py
 	install -d $(PREFIX)/share/sounds
 	cp -r data/sounds/flamenco $(PREFIX)/share/sounds/
 	ln -sf ../share/flamenco-shell/flamenco $(BIN)/flamenco

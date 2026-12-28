@@ -21,6 +21,21 @@ Item {
     required property real time
     required property int timeout
     required property string actionsJson
+    required property bool canReply
+    required property string replyHint
+    property bool answering: false
+    onAnsweringChanged: {
+        if (answering)
+            replyField.focusInput();
+        if (popup)
+            Notifs.replying = answering ? nid : Notifs.replying === nid ? 0 : Notifs.replying;
+    }
+    Component.onDestruction: if (Notifs.replying === nid) Notifs.replying = 0
+    function sendReply() {
+        Notifs.reply(nid, replyField.text);
+        replyField.text = "";
+        answering = false;
+    }
     property bool popup: false
     property bool stripe: false                 // an accent line down its left side (the shade)
 
@@ -98,7 +113,7 @@ Item {
                     anchors.right: when.left
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.appName || "Notification"
+                    text: root.appName || I18n.tr("Notification")
                     color: root.critical ? Theme.error : Theme.accent
                     font.pixelSize: Theme.fsXs
                     font.weight: Font.Bold
@@ -186,19 +201,59 @@ Item {
 
             // actions share the width evenly
             Row {
-                visible: root.actions.length > 0
+                readonly property int count: root.actions.length + (root.canReply ? 1 : 0)
+                visible: count > 0 && !root.answering
                 width: parent.width
                 spacing: 6
+                FButton {
+                    visible: root.canReply
+                    width: (parent.width - parent.spacing * (parent.count - 1)) / Math.max(1, parent.count)
+                    implicitHeight: 30
+                    icon: "reply"
+                    text: I18n.tr("Reply")
+                    onClicked: root.answering = true
+                }
                 Repeater {
                     model: root.actions
                     FButton {
                         required property var modelData
-                        width: (parent.width - parent.spacing * (root.actions.length - 1)) / Math.max(1, root.actions.length)
+                        width: (parent.width - parent.spacing * (parent.count - 1)) / Math.max(1, parent.count)
                         implicitHeight: 30
                         text: modelData.text
                         variant: "tonal"
                         onClicked: Notifs.invoke(root.nid, modelData.id)
                     }
+                }
+            }
+
+            // the answer: Enter sends it, Esc puts it away
+            Item {
+                visible: root.answering
+                width: parent.width
+                height: replyField.implicitHeight
+                FTextField {
+                    id: replyField
+                    anchors.left: parent.left
+                    anchors.right: send.left
+                    anchors.rightMargin: 6
+                    placeholder: root.replyHint || I18n.tr("Write a reply")
+                    onAccepted: root.sendReply()
+                    onKeyPressed: event => {
+                        if (event.key === Qt.Key_Escape) {
+                            root.answering = false;
+                            event.accepted = true;
+                        }
+                    }
+                }
+                FIconButton {
+                    id: send
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "send"
+                    accessibleName: I18n.tr("Send")
+                    active: true
+                    disabled: !replyField.text.trim()
+                    onClicked: root.sendReply()
                 }
             }
         }
@@ -226,7 +281,7 @@ Item {
             target: lifeAnim
             property: "progress"
             running: root.popup && !root.stays
-            paused: running && (hover.hovered || drag.active)
+            paused: running && (hover.hovered || drag.active || root.answering)
             from: 1
             to: 0
             duration: root.life

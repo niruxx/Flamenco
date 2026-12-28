@@ -96,7 +96,7 @@ CompactPage {
         title: I18n.tr("Breaks")
         SettingRow {
             title: I18n.tr("Remind me to take a break")
-            subtitle: page.w.breakEvery > 0 ? I18n.tr("After ") + page.w.breakEvery + " minutes of use without one" : I18n.tr("Off")
+            subtitle: page.w.breakEvery > 0 ? I18n.tr("After ") + page.w.breakEvery + I18n.tr(" minutes of use without one") : I18n.tr("Off")
             icon: "self_improvement"
             FSegmented {
                 implicitWidth: 300
@@ -124,7 +124,7 @@ CompactPage {
                 readonly property int mins: (page.w.limits || {})[modelData] ?? 0
                 readonly property int used: Wellbeing.todayApps[modelData] ?? 0
                 title: Wellbeing.appName(modelData)
-                subtitle: Wellbeing.fmt(lrow.used) + " of " + Wellbeing.fmt(lrow.mins * 60) + " today" + (lrow.used >= lrow.mins * 60 ? " · time's up" : "")
+                subtitle: Wellbeing.fmt(lrow.used) + I18n.tr(" of ") + Wellbeing.fmt(lrow.mins * 60) + I18n.tr(" today") + (lrow.used >= lrow.mins * 60 ? I18n.tr(" · time's up") : "")
                 icon: "timer"
                 Row {
                     spacing: 4

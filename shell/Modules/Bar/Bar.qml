@@ -19,7 +19,19 @@ Variants {
         readonly property bool islands: cfg.style === "islands"
         // framed: a solid bar edge to edge (like attached) with each section as a grey pill on it
         readonly property bool framed: cfg.style === "framed"
-        readonly property bool attached: cfg.style === "attached" || framed
+        // notch: no bar between the sections; each is a tab growing out of the screen
+        // frame's band (NotchShape), and so is the top of a panel opened from one
+        readonly property bool notch: Theme.barNotch
+        // with a margin at the ends, one notch holds all the sections; narrow screens get a smaller margin
+        readonly property int ends: Math.min(Theme.barEnds, Math.round((vertical ? modelData.height : modelData.width) * 0.1))
+        readonly property bool attached: cfg.style === "attached" || framed || cfg.style === "notch"
+        // the frame's band along the bar's edge: drawn here while the bar holds its space
+        // (hidden or hiding, the frame has it and the bar sits inside)
+        readonly property int band: notch && Panels.barHolds ? Theme.frameInset : 0
+        // how much of the frame's side bands lies inside this window: the compositor may
+        // have kept their space out of it already
+        readonly property int sideInset: !notch ? 0
+            : Math.max(0, Theme.frameInset - Math.max(0, Math.round((vertical ? modelData.height - height : modelData.width - width) / 2)))
         // capsule: one pill hugging the widgets, centered; minimal: no bar at all, a soft
         // shade behind the widgets; outline: a see-through bar drawn as an outline
         // freeroam (Settings → Bar → Position): a floating pill you drag anywhere by its grip;
@@ -41,7 +53,7 @@ Variants {
         readonly property bool minimal: cfg.style === "minimal"
         readonly property bool outline: cfg.style === "outline"
         // the room between the bar's ends and its first / last widget: the same as above and below them
-        readonly property int edgePad: islands ? 0 : framed ? Theme.barPillPad : Theme.barInset
+        readonly property int edgePad: islands ? 0 : notch ? sideInset + ends + Theme.notchPad : framed ? Theme.barPillPad : Theme.barInset
         // this screen's own widgets (Settings → Bar → Layout for), else the shared layout
         readonly property var layout: (cfg.perScreen || {})[modelData.name] ?? cfg
 
@@ -65,7 +77,7 @@ Variants {
         screen: modelData
         color: "transparent"
         readonly property bool vertical: Theme.barVertical
-        readonly property int sectionGap: Theme.sp3
+        readonly property int sectionGap: notch && !packed && ends === 0 ? 2 * (Theme.notchPad + Theme.notchRadius) : Theme.sp3
 
         // compaction level for this screen; recomputed from 0 whenever the space or layout changes
         property int level: 0
@@ -174,6 +186,7 @@ Variants {
                 assistant: assistantC,
                 clock: clockC,
                 media: mediaC,
+                activities: activitiesC,
                 tray: trayC,
                 sysstats: statsC,
                 keyboard: keyboardC,
@@ -188,6 +201,7 @@ Variants {
                 visualizer: visualizerC,
                 separator: separatorC,
                 clipboard: clipboardC,
+                wallpaper: wallpaperC,
                 brightness: brightnessC,
                 battery: batteryC,
                 notifications: notifC,
@@ -211,6 +225,7 @@ Variants {
         Component { id: taskbarC; Taskbar { window: win; screenName: win.modelData.name } }
         Component { id: clockC; Clock { screenName: win.modelData.name } }
         Component { id: mediaC; MediaMini { screenName: win.modelData.name } }
+        Component { id: activitiesC; FIconButton { id: activityBtn; icon: "dynamic_feed"; accessibleName: I18n.tr("Live activities"); size: Theme.barItem; iconSize: Theme.barIcon; active: Panels.current === "activities" && Panels.screen === win.modelData.name; onClicked: Panels.toggle("activities", win.modelData.name, activityBtn) } }
         Component { id: trayC; Tray { window: win } }
         Component { id: statsC; SysStats { screenName: win.modelData.name } }
         Component { id: keyboardC; KeyboardLayout {} }
@@ -220,6 +235,7 @@ Variants {
         Component { id: micC; MicIndicator { screenName: win.modelData.name } }
         Component { id: separatorC; Separator {} }
         Component { id: clipboardC; ClipboardButton { screenName: win.modelData.name } }
+        Component { id: wallpaperC; FIconButton { id: wallBtn; icon: "wallpaper"; accessibleName: I18n.tr("Wallpapers"); size: Theme.barItem; iconSize: Theme.barIcon; active: Panels.current === "wallpaper" && Panels.screen === win.modelData.name; onClicked: Panels.toggle("wallpaper", win.modelData.name, wallBtn) } }
         Component { id: visualizerC; Visualizer { screenName: win.modelData.name } }
         Component { id: notepadC; FIconButton { id: noteBtn; icon: "sticky_note_2"; size: Theme.barItem; iconSize: Theme.barIcon; active: Panels.current === "notepad"; onClicked: Panels.toggle("notepad", win.modelData.name, noteBtn) } }
         Component { id: updatesC; UpdatesIndicator { window: win; screenName: win.modelData.name } }
@@ -229,7 +245,7 @@ Variants {
         Component { id: batteryC; Battery { screenName: win.modelData.name } }
         Component { id: notifC; NotifBell { screenName: win.modelData.name } }
         Component { id: weatherC; WeatherChip { screenName: win.modelData.name } }
-        Component { id: quickC; FIconButton { id: qsBtn; icon: "menu"; size: Theme.barItem; iconSize: Theme.barIcon; active: Panels.current === "control" && Panels.controlDetail === ""; onClicked: Panels.toggle("control", win.modelData.name, qsBtn) } }
+        Component { id: quickC; FIconButton { id: qsBtn; icon: "menu"; accessibleName: I18n.tr("Quick settings"); size: Theme.barItem; iconSize: Theme.barIcon; radius: Theme.barNotch ? height / 2 : Theme.buttonRadius(width, height); active: Theme.barNotch && Theme.barEnds === 0 || Panels.current === "control" && Panels.controlDetail === ""; onClicked: Panels.toggle("control", win.modelData.name, qsBtn) } }
         Component {
             id: assistantC
             FIconButton {
@@ -273,7 +289,7 @@ Variants {
             readonly property real capLen: (startSec.visible ? startSec.size + win.sectionGap : 0) + (centerSec.visible ? centerSec.size + win.sectionGap : 0) + (endSec.visible ? endSec.size : 0) - (endSec.visible ? 0 : win.sectionGap)
             readonly property real len: win.vertical ? height : width
             readonly property string packAt: win.fit ? Theme.barAlign : Theme.barArrange
-            readonly property real packPad: win.fit ? Theme.barInset : win.edgePad
+            readonly property real packPad: win.fit && !win.notch ? Theme.barInset : win.edgePad
             readonly property real capStart: win.free ? win.gripW + Theme.barInset
                 : packAt === "start" ? packPad : packAt === "end" ? len - capLen - packPad : (len - capLen) / 2
 
@@ -291,7 +307,7 @@ Variants {
 
             Rectangle {
                 id: bg
-                visible: !win.islands && !win.minimal
+                visible: !win.islands && !win.minimal && !win.notch
                 // the whole bar, or (capsule) just around the widgets
                 x: win.free ? 0 : win.fit && !win.vertical ? content.capStart - Theme.barInset : 0
                 y: win.fit && win.vertical ? content.capStart - Theme.barInset : 0
@@ -352,6 +368,84 @@ Variants {
                     shadowColor: Theme.alpha(Theme.shadow, 0.35)
                     shadowBlur: 0.6
                     shadowVerticalOffset: 2
+                }
+            }
+
+            // ── notches ──
+            // where each section's tab goes, along the bar
+            readonly property var tabs: {
+                if (!win.notch)
+                    return [];
+                const pad = Theme.notchPad, first = win.sideInset, last = len - win.sideInset;
+                if (win.ends > 0)
+                    return [{ side: "center", from: first + win.ends, to: last - win.ends, atStart: false, atEnd: false }];
+                if (win.packed) {
+                    if (capLen <= 0)
+                        return [];
+                    const atStart = packAt === "start", atEnd = packAt === "end";
+                    return [{ side: packAt, from: atStart ? first : Math.floor(capStart - pad), to: atEnd ? last : Math.ceil(capStart + capLen + pad), atStart, atEnd }];
+                }
+                const out = [];
+                if (startSec.visible)
+                    out.push({ side: "start", from: first, to: Math.ceil(startSec.along + startSec.size + pad), atStart: true, atEnd: false });
+                if (centerSec.visible)
+                    out.push({ side: "center", from: Math.floor(centerSec.pos - pad), to: Math.ceil(centerSec.pos + centerSec.size + pad), atStart: false, atEnd: false });
+                if (endSec.visible)
+                    out.push({ side: "end", from: Math.floor(endSec.along - pad), to: last, atStart: false, atEnd: true });
+                return out;
+            }
+            // the frame and the panels want them in screen pixels
+            onTabsChanged: Panels.setNotches(win.modelData.name, tabs.map(n =>
+                Object.assign({}, n, { from: n.from + Theme.frameInset - win.sideInset, to: n.to + Theme.frameInset - win.sideInset, shift: Theme.frameInset - win.sideInset })))
+
+            // an open panel dims the screen up to the bar: the gaps between notches too
+            Rectangle {
+                visible: win.notch && opacity > 0
+                anchors.fill: parent
+                color: Theme.shadow
+                opacity: Panels.veil?.modelData?.name === win.modelData.name ? Panels.veil.dim : 0
+            }
+
+            // Drawn solid and faded together, so a see-through bar stays even where they overlap.
+            Item {
+                anchors.fill: parent
+                visible: win.notch
+                opacity: Theme.barBg.a
+                layer.enabled: visible && opacity < 1
+
+                Rectangle {
+                    color: Theme.bg
+                    x: win.pos === "right" ? parent.width - width : 0
+                    y: win.pos === "bottom" ? parent.height - height : 0
+                    width: win.vertical ? win.band : parent.width
+                    height: win.vertical ? parent.height : win.band
+                }
+                Repeater {
+                    model: content.tabs.length
+                    NotchShape {
+                        required property int index
+                        readonly property var span: content.tabs[index] ?? ({ from: 0, to: 0 })
+                        color: Theme.bg
+                        band: win.band
+                        atStart: span.atStart ?? false
+                        atEnd: span.atEnd ?? false
+                        // under the frame's side bands too when nothing shows through
+                        from: atStart && Theme.barBg.a === 1 ? 0 : span.from
+                        to: atEnd && Theme.barBg.a === 1 ? content.len : span.to
+                    }
+                }
+                // the open panel's, as wide as its card
+                NotchShape {
+                    readonly property var card: Panels.neckScreen === win.modelData.name ? Panels.neck : null
+                    visible: !!card && card.necked && card.opacity > 0
+                    opacity: card?.opacity ?? 0
+                    color: Theme.bg
+                    open: true
+                    band: win.band
+                    atStart: card?.flushStart ?? false
+                    atEnd: card?.flushEnd ?? false
+                    from: (card?.cardFrom ?? 0) + win.sideInset
+                    to: (card?.cardTo ?? 0) + win.sideInset
                 }
             }
 

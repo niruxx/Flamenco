@@ -27,7 +27,7 @@ ColumnLayout {
         visible: Audio.streamGroups.length === 0 && (!root.showRecording || Audio.recorderGroups.length === 0)
         spacing: 4
         FIcon { Layout.alignment: Qt.AlignHCenter; icon: "music_off"; size: 32; color: Theme.textDim }
-        FText { Layout.alignment: Qt.AlignHCenter; text: I18n.tr("No apps are playing sound"); dim: true }
+        FText { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: I18n.tr("No apps are playing sound"); dim: true }
     }
 
     Repeater {
@@ -130,7 +130,7 @@ ColumnLayout {
                         FText {
                             Layout.fillWidth: true
                             visible: text !== ""
-                            text: card.many > 1 ? card.many + (card.rec ? " recordings" : " streams") + (card.device ? " · " + Audio.nodeName(card.device) : "")
+                            text: card.many > 1 ? card.many + (card.rec ? I18n.tr(" recordings") : I18n.tr(" streams")) + (card.device ? " · " + Audio.nodeName(card.device) : "")
                                 : [Audio.streamTitle(card.g.nodes[0]), card.device && card.devices.length > 1 ? Audio.nodeName(card.device) : ""].filter(x => x).join(" · ")
                             dim: true
                             font.pixelSize: Theme.fsXs

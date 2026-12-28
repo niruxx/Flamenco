@@ -65,7 +65,7 @@ CompactPage {
             visible: page.local
             title: page.p?.id === "lmstudio" ? I18n.tr("Start LM Studio's server") : I18n.tr("Run Ollama")
             subtitle: page.p?.id === "lmstudio" ? I18n.tr("In LM Studio: Developer → Start Server (port 1234), with a model loaded. Nothing leaves this computer.")
-                : "Start it with `ollama serve` (or its systemd service) and pull a model, e.g. `ollama pull llama3.2`. Nothing leaves this computer."
+                : I18n.tr("Start it with `ollama serve` (or its systemd service) and pull a model, e.g. `ollama pull llama3.2`. Nothing leaves this computer.")
             icon: "computer"
         }
 
@@ -89,10 +89,10 @@ CompactPage {
             visible: !!page.p && page.p.key !== "none"
             title: I18n.tr("API key")
             subtitle: !page.p ? "" : page.p.keyFrom === "keyring" ? I18n.tr("Saved in your keyring")
-                : page.p.keyFrom === "file" ? "Saved in ~/.config/flamenco/ai-keys.json (only you can read it)"
-                : page.p.keyFrom === "env" ? "From $" + page.p.env
-                : page.p.kind === "anthropic" ? "Not set: Claude also works with $ANTHROPIC_API_KEY or `ant auth login`"
-                : page.p.key === "required" ? "Needed for " + page.p.name : "Only if your server asks for one"
+                : page.p.keyFrom === "file" ? I18n.tr("Saved in ~/.config/flamenco/ai-keys.json (only you can read it)")
+                : page.p.keyFrom === "env" ? I18n.tr("From $") + page.p.env
+                : page.p.kind === "anthropic" ? I18n.tr("Not set: Claude also works with $ANTHROPIC_API_KEY or `ant auth login`")
+                : page.p.key === "required" ? I18n.tr("Needed for ") + page.p.name : I18n.tr("Only if your server asks for one")
             icon: "key"
             Row {
                 spacing: 8
@@ -123,10 +123,10 @@ CompactPage {
         SettingRow {
             visible: !!page.p
             title: I18n.tr("Model")
-            subtitle: page.modelInfo?.loading ? I18n.tr("Asking ") + (page.p?.name ?? "") + " for its models…"
+            subtitle: page.modelInfo?.loading ? I18n.tr("Asking ") + (page.p?.name ?? "") + I18n.tr(" for its models…")
                 : page.modelInfo?.error ? page.modelInfo.error
-                : page.modelInfo ? page.modelInfo.list.length + " models available. Or type one."
-                : "Press refresh to list the models " + (page.p?.name ?? "") + " offers, or type one."
+                : page.modelInfo ? page.modelInfo.list.length + I18n.tr(" models available. Or type one.")
+                : I18n.tr("Press refresh to list the models ") + (page.p?.name ?? "") + I18n.tr(" offers, or type one.")
             icon: "neurology"
             Row {
                 spacing: 8
@@ -146,7 +146,7 @@ CompactPage {
                 FTextField {
                     implicitWidth: (page.modelInfo?.list ?? []).length > 0 ? 150 : 240
                     text: page.p?.model ?? ""
-                    placeholder: "model id"
+                    placeholder: I18n.tr("model id")
                     onEditingFinished: if (page.p && text.trim() !== page.p.model) Ai.setProvider(page.p.id, { model: text.trim() })
                     onAccepted: if (page.p) Ai.setProvider(page.p.id, { model: text.trim() })
                 }
@@ -193,7 +193,7 @@ CompactPage {
         }
         SettingRow {
             title: I18n.tr("Privacy")
-            subtitle: page.local ? I18n.tr("Conversations stay on this computer.") : I18n.tr("What you type in the Assistant is sent to ") + (page.p?.name ?? "the provider") + ". Conversations aren't saved by Flamenco; they're gone when you clear them or restart the shell."
+            subtitle: page.local ? I18n.tr("Conversations stay on this computer.") : I18n.tr("What you type in the Assistant is sent to ") + (page.p?.name ?? I18n.tr("the provider")) + I18n.tr(". Conversations aren't saved by Flamenco; they're gone when you clear them or restart the shell.")
             icon: "shield"
         }
     }

@@ -42,6 +42,17 @@ Singleton {
         const env = remotePlay.env;
         return ["env", "--"].concat(Object.keys(env).map(k => k + "=" + env[k]), Array.from(argv));
     }
+    // start a program of the user's: `flamenco run` tunes the shell's memory allocator
+    // through the environment, which isn't meant for anything else
+    readonly property bool ownMalloc: Quickshell.env("MALLOC_CONF") === "narenas:4"
+    function start(argv, folder) {
+        const context = { command: Array.from(argv) };
+        if (ownMalloc)
+            context.environment = { MALLOC_CONF: null };
+        if (folder)
+            context.workingDirectory = folder;
+        Quickshell.execDetached(context);
+    }
     function openUrl(url) {
         if (remoteActive)
             Quickshell.execDetached(sessionCommand(["xdg-open", String(url)]));

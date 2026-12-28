@@ -13,7 +13,7 @@ CompactPage {
         { value: "weather", label: I18n.tr("Weather") }
     ]
     title: I18n.tr("Clock & Weather")
-    subtitle: I18n.tr("The bar clock opens Quick settings.")
+    subtitle: I18n.tr("The bar clock opens the calendar with your notifications; right click it for quick settings.")
     readonly property var w: Settings.data.weather
     readonly property var d: Settings.data.dashboard
 
@@ -70,6 +70,7 @@ CompactPage {
         }
         ChoiceRow {
             visible: barClock.b.clockLayout === "stacked"
+            advanced: true
             title: I18n.tr("Line alignment")
             subtitle: I18n.tr("How the time and the date line up")
             icon: "format_align_center"
@@ -120,7 +121,7 @@ CompactPage {
         }
 
         SettingRow {
-            title: cals.list.length ? cals.list.length + (cals.list.length === 1 ? " calendar" : " calendars") + " in the calendar panel" : I18n.tr("Events in the calendar panel")
+            title: cals.list.length ? cals.list.length + (cals.list.length === 1 ? I18n.tr(" calendar") : I18n.tr(" calendars")) + I18n.tr(" in the calendar panel") : I18n.tr("Events in the calendar panel")
             subtitle: I18n.tr("An ICS link (Google: Settings → your calendar → Secret address in iCal format; Outlook: Publish calendar → ICS), an .ics file, or a folder of .ics files (vdirsyncer / khal, for CalDAV).")
             icon: "event"
             FIconButton {
@@ -134,7 +135,7 @@ CompactPage {
             SettingRow {
                 required property var modelData
                 required property int index
-                title: modelData.name || "Calendar"
+                title: modelData.name || I18n.tr("Calendar")
                 subtitle: (Events.errors[modelData.name || modelData.url] ? "⚠ " + Events.errors[modelData.name || modelData.url] + " · " : "") + modelData.url
                 icon: "calendar_month"
                 Row {
@@ -171,7 +172,7 @@ CompactPage {
                     onClicked: {
                         const colors = [Theme.palette.accent, Theme.palette.accent2, Theme.palette.accent3, Theme.palette.success, Theme.palette.warning];
                         const c = colors[cals.list.length % colors.length];
-                        Settings.data.calendar.sources = cals.list.concat([{ name: calName.text.trim() || "Calendar " + (cals.list.length + 1), url: calUrl.text.trim(), color: String(c).slice(0, 7), enabled: true }]);
+                        Settings.data.calendar.sources = cals.list.concat([{ name: calName.text.trim() || I18n.tr("Calendar ") + (cals.list.length + 1), url: calUrl.text.trim(), color: String(c).slice(0, 7), enabled: true }]);
                         calName.text = "";
                         calUrl.text = "";
                     }
@@ -182,6 +183,7 @@ CompactPage {
 
     Group {
         pane: "dashboard"
+        advanced: true
         title: I18n.tr("Quick settings details")
         SliderRow { visible: page.d.style === "tabs"; title: I18n.tr("Compact page width"); icon: "width"; target: page.d; key: "width"; from: 560; to: 960; stepSize: 20; suffix: " px" }
         ChoiceRow {
@@ -207,11 +209,12 @@ CompactPage {
             FIconButton { icon: "refresh"; onClicked: Weather.refresh() }
         }
         ChoiceRow { title: I18n.tr("Units"); icon: "thermostat"; target: page.w; key: "fahrenheit"; options: [{ value: false, label: I18n.tr("°C, km/h") }, { value: true, label: I18n.tr("°F, mph") }]; segWidth: 110 }
-        SliderRow { title: I18n.tr("Forecast days"); icon: "date_range"; target: page.w; key: "forecastDays"; from: 1; to: 7; stepSize: 1; suffix: " days" }
+        SliderRow { title: I18n.tr("Forecast days"); icon: "date_range"; target: page.w; key: "forecastDays"; from: 1; to: 7; stepSize: 1; suffix: I18n.tr(" days") }
     }
 
     Group {
         pane: "weather"
+        advanced: true
         title: I18n.tr("Weather details")
         SwitchRow { title: I18n.tr("Feels like"); icon: "accessibility_new"; target: page.w; key: "showFeelsLike" }
         SwitchRow { title: I18n.tr("Wind"); icon: "air"; target: page.w; key: "showWind" }

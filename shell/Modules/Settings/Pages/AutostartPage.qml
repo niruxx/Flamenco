@@ -74,7 +74,7 @@ CompactPage {
                 id: row
                 required property var modelData
                 title: modelData.name || modelData.id
-                subtitle: (modelData.comment || modelData.exec) + (modelData.system ? "" : " · added by you")
+                subtitle: (modelData.comment || modelData.exec) + (modelData.system ? "" : I18n.tr(" · added by you"))
                 icon: ""
                 RowLayout {
                     spacing: 6

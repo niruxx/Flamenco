@@ -10,6 +10,8 @@ Group {
     id: root
     title: I18n.tr("Monitoring levels")
     readonly property var m: Settings.data.monitor
+    readonly property StatsUse temps: StatsUse { what: "tempUsers" }
+    readonly property StatsUse gpu: StatsUse { what: "gpuUsers" }
 
     Repeater {
         model: [
@@ -23,12 +25,12 @@ Group {
             id: lrow
             required property var modelData
             title: modelData.t
-            subtitle: I18n.tr("Warning, then critical") + (modelData.now >= 0 ? " · now " + modelData.now + modelData.unit : "")
+            subtitle: I18n.tr("Warning, then critical") + (modelData.now >= 0 ? I18n.tr(" · now ") + modelData.now + modelData.unit : "")
             icon: modelData.i
             Row {
                 spacing: 6
                 Repeater {
-                    model: [{ s: "Warn", tone: Theme.warning }, { s: "Crit", tone: Theme.error }]
+                    model: [{ s: I18n.tr("Warn"), tone: Theme.warning }, { s: I18n.tr("Crit"), tone: Theme.error }]
                     Row {
                         required property var modelData
                         spacing: 4

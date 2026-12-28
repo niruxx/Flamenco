@@ -24,8 +24,8 @@ CompactPage {
         ChoiceRow {
             title: I18n.tr("Style")
             subtitle: (page.d.style || "classic") === "panel" ? I18n.tr("Your apps with pills for the start button, overview, clock and weather")
-                : page.d.style === "unity" ? "Ubuntu Unity's launcher: along the whole edge, the Dash button first, apps on tiles lit in their colors, pips for open windows"
-                : "Just your apps"
+                : page.d.style === "unity" ? I18n.tr("Ubuntu Unity's launcher: along the whole edge, the Dash button first, apps on tiles lit in their colors, pips for open windows")
+                : I18n.tr("Just your apps")
             icon: "view_day"
             target: page.d
             key: "style"
@@ -71,17 +71,18 @@ CompactPage {
             options: [{ value: "", label: I18n.tr("Every screen") }].concat(Quickshell.screens.map(s => ({ value: s.name, label: s.name + (s.model ? " · " + s.model : "") })))
         }
         SwitchRow { title: I18n.tr("Show running apps"); subtitle: I18n.tr("Apps with open windows appear even when not pinned"); icon: "apps"; target: page.d; key: "showRunning" }
-        SwitchRow { visible: page.d.showRunning && page.d.style !== "unity"; title: I18n.tr("Separate pinned apps"); subtitle: I18n.tr("A line between pinned apps and the other running ones"); icon: "more_vert"; target: page.d; key: "separator" }
+        SwitchRow { advanced: true; visible: page.d.showRunning && page.d.style !== "unity"; title: I18n.tr("Separate pinned apps"); subtitle: I18n.tr("A line between pinned apps and the other running ones"); icon: "more_vert"; target: page.d; key: "separator" }
         SwitchRow { title: I18n.tr("App names on hover"); icon: "label"; target: page.d; key: "labels" }
         ChoiceRow {
             visible: page.d.style !== "unity"
+            advanced: true
             title: I18n.tr("Running indicator")
             icon: "more_horiz"
             target: page.d
             key: "indicator"
             options: [{ value: "line", label: I18n.tr("Line") }, { value: "dot", label: I18n.tr("Dot") }, { value: "count", label: I18n.tr("Count") }, { value: "none", label: I18n.tr("None") }]
         }
-        SwitchRow { title: I18n.tr("Only this screen's apps"); subtitle: I18n.tr("Running apps (and window counts) from the dock's own screen; pinned apps always show"); icon: "monitor"; target: page.d; key: "thisScreen" }
+        SwitchRow { advanced: true; title: I18n.tr("Only this screen's apps"); subtitle: I18n.tr("Running apps (and window counts) from the dock's own screen; pinned apps always show"); icon: "monitor"; target: page.d; key: "thisScreen" }
     }
 
     Group {
@@ -89,6 +90,7 @@ CompactPage {
         title: I18n.tr("Hiding")
         SwitchRow {
             visible: page.d.style !== "unity"
+            advanced: true
             title: I18n.tr("Attach to frame")
             subtitle: I18n.tr("Slide out from the screen edge like the application launcher")
             icon: "dock_to_bottom"
@@ -96,27 +98,27 @@ CompactPage {
             key: "attachToFrame"
         }
         SwitchRow { title: I18n.tr("Auto-hide"); subtitle: I18n.tr("Hidden until the pointer touches the screen edge"); icon: "visibility_off"; target: page.d; key: "autoHide" }
-        SliderRow { visible: page.d.autoHide; title: I18n.tr("Reveal edge"); subtitle: I18n.tr("How close to the edge the pointer has to be"); icon: "vertical_align_bottom"; target: page.d; key: "revealSize"; from: 2; to: 24; stepSize: 1; suffix: " px" }
-        SliderRow { visible: page.d.autoHide; title: I18n.tr("Hide after"); subtitle: I18n.tr("How long it stays once the pointer leaves"); icon: "timer"; target: page.d; key: "hideDelay"; from: 0; to: 2000; stepSize: 50; suffix: " ms" }
+        SliderRow { advanced: true; visible: page.d.autoHide; title: I18n.tr("Reveal edge"); subtitle: I18n.tr("How close to the edge the pointer has to be"); icon: "vertical_align_bottom"; target: page.d; key: "revealSize"; from: 2; to: 24; stepSize: 1; suffix: " px" }
+        SliderRow { advanced: true; visible: page.d.autoHide; title: I18n.tr("Hide after"); subtitle: I18n.tr("How long it stays once the pointer leaves"); icon: "timer"; target: page.d; key: "hideDelay"; from: 0; to: 2000; stepSize: 50; suffix: " ms" }
     }
 
     Group {
         pane: "size-style"
         title: I18n.tr("Size")
         SliderRow { title: I18n.tr("Icon size"); icon: "photo_size_select_large"; target: page.d; key: "iconSize"; from: 24; to: 96; stepSize: 2; suffix: " px" }
-        SliderRow { title: I18n.tr("Icon spacing"); icon: "space_bar"; target: page.d; key: "spacing"; from: 0; to: 24; stepSize: 1; suffix: " px" }
+        SliderRow { advanced: true; title: I18n.tr("Icon spacing"); icon: "space_bar"; target: page.d; key: "spacing"; from: 0; to: 24; stepSize: 1; suffix: " px" }
         SwitchRow { visible: page.d.style !== "unity"; title: I18n.tr("Magnification"); subtitle: I18n.tr("Icons grow under the pointer"); icon: "zoom_in"; target: page.d; key: "magnify" }
-        SliderRow { visible: page.d.magnify && page.d.style !== "unity"; title: I18n.tr("Magnification amount"); icon: "zoom_out_map"; target: page.d; key: "zoom"; from: 0.1; to: 1.5; stepSize: 0.05; factor: 100; suffix: "%" }
+        SliderRow { advanced: true; visible: page.d.magnify && page.d.style !== "unity"; title: I18n.tr("Magnification amount"); icon: "zoom_out_map"; target: page.d; key: "zoom"; from: 0.1; to: 1.5; stepSize: 0.05; factor: 100; suffix: "%" }
     }
 
     Group {
         pane: "size-style"
         title: I18n.tr("Look")
-        SliderRow { visible: page.d.style !== "unity" && !page.d.attachToFrame; title: I18n.tr("Distance from the edge"); subtitle: I18n.tr("0 sits flush against the screen edge"); icon: "border_bottom"; target: page.d; key: "margin"; from: 0; to: 48; stepSize: 1; suffix: " px" }
-        SliderRow { title: I18n.tr("Tint icons"); subtitle: page.d.tint > 0 ? I18n.tr("Toward the accent color, so they match the theme") : I18n.tr("As the icon theme draws them"); icon: "colors"; target: page.d; key: "tint"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
+        SliderRow { advanced: true; visible: page.d.style !== "unity" && !page.d.attachToFrame; title: I18n.tr("Distance from the edge"); subtitle: I18n.tr("0 sits flush against the screen edge"); icon: "border_bottom"; target: page.d; key: "margin"; from: 0; to: 48; stepSize: 1; suffix: " px" }
+        SliderRow { advanced: true; title: I18n.tr("Tint icons"); subtitle: page.d.tint > 0 ? I18n.tr("Toward the accent color, so they match the theme") : I18n.tr("As the icon theme draws them"); icon: "colors"; target: page.d; key: "tint"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
         SliderRow { title: I18n.tr("Background opacity"); subtitle: I18n.tr("0% leaves only the icons"); icon: "opacity"; target: page.d; key: "opacity"; from: 0; to: 1; stepSize: 0.05; factor: 100; suffix: "%" }
-        SliderRow { visible: page.d.style !== "unity"; title: I18n.tr("Corner roundness"); icon: "rounded_corner"; target: page.d; key: "roundness"; from: 0; to: 2; stepSize: 0.05; factor: 100; suffix: "%" }
-        SwitchRow { visible: page.d.style !== "unity" && !page.d.attachToFrame; title: I18n.tr("Border"); icon: "border_style"; target: page.d; key: "border" }
+        SliderRow { advanced: true; visible: page.d.style !== "unity"; title: I18n.tr("Corner roundness"); icon: "rounded_corner"; target: page.d; key: "roundness"; from: 0; to: 2; stepSize: 0.05; factor: 100; suffix: "%" }
+        SwitchRow { advanced: true; visible: page.d.style !== "unity" && !page.d.attachToFrame; title: I18n.tr("Border"); icon: "border_style"; target: page.d; key: "border" }
     }
 
     Group {
@@ -131,7 +133,7 @@ CompactPage {
                 required property int index
                 readonly property var entry: Apps.lookup(modelData)
                 title: entry?.name ?? modelData
-                subtitle: entry ? modelData : modelData + " · not installed, hidden from the dock"
+                subtitle: entry ? modelData : modelData + I18n.tr(" · not installed, hidden from the dock")
                 icon: "drag_indicator"
 
                 Row {

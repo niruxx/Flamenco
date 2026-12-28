@@ -122,14 +122,14 @@ Singleton {
         const lim = (cfg.limits || {})[id];
         if (lim > 0 && seconds >= lim * 60 && !notified[id]) {
             notified = Object.assign({}, notified, { [id]: true });
-            Quickshell.execDetached(["notify-send", "-a", "Digital wellbeing", "-i", "hourglass", "Time's up for " + appName(id),
-                "You've used it for " + fmt(seconds) + " today (your limit is " + fmt(lim * 60) + ")"]);
+            Quickshell.execDetached(["notify-send", "-a", "Digital wellbeing", "-i", "hourglass", I18n.tr("Time's up for ") + appName(id),
+                I18n.tr("You've used it for ") + fmt(seconds) + I18n.tr(" today (your limit is ") + fmt(lim * 60) + ")"]);
         }
         const every = cfg.breakEvery ?? 0;
         if (every > 0 && stretch >= every * 60) {
             stretch = 0;
-            Quickshell.execDetached(["notify-send", "-a", "Digital wellbeing", "-i", "self-care", "Time for a break",
-                "You've been at it for " + fmt(every * 60) + ". Look away, stretch, drink some water."]);
+            Quickshell.execDetached(["notify-send", "-a", "Digital wellbeing", "-i", "self-care", I18n.tr("Time for a break"),
+                I18n.tr("You've been at it for ") + fmt(every * 60) + I18n.tr(". Look away, stretch, drink some water.")]);
         }
     }
 

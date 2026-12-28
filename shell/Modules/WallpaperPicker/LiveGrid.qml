@@ -126,7 +126,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: root.loading ? I18n.tr("Searching…") : root.error || "Nothing found"
+                text: root.loading ? I18n.tr("Searching…") : root.error || I18n.tr("Nothing found")
                 color: root.error && !root.needKey ? Theme.error : Theme.textDim
             }
             FButton {
@@ -266,7 +266,7 @@ ColumnLayout {
     FText {
         Layout.fillWidth: true
         text: (root.source === "wikimedia" ? I18n.tr("Free videos from Wikimedia Commons (check each one's license on its page)") : root.source === "pexels" ? I18n.tr("Videos from Pexels (free to use)") : I18n.tr("Videos from Pixabay (free to use)"))
-            + " · saved to " + Wallpapers.dir + "/live" + (Wallpapers.canPoster ? "" : " · install ffmpeg for thumbnails")
+            + I18n.tr(" · saved to ") + Wallpapers.dir + "/live" + (Wallpapers.canPoster ? "" : I18n.tr(" · install ffmpeg for thumbnails"))
         dim: true
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fsXs
@@ -283,7 +283,7 @@ ColumnLayout {
                     root.error = d.error ?? "";
                     root.needKey = !!d.needKey;
                 } catch (e) {
-                    root.error = "Couldn't search (is `flamenco` up to date?)";
+                    root.error = I18n.tr("Couldn't search (is `flamenco` up to date?)");
                 }
             }
         }
@@ -301,7 +301,7 @@ ColumnLayout {
         onExited: code => {
             root.busy = "";
             if (code !== 0) {
-                root.dlError = (dlerr.text.trim().split("\n").pop() || "Download security check failed").replace(/^flamenco: /, "");
+                root.dlError = (dlerr.text.trim().split("\n").pop() || I18n.tr("Download security check failed")).replace(/^flamenco: /, "");
                 return;
             }
             if (dl.phase === "commit") {

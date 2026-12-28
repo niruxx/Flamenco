@@ -114,7 +114,7 @@ CompactPage {
         title: I18n.tr("Terminal")
         SettingRow {
             title: I18n.tr("Terminal command")
-            subtitle: I18n.tr("Any terminal, with options if you like: kgx (GNOME Console), konsole, ptyxis, foot… Super+T and Super+Return open it, and so do apps that need a terminal.")
+            subtitle: I18n.tr("Any terminal, with options if you like: vesper, kgx (GNOME Console), konsole, ptyxis, foot… Super+T and Super+Return open it, and so do apps that need a terminal.")
             icon: "terminal"
             Row {
                 spacing: 8

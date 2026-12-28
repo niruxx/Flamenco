@@ -125,7 +125,7 @@ CompactPage {
             anchors.margins: Theme.sp4
             spacing: 6
 
-            FText { text: page.ops.length + " pending change" + (page.ops.length > 1 ? "s" : ""); font.weight: Font.Bold }
+            FText { text: page.ops.length + (page.ops.length > 1 ? I18n.tr(" pending changes") : I18n.tr(" pending change")); font.weight: Font.Bold }
             Repeater {
                 model: page.ops
                 RowLayout {
@@ -160,12 +160,12 @@ CompactPage {
         SettingRow {
             visible: page.loaded && !page.backend
             title: I18n.tr("No firewall installed")
-            subtitle: "ufw is simpler; firewalld adds zones (groups of rules per network)"
+            subtitle: I18n.tr("ufw is simpler; firewalld adds zones (groups of rules per network)")
             icon: "shield"
             Row {
                 spacing: 6
-                FButton { text: I18n.tr("Install ufw"); variant: "tonal"; onClicked: Quickshell.execDetached(Paths.termHold("sudo pacman -S --needed ufw")) }
-                FButton { text: I18n.tr("Install firewalld"); variant: "tonal"; onClicked: Quickshell.execDetached(Paths.termHold("sudo pacman -S --needed firewalld")) }
+                FButton { text: I18n.tr("Install ufw"); variant: "tonal"; onClicked: Paths.start(Paths.termHold("sudo pacman -S --needed ufw")) }
+                FButton { text: I18n.tr("Install firewalld"); variant: "tonal"; onClicked: Paths.start(Paths.termHold("sudo pacman -S --needed firewalld")) }
             }
         }
 
@@ -184,12 +184,12 @@ CompactPage {
 
         SettingRow {
             visible: page.backend !== ""
-            title: page.backend + (page.running ? " is on" : " is off")
-            subtitle: (page.cur.service?.enabled ? I18n.tr("Starts at boot") : I18n.tr("Doesn't start at boot")) + (page.backend === "ufw" && page.ufw.enabled !== undefined ? " · rules " + (page.ufw.enabled ? "enabled" : "disabled") : "")
+            title: page.backend + (page.running ? I18n.tr(" is on") : I18n.tr(" is off"))
+            subtitle: (page.cur.service?.enabled ? I18n.tr("Starts at boot") : I18n.tr("Doesn't start at boot")) + (page.backend === "ufw" && page.ufw.enabled !== undefined ? I18n.tr(" · rules ") + (page.ufw.enabled ? I18n.tr("enabled") : I18n.tr("disabled")) : "")
             icon: page.running ? "verified_user" : "gpp_bad"
             FSwitch {
                 checked: page.running
-                onToggled: c => page.queue({ op: c ? "enable" : "disable" }, (c ? "Turn on " : "Turn off ") + page.backend)
+                onToggled: c => page.queue({ op: c ? "enable" : "disable" }, (c ? I18n.tr("Turn on ") : I18n.tr("Turn off ")) + page.backend)
             }
         }
     }
@@ -207,7 +207,7 @@ CompactPage {
                 implicitWidth: 220
                 options: [{ value: "deny", label: I18n.tr("Deny (recommended)") }, { value: "reject", label: I18n.tr("Reject") }, { value: "allow", label: I18n.tr("Allow") }]
                 current: page.ufw.incoming ?? ""
-                onSelected: v => page.queue({ op: "default", policy: v, direction: "incoming" }, "Incoming default: " + v)
+                onSelected: v => page.queue({ op: "default", policy: v, direction: "incoming" }, I18n.tr("Incoming default: ") + v)
             }
         }
         SettingRow {
@@ -217,7 +217,7 @@ CompactPage {
                 implicitWidth: 220
                 options: [{ value: "allow", label: I18n.tr("Allow (recommended)") }, { value: "deny", label: I18n.tr("Deny") }, { value: "reject", label: I18n.tr("Reject") }]
                 current: page.ufw.outgoing ?? ""
-                onSelected: v => page.queue({ op: "default", policy: v, direction: "outgoing" }, "Outgoing default: " + v)
+                onSelected: v => page.queue({ op: "default", policy: v, direction: "outgoing" }, I18n.tr("Outgoing default: ") + v)
             }
         }
         SettingRow {
@@ -225,9 +225,9 @@ CompactPage {
             icon: "receipt_long"
             FDropdown {
                 implicitWidth: 220
-                options: ["off", "low", "medium", "high", "full"]
+                options: [{ value: "off", label: I18n.tr("Off") }, { value: "low", label: I18n.tr("Low") }, { value: "medium", label: I18n.tr("Medium") }, { value: "high", label: I18n.tr("High") }, { value: "full", label: I18n.tr("Full") }]
                 current: page.ufw.logging ?? ""
-                onSelected: v => page.queue({ op: "logging", level: v }, "Logging: " + v)
+                onSelected: v => page.queue({ op: "logging", level: v }, I18n.tr("Logging: ") + v)
             }
         }
     }
@@ -240,7 +240,7 @@ CompactPage {
         SettingRow {
             visible: page.ufw.rules === null || page.ufw.rules === undefined
             title: I18n.tr("Reading rules needs your password")
-            subtitle: "ufw only shows its rules to root. Flamenco keeps a copy after each change."
+            subtitle: I18n.tr("ufw only shows its rules to root. Flamenco keeps a copy after each change.")
             icon: "lock"
             FButton { text: I18n.tr("Load rules"); icon: "key"; disabled: runner.running; onClicked: page.runInTerminal("load") }
         }
@@ -259,13 +259,13 @@ CompactPage {
                 required property var modelData
                 readonly property bool queuedDelete: page.ops.some(o => o.op === "delete" && o.num === modelData.num)
                 title: modelData.to + "  ·  " + modelData.action.toLowerCase() + " " + modelData.direction.toLowerCase()
-                subtitle: "from " + modelData.from + (modelData.comment ? " · " + modelData.comment : "") + (queuedDelete ? " · will be deleted" : "")
+                subtitle: I18n.tr("from ") + modelData.from + (modelData.comment ? " · " + modelData.comment : "") + (queuedDelete ? I18n.tr(" · will be deleted") : "")
                 icon: modelData.action === "ALLOW" ? "check_circle" : modelData.action === "LIMIT" ? "speed" : "block"
                 FIconButton {
                     icon: "delete"
                     iconColor: Theme.error
                     disabled: rrow.queuedDelete
-                    onClicked: page.queue({ op: "delete", num: rrow.modelData.num }, "Delete rule " + rrow.modelData.num + ": " + rrow.modelData.to + " " + rrow.modelData.action.toLowerCase())
+                    onClicked: page.queue({ op: "delete", num: rrow.modelData.num }, I18n.tr("Delete rule ") + rrow.modelData.num + ": " + rrow.modelData.to + " " + rrow.modelData.action.toLowerCase())
                 }
             }
         }
@@ -288,7 +288,7 @@ CompactPage {
                 spacing: 8
                 FTextField { id: uPort; Layout.preferredWidth: 150; icon: "lan"; placeholder: I18n.tr("port or 6000:6010") }
                 FSegmented { id: uProto; implicitWidth: 200; options: [{ value: "tcp", label: I18n.tr("TCP") }, { value: "udp", label: I18n.tr("UDP") }, { value: "", label: I18n.tr("Both") }]; current: "tcp"; onSelected: v => current = v }
-                FDropdown { id: uAction; implicitWidth: 130; options: ["allow", "deny", "reject", "limit"]; current: "allow"; onSelected: v => current = v }
+                FDropdown { id: uAction; implicitWidth: 130; options: [{ value: "allow", label: I18n.tr("Allow") }, { value: "deny", label: I18n.tr("Deny") }, { value: "reject", label: I18n.tr("Reject") }, { value: "limit", label: I18n.tr("Limit") }]; current: "allow"; onSelected: v => current = v }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -301,7 +301,7 @@ CompactPage {
                     disabled: uPort.text.trim() === ""
                     onClicked: {
                         const port = uPort.text.trim() + (uProto.current ? "/" + uProto.current : "");
-                        page.queue({ op: "add", port: port, action: uAction.current, from: uFrom.text.trim(), comment: uComment.text.trim() }, uAction.current + " " + port + (uFrom.text.trim() ? " from " + uFrom.text.trim() : ""));
+                        page.queue({ op: "add", port: port, action: uAction.current, from: uFrom.text.trim(), comment: uComment.text.trim() }, uAction.current + " " + port + (uFrom.text.trim() ? I18n.tr(" from ") + uFrom.text.trim() : ""));
                         uPort.text = "";
                         uFrom.text = "";
                         uComment.text = "";
@@ -333,13 +333,13 @@ CompactPage {
         SettingRow {
             visible: page.fwd.readable ?? false
             title: I18n.tr("Zone")
-            subtitle: I18n.tr("Each zone is a set of rules; each network interface belongs to one") + (page.zone === page.fwd.defaultZone ? " · this is the default zone" : "")
+            subtitle: I18n.tr("Each zone is a set of rules; each network interface belongs to one") + (page.zone === page.fwd.defaultZone ? I18n.tr(" · this is the default zone") : "")
             icon: "workspaces"
             Row {
                 spacing: 6
                 FDropdown {
                     implicitWidth: 200
-                    options: (page.fwd.zones ?? []).map(z => ({ value: z, label: z + (z === page.fwd.defaultZone ? " (default)" : "") + ((page.fwd.activeZones ?? {})[z] ? " · active" : "") }))
+                    options: (page.fwd.zones ?? []).map(z => ({ value: z, label: z + (z === page.fwd.defaultZone ? I18n.tr(" (default)") : "") + ((page.fwd.activeZones ?? {})[z] ? I18n.tr(" · active") : "") }))
                     current: page.zone
                     onSelected: v => page.zone = v
                 }
@@ -347,7 +347,7 @@ CompactPage {
                     visible: page.zone !== page.fwd.defaultZone
                     text: I18n.tr("Make default")
                     variant: "tonal"
-                    onClicked: page.queue({ op: "set-default-zone", zone: page.zone }, "Default zone: " + page.zone)
+                    onClicked: page.queue({ op: "set-default-zone", zone: page.zone }, I18n.tr("Default zone: ") + page.zone)
                 }
             }
         }
@@ -364,7 +364,7 @@ CompactPage {
                     implicitWidth: 200
                     options: page.fwd.zones ?? []
                     current: irow.modelData.zone
-                    onSelected: v => page.queue({ op: "zone-interface", zone: v, interface: irow.modelData.iface }, "Move " + irow.modelData.iface + " to " + v)
+                    onSelected: v => page.queue({ op: "zone-interface", zone: v, interface: irow.modelData.iface }, I18n.tr("Move ") + irow.modelData.iface + I18n.tr(" to ") + v)
                 }
             }
         }
@@ -383,7 +383,7 @@ CompactPage {
                 title: modelData
                 subtitle: I18n.tr("Port")
                 icon: "lan"
-                FIconButton { icon: "delete"; iconColor: Theme.error; onClicked: page.queue({ op: "remove-port", zone: page.zone, port: prow.modelData }, "Close " + prow.modelData + " in " + page.zone) }
+                FIconButton { icon: "delete"; iconColor: Theme.error; onClicked: page.queue({ op: "remove-port", zone: page.zone, port: prow.modelData }, I18n.tr("Close ") + prow.modelData + I18n.tr(" in ") + page.zone) }
             }
         }
         Repeater {
@@ -394,7 +394,7 @@ CompactPage {
                 title: modelData
                 subtitle: I18n.tr("Service")
                 icon: "dns"
-                FIconButton { icon: "delete"; iconColor: Theme.error; onClicked: page.queue({ op: "remove-service", zone: page.zone, name: srow.modelData }, "Remove " + srow.modelData + " from " + page.zone) }
+                FIconButton { icon: "delete"; iconColor: Theme.error; onClicked: page.queue({ op: "remove-service", zone: page.zone, name: srow.modelData }, I18n.tr("Remove ") + srow.modelData + I18n.tr(" from ") + page.zone) }
             }
         }
         SettingRow {
@@ -415,7 +415,7 @@ CompactPage {
                 disabled: fPort.text.trim() === ""
                 onClicked: {
                     const port = fPort.text.trim().replace("-", ":") + "/" + fProto.current;
-                    page.queue({ op: "add-port", zone: page.zone, port: port }, "Open " + port + " in " + page.zone);
+                    page.queue({ op: "add-port", zone: page.zone, port: port }, I18n.tr("Open ") + port + I18n.tr(" in ") + page.zone);
                     fPort.text = "";
                 }
             }
@@ -431,7 +431,7 @@ CompactPage {
                 placeholder: I18n.tr("Add a service (ssh, http, samba…)")
                 options: (page.fwd.services ?? []).filter(x => !(page.zoneInfo.services ?? []).includes(x))
                 current: ""
-                onSelected: v => page.queue({ op: "add-service", zone: page.zone, name: v }, "Allow " + v + " in " + page.zone)
+                onSelected: v => page.queue({ op: "add-service", zone: page.zone, name: v }, I18n.tr("Allow ") + v + I18n.tr(" in ") + page.zone)
             }
         }
     }

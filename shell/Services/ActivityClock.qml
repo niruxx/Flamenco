@@ -41,10 +41,11 @@ Singleton {
         if (!active || finished) return;
         saved.clock = Object.assign({}, state, {elapsed, started: running ? 0 : now});
     }
-    function extend() {
+    // seconds: more time, or (negative) less, down to one second left
+    function extend(seconds = 60) {
         if (!countdown) return;
         now = Date.now();
-        saved.clock = Object.assign({}, state, {duration: state.duration + 60000,
+        saved.clock = Object.assign({}, state, {duration: Math.max(elapsed + 1000, state.duration + seconds * 1000),
             started: finished ? now : state.started, finished: false});
     }
     function cancel() {

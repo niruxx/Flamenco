@@ -130,13 +130,13 @@ CompactPage {
         stderr: StdioCollector { id: prepareErr }
         onExited: code => {
             if (code !== 0) {
-                page.error = (prepareErr.text.trim().split("\n").pop() || "Download security check failed").replace(/^flamenco: /, "");
+                page.error = (prepareErr.text.trim().split("\n").pop() || I18n.tr("Download security check failed")).replace(/^flamenco: /, "");
                 return;
             }
             try {
                 const result = JSON.parse(prepareOut.text.trim());
                 if (!result.token || result.scan !== "clean")
-                    throw new Error("Missing clean scan confirmation");
+                    throw new Error(I18n.tr("Missing clean scan confirmation"));
                 page.pending = { token: result.token, label: result.label || page.prepareLabel };
             } catch (e) {
                 page.error = I18n.tr("The scan didn't produce a valid confirmation; installation was blocked.");

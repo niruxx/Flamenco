@@ -7,7 +7,7 @@ import qs.Widgets
 
 // Notepad: a few quick notes, saved as you type, with a Markdown preview.
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("notepad")
 
     OverlayPanel {
         id: panel

@@ -16,7 +16,8 @@ Text {
     property int size: Theme.iconSize
     property real fill: 0
     property int weight: Theme.iconWeight
-    readonly property var themed: UiIcons.active && icon ? (UiIcons.map[icon] ?? null) : null
+    property bool builtin: false            // always the Material Symbols glyph
+    readonly property var themed: UiIcons.active && icon && !builtin ? (UiIcons.map[icon] ?? null) : null
 
     // themed: an em space keeps the glyph's size in layouts, the picture goes over it
     text: themed ? " " : icon

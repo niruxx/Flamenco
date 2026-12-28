@@ -8,7 +8,7 @@ import qs.Widgets
 // The AI assistant: chat with the model chosen in Settings → AI (Claude,
 // OpenAI, Gemini, OpenRouter, or a local LM Studio / Ollama server).
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("assistant")
 
     OverlayPanel {
         id: panel
@@ -116,7 +116,7 @@ Variants {
                     visible: list.count === 0 && Ai.ready
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: I18n.tr("Ask anything. ") + (Ai.current?.id === "lmstudio" || Ai.current?.id === "ollama" ? I18n.tr("This model runs on your computer.") : I18n.tr("Messages go to ") + (Ai.current?.name ?? "the provider") + ".")
+                    text: I18n.tr("Ask anything. ") + (Ai.current?.id === "lmstudio" || Ai.current?.id === "ollama" ? I18n.tr("This model runs on your computer.") : I18n.tr("Messages go to ") + (Ai.current?.name ?? I18n.tr("the provider")) + ".")
                     dim: true
                 }
 
@@ -151,7 +151,7 @@ Variants {
                             wrapMode: TextEdit.Wrap
                             textFormat: msg.mine ? TextEdit.PlainText : TextEdit.MarkdownText
                             // replies are Markdown: images shown as their description only (they'd be fetched from anywhere)
-                            text: msg.mine ? (msg.content || "") : String(msg.content || (msg.streaming ? "…" : msg.error ? "(no reply)" : "")).replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<img\b[^>]*>/gi, "")
+                            text: msg.mine ? (msg.content || "") : String(msg.content || (msg.streaming ? "…" : msg.error ? I18n.tr("(no reply)") : "")).replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<img\b[^>]*>/gi, "")
                             color: msg.error ? Theme.textDim : Theme.text
                             selectionColor: Theme.alpha(Theme.accent, 0.4)
                             font.family: Theme.fontFamily

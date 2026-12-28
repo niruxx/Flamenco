@@ -70,15 +70,15 @@ Singleton {
         c[e.id] = (c[e.id] || 0) + 1;
         usageAdapter.counts = c;
         if (Paths.remoteActive && e.command.length) {
-            Quickshell.execDetached(e.runInTerminal ? Paths.term(e.command) : Paths.sessionCommand(e.command));
+            Paths.start(e.runInTerminal ? Paths.term(e.command) : Paths.sessionCommand(e.command));
         } else if ((e.categories ?? []).includes("Game") && e.command.length
                 && (Settings.data.gaming.nativeResolution || Object.keys(Settings.data.controllerProfiles).length)) {
             const command = [Paths.bin, "game", "--id", e.id, "--"].concat(Array.from(e.command));
-            Quickshell.execDetached(e.runInTerminal ? Paths.term(command) : command);
+            Paths.start(e.runInTerminal ? Paths.term(command) : command);
         } else if (e.runInTerminal)
-            Quickshell.execDetached(Paths.term(e.command));
+            Paths.start(Paths.term(e.command));
         else
-            e.execute();
+            Paths.start(e.command, e.workingDirectory);
     }
 
     FileView {

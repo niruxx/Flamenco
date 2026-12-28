@@ -57,7 +57,7 @@ Singleton {
 
     function greeting() {
         const h = new Date().getHours();
-        return (h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + ", " + Paths.user;
+        return (h < 5 ? I18n.tr("Good night") : h < 12 ? I18n.tr("Good morning") : h < 18 ? I18n.tr("Good afternoon") : I18n.tr("Good evening")) + ", " + Paths.user;
     }
 
     // at shell start: only when niri started us (not `flamenco restart`), and
@@ -109,7 +109,7 @@ Singleton {
         anim.stop();
         preview = !!isPreview;
         preset = p === "none" || !presets.includes(p) ? "fade" : p;
-        message = cfg.greeting ? "See you soon, " + Paths.user : "";
+        message = cfg.greeting ? I18n.tr("See you soon, ") + Paths.user : "";
         detail = label;
         pending = action ?? null;
         cover = 0;

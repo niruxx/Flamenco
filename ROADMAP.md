@@ -69,7 +69,7 @@ The Desktop Widgets quick settings toggle shows widgets but its not scroll-able 
 - [x] Shell themes from a registry, beside Get themes (D) (done in 0.59.0: Get themes → Palettes, DMS's 47 themes as Flamenco palettes)
 
 ### Bigger ones
-- [ ] More compositors (N, D):
+- [x] More compositors (N, D):
   - [x] Umbriel, Sway and Mango (MangoWC): written, still to be tried in real sessions;
-  - [ ] Scroll: detected through Sway's IPC, untested, with no column actions;
-  - [ ] labwc: it has no IPC to read workspaces and windows from or to send actions to.
+  - [x] Scroll: its own config, column actions and overview; checked against its source, still to be tried in a real session;
+  - [x] labwc: workspaces and windows through Wayland protocols, as it has no IPC; tried in a headless session. Other programs can't move or resize its windows, so those actions are key bindings only.

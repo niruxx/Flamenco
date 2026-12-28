@@ -111,20 +111,19 @@ for f in files:
                "opacity", "scale", "rotation", "anchors", "clip", "implicitWidth", "implicitHeight", "baseline",
                "transform", "antialiasing", "smooth"}
     # only inside visual objects: settings, services and the like don't have these
-    if not f.relative_to(root).as_posix().startswith("Compat/"):
-        stack = []
-        for m in re.finditer(r'([A-Z][\w.]*)\s*(?:on\s+[\w.]+\s*)?\{|\{|\}|\bproperty\s+[\w<>.]+\s+(\w+)', code):
-            t = m.group(0)
-            if m.group(2):
-                if m.group(2) in BUILTIN and stack and stack[-1] not in NON_VISUAL:
-                    report(f, f"{line(m.start())}: a new property can't be called '{m.group(2)}' in {stack[-1]} (it already has one)")
-            elif t == "}":
-                if stack:
-                    stack.pop()
-            elif t == "{":
-                stack.append(stack[-1] if stack else "")
-            else:
-                stack.append(m.group(1))
+    stack = []
+    for m in re.finditer(r'([A-Z][\w.]*)\s*(?:on\s+[\w.]+\s*)?\{|\{|\}|\bproperty\s+[\w<>.]+\s+(\w+)', code):
+        t = m.group(0)
+        if m.group(2):
+            if m.group(2) in BUILTIN and stack and stack[-1] not in NON_VISUAL:
+                report(f, f"{line(m.start())}: a new property can't be called '{m.group(2)}' in {stack[-1]} (it already has one)")
+        elif t == "}":
+            if stack:
+                stack.pop()
+        elif t == "{":
+            stack.append(stack[-1] if stack else "")
+        else:
+            stack.append(m.group(1))
 
     # Variants and LazyLoader make one object: a second one inside fails the whole file
     # (it loads as nothing, so whatever it shows never appears)
@@ -151,7 +150,7 @@ for f in files:
 
     # inline components can't see the ids of the file they're in: `root.x` inside one is
     # undefined at runtime (it loads fine and just doesn't work)
-    for m in re.finditer(r'\bcomponent\s+(\w+)\s*:\s*[\w.]+\s*\{', code if not f.relative_to(root).as_posix().startswith("Compat/") else ""):
+    for m in re.finditer(r'\bcomponent\s+(\w+)\s*:\s*[\w.]+\s*\{', code):
         start = m.end() - 1
         depth, i = 0, start
         while i < len(code):
@@ -174,9 +173,8 @@ for f in files:
                 break
 
     # JavaScript Quickshell's engine doesn't have (a TypeError at runtime)
-    if not f.relative_to(root).as_posix().startswith("Compat/"):
-        for m in re.finditer(r'Object\.fromEntries|\.flatMap\(|\.flat\(\)|\.replaceAll\(', code):
-            report(f, f"{line(m.start())}: {m.group(0).strip('.(')} isn't in Quickshell's JavaScript")
+    for m in re.finditer(r'Object\.fromEntries|\.flatMap\(|\.flat\(\)|\.replaceAll\(', code):
+        report(f, f"{line(m.start())}: {m.group(0).strip('.(')} isn't in Quickshell's JavaScript")
     # reserved words QML refuses as names (the file then fails to load at all)
     for m in re.finditer(r'\b(?:property\s+[\w<>.]+|function|const|let|var|id\s*:)\s+(\w+)', code):
         if m.group(1) in RESERVED:

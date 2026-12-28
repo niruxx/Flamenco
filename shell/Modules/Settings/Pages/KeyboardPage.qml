@@ -66,7 +66,7 @@ CompactPage {
                                            && !(sc.type === "none" && Keyboard.norm(sc.key) === Keyboard.norm("Mod+Q"))
                                            && Keyboard.norm(sc.key) !== Keyboard.norm(key));
         if (Keyboard.norm(key) !== Keyboard.norm("Mod+Q"))
-            list = list.concat([{ key: key, type: "niri", value: "close-window", title: I18n.tr("Close window") }, { key: I18n.tr("Mod+Q"), type: "none", value: "" }]);
+            list = list.concat([{ key: key, type: "niri", value: "close-window", title: I18n.tr("Close window") }, { key: "Mod+Q", type: "none", value: "" }]);
         Keyboard.setShortcuts(list);
     }
 
@@ -100,7 +100,7 @@ CompactPage {
 
         SettingRow {
             title: I18n.tr("Keyboard brightness")
-            subtitle: Brightness.kbdMax <= 10 ? Brightness.kbdMax + " levels · also on the keyboard's backlight keys" : I18n.tr("Also on the keyboard's backlight keys")
+            subtitle: Brightness.kbdMax <= 10 ? Brightness.kbdMax + I18n.tr(" levels · also on the keyboard's backlight keys") : I18n.tr("Also on the keyboard's backlight keys")
             icon: Brightness.kbdLevel > 0 ? "backlight_high" : "backlight_high_off"
             FSlider {
                 width: 260
@@ -236,12 +236,13 @@ CompactPage {
             }
         }
         SettingRow {
+            advanced: true
             title: I18n.tr("Other XKB options")
             subtitle: I18n.tr("Comma-separated, see `man xkeyboard-config`")
             icon: "tune"
             FTextField {
                 implicitWidth: 280
-                placeholder: "e.g. terminate:ctrl_alt_bksp"
+                placeholder: I18n.tr("e.g. terminate:ctrl_alt_bksp")
                 text: page.optOther.join(",")
                 onAccepted: page.setOptions(page.optSwitch, page.optCaps, page.optCompose, text.split(",").map(s => s.trim()).filter(s => s))
                 onEditingFinished: page.setOptions(page.optSwitch, page.optCaps, page.optCompose, text.split(",").map(s => s.trim()).filter(s => s))
@@ -315,15 +316,15 @@ CompactPage {
         SettingRow {
             id: launchShortcut
             title: I18n.tr("Open the launcher with")
-            subtitle: Keyboard.norm(page.launcherKey) === "ctrl+space" && Niri.isNiri ? "niri can't tell left and right Ctrl apart, so either works. Apps no longer receive Ctrl+Space (e.g. VS Code suggestions, input-method switching)." : I18n.tr("Or set any key in the launcher's row below")
+            subtitle: Keyboard.norm(page.launcherKey) === "ctrl+space" && Niri.isNiri ? I18n.tr("niri can't tell left and right Ctrl apart, so either works. Apps no longer receive Ctrl+Space (e.g. VS Code suggestions, input-method switching).") : I18n.tr("Or set any key in the launcher's row below")
             icon: "apps"
             PanePicker {
                 implicitWidth: Math.min(launchShortcut.controlWidth, 420 * Theme.scale)
                 options: [
-                    { value: I18n.tr("Mod+Space"), label: I18n.tr("Super+Space") },
-                    { value: I18n.tr("Ctrl+Space"), label: I18n.tr("Ctrl+Space") },
-                    { value: I18n.tr("Alt+Space"), label: I18n.tr("Alt+Space") },
-                    { value: I18n.tr("Mod+D"), label: I18n.tr("Super+D") }
+                    { value: "Mod+Space", label: "Super+Space" },
+                    { value: "Ctrl+Space", label: "Ctrl+Space" },
+                    { value: "Alt+Space", label: "Alt+Space" },
+                    { value: "Mod+D", label: "Super+D" }
                 ]
                 current: ["Mod+Space", "Ctrl+Space", "Alt+Space", "Mod+D"].find(o => Keyboard.norm(o) === Keyboard.norm(page.launcherKey)) ?? ""
                 onSelected: v => page.setLauncherKey(v)
@@ -338,12 +339,12 @@ CompactPage {
             PanePicker {
                 implicitWidth: Math.min(closeShortcut.controlWidth, 420 * Theme.scale)
                 options: [
-                    { value: I18n.tr("Mod+Q"), label: I18n.tr("Super+Q") },
-                    { value: I18n.tr("Ctrl+Q"), label: I18n.tr("Ctrl+Q") },
+                    { value: "Mod+Q", label: "Super+Q" },
+                    { value: "Ctrl+Q", label: "Ctrl+Q" },
                     { value: I18n.tr("Alt+F4"), label: I18n.tr("Alt+F4") },
-                    { value: I18n.tr("Mod+Shift+Q"), label: I18n.tr("Super+Shift+Q") }
+                    { value: "Mod+Shift+Q", label: "Super+Shift+Q" }
                 ]
-                current: ["Mod+Q", "Ctrl+Q", "Alt+F4", "Mod+Shift+Q"].find(o => Keyboard.norm(o) === Keyboard.norm(page.closeKey)) ?? ""
+                current: ["Mod+Q", "Ctrl+Q", I18n.tr("Alt+F4"), "Mod+Shift+Q"].find(o => Keyboard.norm(o) === Keyboard.norm(page.closeKey)) ?? ""
                 onSelected: v => page.setCloseKey(v)
             }
         }
@@ -470,7 +471,7 @@ CompactPage {
         }
 
         SettingRow {
-            title: Keyboard.others.length + " other niri bindings"
+            title: Keyboard.others.length + I18n.tr(" other niri bindings")
             subtitle: I18n.tr("Window, workspace and media keys in your config. Press Mod+Shift+/ in niri to see them all.")
             icon: "info"
         }

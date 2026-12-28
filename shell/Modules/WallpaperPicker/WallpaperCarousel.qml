@@ -15,7 +15,7 @@ import qs.Modules.Background
 // Esc closes. CardPaper and Stacked apply any clicked card or the centered
 // card with Space. Classic cover flow centers side cards before applying.
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("wallpaper")
 
     PanelWindow {
         id: win
@@ -210,7 +210,7 @@ Variants {
                     implicitHeight: 44
                     radius: Theme.rMd
                     icon: "search"
-                    placeholder: I18n.tr("Search ") + Wallpapers.files.length + " wallpapers…"
+                    placeholder: I18n.tr("Search ") + Wallpapers.files.length + I18n.tr(" wallpapers…")
                     onEdited: t => {
                         win.query = t;
                         view.currentIndex = 0;
@@ -580,7 +580,7 @@ Variants {
                 anchors.centerIn: parent
                 horizontalAlignment: Text.AlignHCenter
                 text: Wallpapers.scanning ? I18n.tr("Scanning…") : win.query ? I18n.tr("No wallpapers match “") + win.query + "”"
-                    : Wallpapers.status === "missing" ? "Folder not found:\n" + Wallpapers.dir : "No images in " + Wallpapers.dir
+                    : Wallpapers.status === "missing" ? I18n.tr("Folder not found:\n") + Wallpapers.dir : I18n.tr("No images in ") + Wallpapers.dir
                 color: "#ffffff"
                 font.pixelSize: Theme.fsLg
             }
@@ -651,7 +651,7 @@ Variants {
                 }
                 FText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: win.paper ? I18n.tr("← → browse  ·  Click a card or press Space to apply") : "← → browse  ·  ↑ ↓ wallpapers / Wallhaven / KDE Store / Live  ·  Enter apply  ·  / search  ·  R shuffle  ·  F favorite  ·  click the centre card to apply"
+                    text: win.paper ? I18n.tr("← → browse  ·  Click a card or press Space to apply") : I18n.tr("← → browse  ·  ↑ ↓ wallpapers / Wallhaven / KDE Store / Live  ·  Enter apply  ·  / search  ·  R shuffle  ·  F favorite  ·  click the centre card to apply")
                     color: Qt.rgba(1, 1, 1, 0.6)
                     font.pixelSize: Theme.fsXs
                 }

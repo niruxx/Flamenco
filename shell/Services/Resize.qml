@@ -14,6 +14,8 @@ Singleton {
     readonly property var target: targetId === null ? null : (Niri.windows.find(w => w.id === targetId) ?? null)
 
     function open(id, screen) {
+        if (!Niri.canPlace)
+            return;
         targetId = id ?? Niri.focusedWindowId;
         if (targetId === null)
             return;

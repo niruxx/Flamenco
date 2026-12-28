@@ -32,13 +32,7 @@ ShellRoot {
         onTriggered: {
             const presets = LayoutPresets.choices();
             console.log("LAYOUTS", JSON.stringify(presets.map(p => p.id)));
-            const unity = presets.find(p => p.id === "unity");
-            console.log("UNITY", JSON.stringify(unity.appearance));
-            console.log("UNITY_LAUNCHER", unity.launcher.placement, unity.launcher.view);
-            const classic = presets.find(p => p.id === "classic");
-            console.log("CLASSIC_FRAME", classic.appearance.screenFrame);
-            console.log("CLASSIC_LAUNCHER", classic.launcher.placement, classic.launcher.view);
-            console.log("BASE", JSON.stringify(LayoutPresets.flamenco));
+            console.log("BASE", JSON.stringify(LayoutPresets.defaults));
             Qt.quit();
         }
     }
@@ -51,14 +45,8 @@ ShellRoot {
         result = subprocess.run([QS, "-p", str(self.root / "shell.qml")], env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn('LAYOUTS ["flamenco","unity","classic"]', result.stdout)
-        self.assertIn("UNITY_LAUNCHER top-left grid", result.stdout)
-        self.assertIn("CLASSIC_FRAME true", result.stdout)
-        self.assertIn("CLASSIC_LAUNCHER bottom-left grid", result.stdout)
+        self.assertIn('LAYOUTS ["flamenco","flamenco-legacy"]', result.stdout)
         self.base = json.JSONDecoder().raw_decode(result.stdout.split("BASE ", 1)[1])[0]
-        unity = json.JSONDecoder().raw_decode(result.stdout.split("UNITY ", 1)[1])[0]
-        for key in ("palette", "mode", "accentOverride"):
-            self.assertEqual(unity[key], self.base["appearance"][key])
         return json.loads(self.settings.read_text())
 
     def test_first_login_matches_flamenco(self):
@@ -66,10 +54,10 @@ ShellRoot {
         self.assertEqual(settings["appearance"]["layoutPreset"], "flamenco")
         self.assertFalse(settings["general"]["use24h"])
         self.assertEqual(settings["bar"]["clockLayout"], "time")
-        self.assertEqual(settings["bar"]["batteryStyle"], "outline")
-        self.assertFalse(settings["bar"]["batteryPercent"])
-        self.assertEqual(settings["bar"]["right"][-2:], ["clock", "quicksettings"])
-        self.assertEqual(settings["bar"]["startIcon"], "distro")
+        self.assertEqual(settings["bar"]["batteryStyle"], "icon")
+        self.assertTrue(settings["bar"]["batteryPercent"])
+        self.assertEqual(settings["bar"]["right"][-2:], ["quicksettings", "power"])
+        self.assertEqual(settings["bar"]["startIcon"], "flamenco")
         self.assertNotIn("startAction", settings["bar"])
         self.assertEqual(settings["wallpaper"]["picker"], "grid")
         self.assertEqual(settings["wallpaper"]["transition"], "ripple")
@@ -94,10 +82,11 @@ ShellRoot {
 
     def test_retired_layout_preserves_current_appearance(self):
         self.settings.parent.mkdir(parents=True)
-        for preset in ("flamenco-1.0", "nocturne"):
-            with self.subTest(preset=preset):
+        for version, preset in ((22, "flamenco-1.0"), (22, "nocturne"),
+                                (26, "modern"), (26, "unity"), (26, "classic")):
+            with self.subTest(version=version, preset=preset):
                 self.settings.write_text(json.dumps({
-                    "configVersion": 22, "appearance": {"layoutPreset": preset, "palette": "nocturne"},
+                    "configVersion": version, "appearance": {"layoutPreset": preset, "palette": "nocturne"},
                     "bar": {"height": 39}, "launcher": {"width": 680}
                 }))
                 updated = self.launch()
@@ -106,9 +95,20 @@ ShellRoot {
                 self.assertEqual(updated["bar"]["height"], 39)
                 self.assertEqual(updated["launcher"]["width"], 680)
 
+    def test_renamed_layouts_stay_selected(self):
+        self.settings.parent.mkdir(parents=True)
+        for version, preset, expected in ((26, "modern-full", "flamenco"), (26, "flamenco", "flamenco-legacy"),
+                                          (27, "modern", "flamenco"), (28, "flamenco", "flamenco"),
+                                          (28, "flamenco-legacy", "flamenco-legacy")):
+            with self.subTest(version=version, preset=preset):
+                self.settings.write_text(json.dumps({"configVersion": version, "appearance": {"layoutPreset": preset}, "bar": {"height": 39}}))
+                updated = self.launch()
+                self.assertEqual(updated["appearance"]["layoutPreset"], expected)
+                self.assertEqual(updated["bar"]["height"], 39)
+
     def test_upgrade_keeps_layout_and_customizations(self):
         self.settings.parent.mkdir(parents=True)
-        for selected in ("retired", "custom-demo", "classic"):
+        for selected in ("retired", "custom-demo", "modern-full"):
             with self.subTest(selected=selected):
                 saved = [{"id": "custom-demo", "name": "Mine", "bar": {"height": 53}}]
                 data = {"configVersion": 11, "appearance": {"layoutPreset": selected, "customLayouts": saved},
@@ -116,8 +116,53 @@ ShellRoot {
                 self.settings.write_text(json.dumps(data))
                 updated = self.launch()
                 self.assertGreater(updated["configVersion"], 11)
-                self.assertEqual(updated["appearance"]["layoutPreset"], "" if selected == "retired" else selected)
+                self.assertEqual(updated["appearance"]["layoutPreset"], {"retired": "", "modern-full": "flamenco"}.get(selected, selected))
                 self.assertEqual(updated["appearance"]["customLayouts"], saved)
                 self.assertEqual(updated["bar"]["height"], 51)
                 self.assertEqual(updated["bar"]["style"], "framed")
                 self.assertEqual(updated["control"]["style"], "grid")
+
+    def test_switching_between_the_layouts(self):
+        shell = self.root / "shell.qml"
+        shell.write_text("""
+import QtQuick
+import Quickshell
+import qs.Commons
+
+ShellRoot {
+    Timer {
+        running: Settings.ready
+        interval: 100
+        onTriggered: {
+            const d = Settings.data;
+            const [flamenco, legacy] = LayoutPresets.choices();
+            const state = () => JSON.stringify([d.bar.style, d.bar.endMargin, d.launcher.width, d.visualizer.band, d.appearance.palette, Array.from(d.desktop.widgets).map(w => w.type)]);
+            const note = { id: "mine", type: "note", screen: "", x: 0.1, y: 0.1, size: "m", text: "hi" };
+
+            // a changed setup; the widget an early Flamenco placed goes, somebody's own stays
+            d.appearance.palette = "nord";
+            d.bar.style = "attached";
+            d.bar.endMargin = 0;
+            d.launcher.width = 500;
+            d.visualizer.band = false;
+            d.desktop.widgets = [note, Object.assign({}, note, { id: "modern-full-timer", type: "timer", layout: "modern-full" })];
+            LayoutPresets.apply(d, "", flamenco);
+            console.log("FLAMENCO", state());
+            LayoutPresets.apply(d, "flamenco", legacy);
+            console.log("LEGACY", d.bar.style, d.bar.height, d.visualizer.style, d.visualizer.band);
+            // a visualizer set up under Legacy isn't touched by picking it again
+            d.visualizer.band = true;
+            LayoutPresets.apply(d, "flamenco-legacy", legacy);
+            console.log("BAND", d.visualizer.band);
+            Qt.quit();
+        }
+    }
+}
+""")
+        env = dict(os.environ, XDG_CONFIG_HOME=str(self.root / "config"),
+                   XDG_CACHE_HOME=str(self.root / "cache"), QT_QPA_PLATFORM="offscreen")
+        result = subprocess.run([QS, "-p", str(shell)], env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, timeout=10)
+        self.assertIn('FLAMENCO ["notch",180,672,true,"nord",["note"]]', result.stdout)
+        self.assertIn("LEGACY attached 36 ribbon false", result.stdout)
+        self.assertIn("BAND true", result.stdout)

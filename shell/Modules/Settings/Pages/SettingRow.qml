@@ -43,6 +43,18 @@ Item {
     readonly property int inset: dense ? Theme.sp3 : Theme.sp4
     implicitHeight: Math.max(Math.round((dense ? 50 : 64) * Theme.scale), lay.implicitHeight + (dense ? Theme.sp2 : Theme.sp3) * 2)
 
+    // fine-tuning: only shown with "Show advanced options" on (or when searched for)
+    property bool advanced: false
+    Component {
+        id: hider
+        Binding {
+            target: root
+            property: "visible"
+            value: false
+            when: !Panels.advanced
+        }
+    }
+
     // Settings search: scroll here and flash when this is what was searched for
     readonly property bool found: Panels.settingsFind !== "" && (Panels.settingsFind === root.title || I18n.tr(Panels.settingsFind) === root.title)
     function reveal() {
@@ -55,7 +67,14 @@ Item {
         }
         flash.restart();
     }
-    Component.onCompleted: if (found) revealSoon.restart()
+    Component.onCompleted: {
+        if (found)
+            revealSoon.restart();
+        if (advanced) {
+            hider.createObject(root);
+            PageContext.noteAdvanced(root);
+        }
+    }
     Connections {
         target: Panels
         function onFindSeqChanged() {

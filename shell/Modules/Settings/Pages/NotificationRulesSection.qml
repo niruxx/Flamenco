@@ -17,9 +17,9 @@ Group {
     }
 
     SettingRow {
-        title: rules.length ? rules.length + (rules.length === 1 ? " rule" : " rules") : I18n.tr("No rules yet")
+        title: rules.length ? rules.length + (rules.length === 1 ? I18n.tr(" rule") : I18n.tr(" rules")) : I18n.tr("No rules yet")
         subtitle: Mako.found && Settings.data.notifications.backend === "mako" ? I18n.tr("Mako shows notifications now, so these don't apply (they're for Flamenco's own)")
-            : "Quiet a chatty app, let an important one through Do Not Disturb, keep some out of history. The first rule that matches counts"
+            : I18n.tr("Quiet a chatty app, let an important one through Do Not Disturb, keep some out of history. The first rule that matches counts")
         icon: "rule"
         Row {
             spacing: 6

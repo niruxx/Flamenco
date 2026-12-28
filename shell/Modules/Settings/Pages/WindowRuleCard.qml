@@ -21,16 +21,16 @@ Rectangle {
     }
     readonly property string summary: {
         const s = [];
-        if (r.floating === "yes") s.push("floating");
-        if (r.floating === "no") s.push("tiled");
+        if (r.floating === "yes") s.push(I18n.tr("floating"));
+        if (r.floating === "no") s.push(I18n.tr("tiled"));
         if (r.width || r.height) s.push((r.width || "…") + " × " + (r.height || "…"));
-        if (r.maximized) s.push("maximized");
-        if (r.fullscreen) s.push("fullscreen");
-        if (r.output) s.push("on " + r.output);
-        if (r.workspace) s.push("in " + r.workspace);
-        if ((r.opacity ?? 1) < 1) s.push(Math.round(r.opacity * 100) + "% opaque");
-        if (r.noScreencast) s.push("hidden from screen sharing");
-        return s.length ? s.join(" · ") : "Nothing set yet";
+        if (r.maximized) s.push(I18n.tr("maximized"));
+        if (r.fullscreen) s.push(I18n.tr("fullscreen"));
+        if (r.output) s.push(I18n.tr("on ") + r.output);
+        if (r.workspace) s.push(I18n.tr("in ") + r.workspace);
+        if ((r.opacity ?? 1) < 1) s.push(Math.round(r.opacity * 100) + I18n.tr("% opaque"));
+        if (r.noScreencast) s.push(I18n.tr("hidden from screen sharing"));
+        return s.length ? s.join(" · ") : I18n.tr("Nothing set yet");
     }
 
     function set(k, v) {
@@ -71,7 +71,7 @@ Rectangle {
                 spacing: 0
                 FText {
                     Layout.fillWidth: true
-                    text: (root.r.app ? (Apps.lookup(root.r.app)?.name ?? root.r.app) : I18n.tr("Any app")) + (root.r.title ? " · title has “" + root.r.title + "”" : "")
+                    text: (root.r.app ? (Apps.lookup(root.r.app)?.name ?? root.r.app) : I18n.tr("Any app")) + (root.r.title ? I18n.tr(" · title has “") + root.r.title + "”" : "")
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -112,7 +112,7 @@ Rectangle {
                     implicitHeight: 36
                     placeholder: I18n.tr("Pick one")
                     // apps with windows open now, then installed apps
-                    options: [...new Set(Niri.windows.map(w => w.app_id).filter(Boolean))].map(a => ({ value: a, label: (Apps.lookup(a)?.name ?? a) + " (open)" }))
+                    options: [...new Set(Niri.windows.map(w => w.app_id).filter(Boolean))].map(a => ({ value: a, label: (Apps.lookup(a)?.name ?? a) + I18n.tr(" (open)") }))
                         .concat(Apps.all.map(e => ({ value: e.id.replace(/\.desktop$/, ""), label: e.name })))
                     onSelected: v => root.set("app", v)
                 }
@@ -131,7 +131,7 @@ Rectangle {
                 implicitHeight: 34
                 options: [{ value: "", label: I18n.tr("As usual") }, { value: "yes", label: I18n.tr("Floating") }, { value: "no", label: I18n.tr("Tiled") }]
                 current: root.r.floating || ""
-                onSelected: v => root.set("floating", v)
+                onSelected: v => root.set(I18n.tr("floating"), v)
             }
             FText { text: I18n.tr("Size"); dim: true }
             RowLayout {
@@ -186,7 +186,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: Theme.sp3
                 Repeater {
-                    model: [{ k: "maximized", t: I18n.tr("Maximized") }, { k: "fullscreen", t: I18n.tr("Fullscreen") }, { k: "noScreencast", t: I18n.tr("Hidden from screen sharing") }]
+                    model: [{ k: I18n.tr("maximized"), t: I18n.tr("Maximized") }, { k: I18n.tr("fullscreen"), t: I18n.tr("Fullscreen") }, { k: "noScreencast", t: I18n.tr("Hidden from screen sharing") }]
                     Row {
                         required property var modelData
                         spacing: 6

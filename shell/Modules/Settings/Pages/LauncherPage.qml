@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.Commons
 import qs.Services
 import qs.Widgets
@@ -28,7 +29,8 @@ CompactPage {
                 { value: "top-left", label: I18n.tr("Top left") }, { value: "top", label: I18n.tr("Top center") }, { value: "top-right", label: I18n.tr("Top right") },
                 { value: "bottom-left", label: I18n.tr("Bottom left") }, { value: "bottom", label: I18n.tr("Bottom center") }, { value: "bottom-right", label: I18n.tr("Bottom right") }]
         }
-        SliderRow { title: I18n.tr("Width"); icon: "width"; target: page.l; key: "width"; from: 420; to: 960; stepSize: 4; suffix: "px" }
+        SwitchRow { title: I18n.tr("Start menu"); subtitle: I18n.tr("A floating card with search on top, and your account and the power button below"); icon: "web_asset"; target: page.l; key: "startMenu" }
+        SliderRow { advanced: true; title: I18n.tr("Width"); icon: "width"; target: page.l; key: "width"; from: 420; to: 960; stepSize: 4; suffix: "px" }
         SettingRow {
             title: I18n.tr("Preview")
             icon: "visibility"
@@ -55,7 +57,7 @@ CompactPage {
         }
         SettingRow {
             title: I18n.tr("Pinned apps")
-            subtitle: (page.l.pinned || []).length ? (page.l.pinned || []).map(id => Apps.all.find(e => e.id === id)?.name ?? id).join(", ") + ". Shown in the Pinned filter" : I18n.tr("Alt+P or right-click an app in the launcher pins it; the default order puts pins first")
+            subtitle: (page.l.pinned || []).length ? (page.l.pinned || []).map(id => Apps.all.find(e => e.id === id)?.name ?? id).join(", ") + I18n.tr(". Shown in the Pinned filter") : I18n.tr("Alt+P in the launcher pins an app, as does its right-click menu; the default order puts pins first")
             icon: "keep"
             FButton { visible: (page.l.pinned || []).length > 0; text: I18n.tr("Unpin all"); variant: "text"; onClicked: page.l.pinned = [] }
         }
@@ -78,12 +80,22 @@ CompactPage {
     Group {
         pane: "search"
         title: I18n.tr("Behaviour")
-        SliderRow { title: I18n.tr("Visible results"); icon: "format_list_numbered"; target: page.l; key: "maxResults"; from: 4; to: 14; stepSize: 1 }
+        SliderRow { advanced: true; title: I18n.tr("Visible results"); icon: "format_list_numbered"; target: page.l; key: "maxResults"; from: 4; to: 14; stepSize: 1 }
         SwitchRow { title: I18n.tr("Calculator"); icon: "calculate"; target: page.l; key: "calculator" }
         SwitchRow { title: I18n.tr("Clipboard in the launcher"); subtitle: I18n.tr("Type ; to search the clipboard history"); icon: "content_paste"; target: page.l; key: "clipboard" }
         SwitchRow { title: I18n.tr("Emoji"); subtitle: I18n.tr("Type : and a name, Enter copies it. Recently used come first."); icon: "mood"; target: page.l; key: "emoji" }
         SwitchRow { title: I18n.tr("Colors"); subtitle: I18n.tr("Type # for a color picker on screen, or # and a hex code for its RGB and HSL"); icon: "palette"; target: page.l; key: "colors" }
-        TextRow { title: I18n.tr("Terminal"); subtitle: I18n.tr("Used for terminal apps and > commands"); icon: "terminal"; target: Settings.data.general; key: "terminal"; placeholder: I18n.tr("kitty") }
+        TextRow {
+            advanced: true
+            title: I18n.tr("Terminal")
+            subtitle: I18n.tr("Used for terminal apps and > commands")
+            icon: "terminal"
+            target: Settings.data.general
+            key: "terminal"
+            placeholder: I18n.tr("kitty")
+            // Super+T and Super+Return open it too
+            onEdited: if (Settings.data.general.terminal.trim()) Quickshell.execDetached([Paths.bin, "terminal", "set", Settings.data.general.terminal.trim(), "--no-settings"])
+        }
     }
 
     Group {

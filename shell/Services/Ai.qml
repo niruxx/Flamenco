@@ -177,7 +177,7 @@ Singleton {
             command: [Paths.bin, "ai", "models", pid]
             stdout: StdioCollector {
                 onStreamFinished: {
-                    let d = { models: [], error: "no answer" };
+                    let d = { models: [], error: I18n.tr("no answer") };
                     try {
                         d = JSON.parse(text);
                     } catch (e) {}
@@ -211,7 +211,7 @@ Singleton {
             }
             onExited: code => {
                 const t = Object.assign({}, root.tests);
-                t[tp.pid] = { running: false, ok: code === 0 && tp.err === "", text: tp.err || ("Connected. The model replied: " + tp.reply.trim().slice(0, 80)) };
+                t[tp.pid] = { running: false, ok: code === 0 && tp.err === "", text: tp.err || (I18n.tr("Connected. The model replied: ") + tp.reply.trim().slice(0, 80)) };
                 root.tests = t;
                 tp.destroy();
             }

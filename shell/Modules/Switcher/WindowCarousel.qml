@@ -101,7 +101,7 @@ Item {
             y: 37
             color: "transparent"
             symbol: "keyboard"
-            text: "Alt + Tab"
+            text: I18n.tr("Alt + Tab")
             opacity: 0.75
         }
         Row {
@@ -189,7 +189,7 @@ Item {
                         font.pixelSize: 11
                         maximumLineCount: 2
                         horizontalAlignment: Text.AlignHCenter
-                        text: "Alt + Tab\n↵ Switch"
+                        text: I18n.tr("Alt + Tab\n↵ Switch")
                     }
                 }
                 Label {
@@ -224,7 +224,7 @@ Item {
                     x: card.pad
                     y: card.height - 37
                     width: Math.min(implicitWidth, memory.visible ? memory.x - x - 5 : card.width - 2 * x)
-                    text: (card.selected ? "Active • " : "") + (card.workspace?.name || "Workspace " + (card.workspace?.idx ?? "—"))
+                    text: (card.selected ? I18n.tr("Active • ") : "") + (card.workspace?.name || I18n.tr("Workspace ") + (card.workspace?.idx ?? "—"))
                 }
                 FileView {
                     id: status
@@ -277,7 +277,7 @@ Item {
             visible: frame.width > 520
             opacity: 0.76
             font.pixelSize: 11
-            text: root.count + (root.count === 1 ? " window" : " windows") + " across " + root.spaces + (root.spaces === 1 ? " workspace" : " workspaces")
+            text: root.count + (root.count === 1 ? I18n.tr(" window") : I18n.tr(" windows")) + I18n.tr(" across ") + root.spaces + (root.spaces === 1 ? I18n.tr(" workspace") : I18n.tr(" workspaces"))
         }
         Pill {
             anchors.right: parent.right

@@ -7,12 +7,14 @@ import qs.Services
 import qs.Widgets
 
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("wallpaper")
 
     OverlayPanel {
         id: panel
         // the grid switcher; the carousel one is WallpaperCarousel (Settings → Wallpaper → Switcher)
         name: Settings.data.wallpaper.picker === "grid" ? "wallpaper" : "wallpaper-grid"
+        placement: Settings.data.control.wallpaperPlacement || "bar"
+        bottomDrawer: placement === "bottom"
         cardWidth: Math.min(980, modelData.width - 80)
         onOpened: Wallpapers.rescan()
         property string source: "folder"        // folder | wallhaven | kde | live

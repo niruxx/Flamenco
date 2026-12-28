@@ -15,8 +15,7 @@ BarChip {
     property bool barVisible: used >= 0 && barLevel < 2
     highlighted: Panels.current === "performance"
     onClicked: Panels.toggle("performance", screenName, root)
-    Component.onCompleted: SystemStats.diskUsers++
-    Component.onDestruction: SystemStats.diskUsers--
+    readonly property StatsUse use: StatsUse { what: "diskUsers" }
 
     BarFlow {
         spacing: Theme.barVertical ? 0 : 4

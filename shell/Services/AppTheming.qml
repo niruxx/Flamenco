@@ -97,13 +97,13 @@ Singleton {
             apply();
             return;
         }
-        lastStatus = "Resetting…";
+        lastStatus = I18n.tr("Resetting…");
         resetter.command = [Paths.bin, "apps-theme", "--reset", v];
         resetter.running = true;
     }
     Process {
         id: resetter
-        onExited: code => root.lastStatus = code === 0 ? ((root.cfg.scheme === "kde" ? "KDE" : "GNOME") + " defaults · " + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP")) : "Reset failed (exit " + code + ")"
+        onExited: code => root.lastStatus = code === 0 ? ((root.cfg.scheme === "kde" ? "KDE" : "GNOME") + I18n.tr(" defaults · ") + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP")) : I18n.tr("Reset failed (exit ") + code + ")"
         stdout: StdioCollector {
             onStreamFinished: if (text.trim()) console.log("[AppTheming]", text.trim())
         }
@@ -129,7 +129,7 @@ Singleton {
     Process {
         id: proc
         onExited: code => {
-            root.lastStatus = code === 0 ? "Applied " + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP") : "Failed (exit " + code + ")";
+            root.lastStatus = code === 0 ? I18n.tr("Applied ") + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP") : I18n.tr("Failed (exit ") + code + ")";
         }
         stdout: StdioCollector {
             onStreamFinished: if (text.trim()) console.log("[AppTheming]", text.trim())

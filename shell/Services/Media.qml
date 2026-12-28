@@ -42,7 +42,7 @@ Singleton {
     // something to show: a player with a track (an open but empty player doesn't count)
     readonly property bool active: player !== null && ((player.trackTitle ?? "") !== "" || player.isPlaying)
     readonly property bool playing: player?.isPlaying ?? false
-    readonly property string title: player?.trackTitle || "No media"
+    readonly property string title: player?.trackTitle || I18n.tr("No media")
     readonly property string artist: player?.trackArtist || player?.identity || ""
     readonly property string art: player?.trackArtUrl ?? ""
     readonly property real length: player?.length ?? 0

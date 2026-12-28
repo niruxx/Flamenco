@@ -184,7 +184,7 @@ CompactPage {
         SettingRow {
             visible: !Users.isAdmin
             title: I18n.tr("Only administrators can change other accounts")
-            subtitle: I18n.tr("Ask someone in the ") + Users.adminGroup + " group, or change them with sudo"
+            subtitle: I18n.tr("Ask someone in the ") + Users.adminGroup + I18n.tr(" group, or change them with sudo")
             icon: "lock"
         }
         SettingRow {
@@ -276,7 +276,7 @@ CompactPage {
         SettingRow {
             visible: !Users.isAdmin
             title: I18n.tr("Needs an administrator")
-            subtitle: I18n.tr("You aren't in the ") + Users.adminGroup + " group, so the terminal will ask for an administrator's password (sudo may refuse you)"
+            subtitle: I18n.tr("You aren't in the ") + Users.adminGroup + I18n.tr(" group, so the terminal will ask for an administrator's password (sudo may refuse you)")
             icon: "admin_panel_settings"
         }
         SettingRow {
@@ -307,7 +307,7 @@ CompactPage {
         }
         SettingRow {
             title: I18n.tr("Administrator")
-            subtitle: I18n.tr("Can install software and change other accounts (the ") + Users.adminGroup + " group)"
+            subtitle: I18n.tr("Can install software and change other accounts (the ") + Users.adminGroup + I18n.tr(" group)")
             icon: "admin_panel_settings"
             FSwitch { id: newAdmin }
         }

@@ -12,19 +12,24 @@ Singleton {
 
     readonly property var cfg: Settings.data.desktop
     readonly property var catalog: [
-        { type: "clock", name: "Clock", icon: "schedule", about: "The time and date, large" },
-        { type: "weather", name: "Weather", icon: "partly_cloudy_day", about: "Now, and the next few days" },
-        { type: "system", name: "System", icon: "monitoring", about: "Processor, memory and temperature" },
-        { type: "media", name: "Now playing", icon: "music_note", about: "Cover art and controls" },
-        { type: "calendar", name: "Calendar", icon: "calendar_month", about: "This month at a glance" },
-        { type: "note", name: "Note", icon: "sticky_note_2", about: "Type a note right on the desktop" },
-        { type: "events", name: "Up next", icon: "event_upcoming", about: "Coming events from your calendars" },
-        { type: "greeting", name: "Greeting", icon: "waving_hand", about: "Good morning, with your name and the day" },
-        { type: "photo", name: "Photo frame", icon: "photo", about: "A picture, or a slideshow of your wallpapers" },
-        { type: "battery", name: "Battery", icon: "battery_full", about: "Charge, time left and the power profile" },
-        { type: "network", name: "Network", icon: "network_check", about: "Speeds now and the last minutes" },
-        { type: "apps", name: "App shortcuts", icon: "apps", about: "Your pinned apps, a click away" },
-        { type: "visualizer", name: "Visualizer", icon: "graphic_eq", about: "Bars dancing to what's playing" }
+        { type: "clock", name: I18n.tr("Clock"), icon: "schedule", about: I18n.tr("The time and date, large") },
+        { type: "weather", name: I18n.tr("Weather"), icon: "partly_cloudy_day", about: I18n.tr("Now, and the next few days") },
+        { type: "system", name: I18n.tr("System"), icon: "monitoring", about: I18n.tr("Processor, memory and temperature") },
+        { type: "media", name: I18n.tr("Now playing"), icon: "music_note", about: I18n.tr("Cover art and controls") },
+        { type: "calendar", name: I18n.tr("Calendar"), icon: "calendar_month", about: I18n.tr("This month at a glance") },
+        { type: "note", name: I18n.tr("Note"), icon: "sticky_note_2", about: I18n.tr("Type a note right on the desktop") },
+        { type: "events", name: I18n.tr("Up next"), icon: "event_upcoming", about: I18n.tr("Coming events from your calendars") },
+        { type: "greeting", name: I18n.tr("Greeting"), icon: "waving_hand", about: I18n.tr("Good morning, with your name and the day") },
+        { type: "photo", name: I18n.tr("Photo frame"), icon: "photo", about: I18n.tr("A picture, or a slideshow of your wallpapers") },
+        { type: "battery", name: I18n.tr("Battery"), icon: "battery_full", about: I18n.tr("Charge, time left and the power profile") },
+        { type: "network", name: I18n.tr("Network"), icon: "network_check", about: I18n.tr("Speeds now and the last minutes") },
+        { type: "apps", name: I18n.tr("App shortcuts"), icon: "apps", about: I18n.tr("Your pinned apps, a click away") },
+        { type: "visualizer", name: I18n.tr("Visualizer"), icon: "graphic_eq", about: I18n.tr("Bars dancing to what's playing") },
+        { type: "digital", name: I18n.tr("Digital clock"), icon: "timer_10", about: I18n.tr("The time with its seconds, compact") },
+        { type: "now", name: I18n.tr("Weather now"), icon: "thermostat", about: I18n.tr("Only the weather right now") },
+        { type: "graph", name: I18n.tr("System graph"), icon: "show_chart", about: I18n.tr("Processor load and temperature over time") },
+        { type: "player", name: I18n.tr("Compact player"), icon: "album", about: I18n.tr("What's playing, small") },
+        { type: "timer", name: I18n.tr("Timer"), icon: "timer", about: I18n.tr("A countdown to start, pause and extend") }
     ]
 
     function info(type) {

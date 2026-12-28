@@ -15,6 +15,9 @@ loader = importlib.machinery.SourceFileLoader("flamenco_cli", str(ROOT / "bin/fl
 spec = importlib.util.spec_from_loader(loader.name, loader)
 flamenco = importlib.util.module_from_spec(spec)
 loader.exec_module(flamenco)
+# Without the running session's compositor, or its displays would be switched off for real.
+CLEAN = {k: v for k, v in os.environ.items()
+         if k not in (*flamenco.COMPOSITOR_ENV.values(), "XDG_CURRENT_DESKTOP", "WAYLAND_DISPLAY")}
 
 
 class DisplayWakeTests(unittest.TestCase):
@@ -101,7 +104,7 @@ ShellRoot {
     }
 }
 """)
-            env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(root / "config"),
+            env = dict(CLEAN, HOME=tmp, XDG_CONFIG_HOME=str(root / "config"),
                        XDG_CACHE_HOME=str(root / "cache"), XDG_RUNTIME_DIR=tmp,
                        QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                        HYPRLAND_INSTANCE_SIGNATURE="test", FLAMENCO_BIN=str(root / "flamenco"),
@@ -147,12 +150,10 @@ ShellRoot {
     Timer { running: true; interval: 2500; onTriggered: Qt.quit() }
 }
 """)
-            env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(root / "config"),
+            env = dict(CLEAN, HOME=tmp, XDG_CONFIG_HOME=str(root / "config"),
                        XDG_CACHE_HOME=str(root / "cache"), XDG_RUNTIME_DIR=tmp,
                        QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                        PATH=tmp + os.pathsep + os.environ["PATH"])
-            for name in ("HYPRLAND_INSTANCE_SIGNATURE", "NIRI_SOCKET", "WAYLAND_DISPLAY"):
-                env.pop(name, None)
             result = subprocess.run([QS, "-p", str(shell / "shell.qml")], env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, timeout=10)

@@ -40,6 +40,7 @@ Variants {
         exclusionMode: ExclusionMode.Normal
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "flamenco-notifications"
+        WlrLayershell.keyboardFocus: here && Notifs.replying ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         ListView {
             id: list

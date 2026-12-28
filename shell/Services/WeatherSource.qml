@@ -129,7 +129,7 @@ Scope {
     }
 
     function describe(c) {
-        const m = { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Rime fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow", 80: "Showers", 81: "Showers", 82: "Violent showers", 95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm" };
+        const m = { 0: I18n.tr("Clear"), 1: I18n.tr("Mostly clear"), 2: I18n.tr("Partly cloudy"), 3: I18n.tr("Overcast"), 45: I18n.tr("Fog"), 48: I18n.tr("Rime fog"), 51: I18n.tr("Light drizzle"), 53: I18n.tr("Drizzle"), 55: I18n.tr("Heavy drizzle"), 61: I18n.tr("Light rain"), 63: I18n.tr("Rain"), 65: I18n.tr("Heavy rain"), 71: I18n.tr("Light snow"), 73: I18n.tr("Snow"), 75: I18n.tr("Heavy snow"), 80: I18n.tr("Showers"), 81: I18n.tr("Showers"), 82: I18n.tr("Violent showers"), 95: I18n.tr("Thunderstorm"), 96: I18n.tr("Thunderstorm"), 99: I18n.tr("Thunderstorm") };
         return m[c] ?? "—";
     }
 }

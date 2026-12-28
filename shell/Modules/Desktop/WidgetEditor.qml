@@ -12,7 +12,7 @@ import qs.Widgets
 // placed ones can be dragged, resized (S / M / L) and removed. Everything is
 // in this one layer, so dragging from the sidebar onto the desktop just works.
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("widgets")
 
     PanelWindow {
         id: ed

@@ -127,9 +127,9 @@ ColumnLayout {
         SettingRow {
             title: root.st.greeterInstalled ? (root.greeterInUse ? I18n.tr("Flamenco Greeter is your login screen") : I18n.tr("Flamenco Greeter is installed")) : I18n.tr("Flamenco Greeter isn't installed")
             subtitle: !root.loaded ? I18n.tr("Checking…")
-                : !root.st.greeterInstalled ? "A login screen for greetd that looks like the shell. You can set it up here now and install it later (github.com/niruxx/flamenco-greeter)."
-                : root.greeterInUse ? "Changes here show on the login screen after you click Apply."
-                : "greetd isn't using it yet: pick it as the greeter in the greetd section below."
+                : !root.st.greeterInstalled ? I18n.tr("A login screen for greetd that looks like the shell. You can set it up here now and install it later (github.com/niruxx/flamenco-greeter).")
+                : root.greeterInUse ? I18n.tr("Changes here show on the login screen after you click Apply.")
+                : I18n.tr("greetd isn't using it yet: pick it as the greeter in the greetd section below.")
             icon: root.greeterInUse ? "check_circle" : "login"
         }
 
@@ -170,7 +170,7 @@ ColumnLayout {
         TextRow {
             visible: root.g.wallpaperMode === "color"
             title: I18n.tr("Background color")
-            subtitle: "#rrggbb · empty uses the palette's background"
+            subtitle: I18n.tr("#rrggbb · empty uses the palette's background")
             icon: "format_color_fill"
             target: root.g
             key: "color"
@@ -236,8 +236,8 @@ ColumnLayout {
         SwitchRow {
             title: I18n.tr("Fingerprint login")
             subtitle: !Fingerprint.enrolled ? I18n.tr("Enroll a finger in the Fingerprint tab first.")
-                : root.st.fingerprintPam ? "greetd's PAM setup asks fprintd, so the greeter can show a fingerprint prompt. Your keyring still needs your password the first time."
-                : "greetd doesn't ask for fingerprints yet. Add this as the first auth line of /etc/pam.d/greetd: auth sufficient pam_fprintd.so"
+                : root.st.fingerprintPam ? I18n.tr("greetd's PAM setup asks fprintd, so the greeter can show a fingerprint prompt. Your keyring still needs your password the first time.")
+                : I18n.tr("greetd doesn't ask for fingerprints yet. Add this as the first auth line of /etc/pam.d/greetd: auth sufficient pam_fprintd.so")
             icon: "fingerprint"
             target: root.g
             key: "fingerprint"
@@ -257,7 +257,7 @@ ColumnLayout {
         SettingRow {
             title: I18n.tr("Apply to the login screen")
             subtitle: (root.st.applied?.generator ? I18n.tr("Last applied by ") + root.st.applied.generator + ". " : "")
-                + "Writes " + (root.st.appliedDir || "/var/cache/flamenco-greeter") + " in a terminal (asks for your password). Your avatar, wallpaper, palette and clock format go along."
+                + I18n.tr("Writes ") + (root.st.appliedDir || "/var/cache/flamenco-greeter") + I18n.tr(" in a terminal (asks for your password). Your avatar, wallpaper, palette and clock format go along.")
             icon: "publish"
             FButton {
                 text: I18n.tr("Apply")
@@ -270,16 +270,17 @@ ColumnLayout {
 
     // ── greetd ──
     Group {
+        advanced: true
         title: "greetd"
 
         SettingRow {
             title: !root.loaded ? I18n.tr("Checking greetd…")
-                : !root.st.greetdInstalled ? "greetd isn't installed"
-                : root.st.greetdEnabled ? "greetd starts at boot"
-                : "greetd is installed but doesn't start at boot"
+                : !root.st.greetdInstalled ? I18n.tr("greetd isn't installed")
+                : root.st.greetdEnabled ? I18n.tr("greetd starts at boot")
+                : I18n.tr("greetd is installed but doesn't start at boot")
             subtitle: !root.loaded ? ""
-                : (root.st.displayManager ? "Login manager at boot: " + root.st.displayManager + ". " : "No login manager starts at boot. ")
-                + (root.cfg.error ? root.cfg.error : root.cfg.exists ? "Config: " + root.cfg.path : "No config yet at " + (root.cfg.path || "/etc/greetd/config.toml"))
+                : (root.st.displayManager ? I18n.tr("Login manager at boot: ") + root.st.displayManager + ". " : I18n.tr("No login manager starts at boot. "))
+                + (root.cfg.error ? root.cfg.error : root.cfg.exists ? I18n.tr("Config: ") + root.cfg.path : I18n.tr("No config yet at ") + (root.cfg.path || "/etc/greetd/config.toml"))
             icon: root.st.greetdEnabled ? "check_circle" : "info"
             Row {
                 spacing: 8
@@ -287,7 +288,7 @@ ColumnLayout {
                     visible: root.loaded && !root.st.greetdInstalled
                     text: I18n.tr("Install greetd")
                     variant: "tonal"
-                    onClicked: Quickshell.execDetached(Paths.termHold("sudo pacman -S --needed greetd"))
+                    onClicked: Paths.start(Paths.termHold("sudo pacman -S --needed greetd"))
                 }
                 FIconButton {
                     icon: "refresh"
@@ -335,7 +336,7 @@ ColumnLayout {
         TextRow {
             visible: root.st.greetdInstalled ?? false
             title: I18n.tr("Greeter user")
-            subtitle: "greetd's package creates \"greeter\""
+            subtitle: I18n.tr("greetd's package creates \"greeter\"")
             icon: "person"
             target: draft
             key: "user"
@@ -384,7 +385,7 @@ ColumnLayout {
         SettingRow {
             visible: root.st.greetdInstalled ?? false
             title: I18n.tr("Apply greetd settings")
-            subtitle: I18n.tr("Writes ") + (root.cfg.path || "/etc/greetd/config.toml") + " in a terminal and keeps a backup. Refused if the greeter isn't installed, so you can't end up without a login screen."
+            subtitle: I18n.tr("Writes ") + (root.cfg.path || "/etc/greetd/config.toml") + I18n.tr(" in a terminal and keeps a backup. Refused if the greeter isn't installed, so you can't end up without a login screen.")
             icon: "publish"
             Row {
                 spacing: 8
@@ -405,7 +406,7 @@ ColumnLayout {
         SettingRow {
             visible: (root.st.greetdInstalled ?? false) && !root.st.greetdEnabled
             title: I18n.tr("Use greetd at boot")
-            subtitle: I18n.tr("Replaces ") + (root.st.displayManager || "your current login manager") + " from the next boot. Apply a greeter above first. To go back: sudo systemctl enable --force " + (root.st.displayManager || "sddm")
+            subtitle: I18n.tr("Replaces ") + (root.st.displayManager || I18n.tr("your current login manager")) + I18n.tr(" from the next boot. Apply a greeter above first. To go back: sudo systemctl enable --force ") + (root.st.displayManager || "sddm")
             icon: "power_settings_new"
             FButton {
                 text: I18n.tr("Enable greetd")

@@ -15,14 +15,14 @@ Rectangle {
     readonly property var r: rule
     readonly property string summary: {
         const s = [];
-        if (r.popup === "never") s.push("no pop-ups");
-        if (r.popup === "always") s.push("pop up even in Do Not Disturb");
-        if (r.sound === false) s.push("silent");
-        if (r.urgency && r.urgency !== "default") s.push(r.urgency + " urgency");
+        if (r.popup === "never") s.push(I18n.tr("no pop-ups"));
+        if (r.popup === "always") s.push(I18n.tr("pop up even in Do Not Disturb"));
+        if (r.sound === false) s.push(I18n.tr("silent"));
+        if (r.urgency && r.urgency !== "default") s.push(({ low: I18n.tr("low urgency"), normal: I18n.tr("normal urgency"), critical: I18n.tr("critical urgency") })[r.urgency] ?? r.urgency);
         if (r.timeout > 0) s.push(r.timeout + " s");
-        if (r.timeout < 0) s.push("stays until dismissed");
-        if (r.history === false) s.push("not kept in history");
-        return s.length ? s.join(" · ") : "As usual (nothing changed yet)";
+        if (r.timeout < 0) s.push(I18n.tr("stays until dismissed"));
+        if (r.history === false) s.push(I18n.tr("not kept in history"));
+        return s.length ? s.join(" · ") : I18n.tr("As usual (nothing changed yet)");
     }
 
     function set(k, v) {
@@ -60,7 +60,7 @@ Rectangle {
                 spacing: 0
                 FText {
                     Layout.fillWidth: true
-                    text: (root.r.app || "Pick an app") + (root.r.contains ? " · text has “" + root.r.contains + "”" : "")
+                    text: (root.r.app || I18n.tr("Pick an app")) + (root.r.contains ? I18n.tr(" · text has “") + root.r.contains + "”" : "")
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }

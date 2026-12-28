@@ -198,7 +198,7 @@ Item {
                                     spacing: 6
                                     FText { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Daily limit:"); dim: true; font.pixelSize: Theme.fsSm }
                                     Repeater {
-                                        model: [{ m: 0, l: "None" }, { m: 30, l: "30m" }, { m: 60, l: "1h" }, { m: 120, l: "2h" }, { m: 240, l: "4h" }]
+                                        model: [{ m: 0, l: I18n.tr("None") }, { m: 30, l: "30m" }, { m: 60, l: "1h" }, { m: 120, l: "2h" }, { m: 240, l: "4h" }]
                                         FButton {
                                             required property var modelData
                                             text: modelData.l

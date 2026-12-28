@@ -54,7 +54,15 @@ Item {
                 to: 0
                 duration: 1150
                 loops: Animation.Infinite
-                running: root.animateWave
+                running: root.animateWave && root.motionArea !== "bar"
+            }
+            // the bar is always on screen: under a pixel at a time, 20 times a second,
+            // instead of redrawing it with every refresh of the monitor
+            Timer {
+                interval: 50
+                repeat: true
+                running: root.animateWave && root.motionArea === "bar"
+                onTriggered: wave.x = (wave.x + root.period * (1 + interval / 1150)) % root.period - root.period
             }
             onPaint: {
                 const ctx = getContext("2d");

@@ -13,9 +13,9 @@ Row {
             "Comma": ",", "Period": ".", "Slash": "/", "BackSlash": "\\", "Minus": "-", "Equal": "=",
             "BracketLeft": "[", "BracketRight": "]", "Semicolon": ";", "Apostrophe": "'", "Grave": "`",
             "Return": "Enter", "Escape": "Esc", "Page_Up": "PgUp", "Page_Down": "PgDn", "BackSpace": "⌫",
-            "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "Space": "Space",
-            "XF86AudioRaiseVolume": "Vol+", "XF86AudioLowerVolume": "Vol−", "XF86AudioMute": "Mute",
-            "XF86AudioMicMute": "Mic mute", "XF86AudioPlay": "Play", "XF86AudioNext": "Next", "XF86AudioPrev": "Prev",
+            "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "Space": I18n.tr("Space"),
+            "XF86AudioRaiseVolume": "Vol+", "XF86AudioLowerVolume": "Vol−", "XF86AudioMute": I18n.tr("Mute"),
+            "XF86AudioMicMute": I18n.tr("Mic mute"), "XF86AudioPlay": I18n.tr("Play"), "XF86AudioNext": I18n.tr("Next"), "XF86AudioPrev": I18n.tr("Prev"),
             "XF86MonBrightnessUp": "Bright+", "XF86MonBrightnessDown": "Bright−"
         })
 

@@ -45,7 +45,7 @@ DetailPage {
         RowLayout {
             spacing: 10
             FIcon { icon: Power.icon; rotation: 90; fill: 1; color: Power.charging ? Theme.success : Theme.text }
-            FText { text: Power.percent + "%" + (Power.charging ? " · charging" : "") + (Power.timeLeft ? " · " + Power.timeLeft : "") }
+            FText { text: Power.percent + "%" + (Power.charging ? I18n.tr(" · charging") : "") + (Power.timeLeft ? " · " + Power.timeLeft : "") }
         }
     }
 }

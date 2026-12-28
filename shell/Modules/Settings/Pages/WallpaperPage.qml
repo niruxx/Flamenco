@@ -30,6 +30,14 @@ CompactPage {
             options: [{ value: "cardpaper", label: "CardPaper" }, { value: "stacked", label: I18n.tr("Stacked") },
                 { value: "carousel", label: I18n.tr("Carousel"), icon: "view_carousel" }, { value: "grid", label: I18n.tr("Grid"), icon: "grid_view" }]
         }
+        DropdownRow {
+            visible: page.w.picker === "grid"
+            title: I18n.tr("Placement")
+            icon: "align_horizontal_center"
+            target: Settings.data.control
+            key: "wallpaperPlacement"
+            options: [{ value: "bar", label: I18n.tr("By the bar") }, { value: "center", label: I18n.tr("Screen center") }, { value: "bottom", label: I18n.tr("Bottom center") }]
+        }
         SettingRow {
             title: I18n.tr("Open the switcher")
             icon: "wallpaper"
@@ -48,7 +56,7 @@ CompactPage {
         pane: "switcher"
         SettingRow {
             title: I18n.tr("Folder")
-            subtitle: Wallpapers.status === "missing" ? I18n.tr("Folder not found") : Wallpapers.scanning ? I18n.tr("Scanning…") : Wallpapers.files.length + " wallpapers (including subfolders)" + (Wallpapers.liveCount ? ", " + Wallpapers.liveCount + " live" : "")
+            subtitle: Wallpapers.status === "missing" ? I18n.tr("Folder not found") : Wallpapers.scanning ? I18n.tr("Scanning…") : Wallpapers.files.length + I18n.tr(" wallpapers (including subfolders)") + (Wallpapers.liveCount ? ", " + Wallpapers.liveCount + I18n.tr(" live") : "")
             icon: "folder"
             FFolderField {
                 width: 400
@@ -87,7 +95,7 @@ CompactPage {
                 onClicked: Wallpapers.random()
             }
         }
-        SliderRow { title: I18n.tr("Transition duration"); icon: "timer"; target: page.w; key: "duration"; from: 200; to: 3000; stepSize: 50; suffix: "ms" }
+        SliderRow { advanced: true; title: I18n.tr("Transition duration"); icon: "timer"; target: page.w; key: "duration"; from: 200; to: 3000; stepSize: 50; suffix: "ms" }
         ChoiceRow {
             title: I18n.tr("Fill")
             subtitle: ({ crop: I18n.tr("Fills the screen, trimming the edges"), fit: I18n.tr("The whole picture, with bars"), stretch: I18n.tr("Fills the screen, out of proportion"), center: I18n.tr("Its own size, in the middle"), tile: I18n.tr("Its own size, repeated") })[page.w.fillMode || "crop"]
@@ -101,7 +109,7 @@ CompactPage {
         SliderRow { visible: page.w.cycle; title: I18n.tr("Every"); icon: "schedule"; target: page.w; key: "cycleMinutes"; from: 1; to: 240; stepSize: 1; suffix: " min" }
         SwitchRow {
             title: I18n.tr("Favorites only")
-            subtitle: (page.w.favorites || []).length ? I18n.tr("Shuffle and changing automatically pick from your ") + page.w.favorites.length + " favorites" : I18n.tr("Star wallpapers in the switcher (☆) to make favorites")
+            subtitle: (page.w.favorites || []).length ? I18n.tr("Shuffle and changing automatically pick from your ") + page.w.favorites.length + I18n.tr(" favorites") : I18n.tr("Star wallpapers in the switcher (☆) to make favorites")
             icon: "star"
             target: page.w
             key: "cycleFavorites"
@@ -141,7 +149,7 @@ CompactPage {
                 required property var modelData
                 readonly property string path: page.w[modelData.key] || page.w.current
                 title: modelData.label
-                subtitle: (page.w[modelData.key] ? Paths.fileName(page.w[modelData.key]) : I18n.tr("Not chosen: the main wallpaper")) + (Theme.dark === (modelData.key === "dark") ? " (now)" : "")
+                subtitle: (page.w[modelData.key] ? Paths.fileName(page.w[modelData.key]) : I18n.tr("Not chosen: the main wallpaper")) + (Theme.dark === (modelData.key === "dark") ? I18n.tr(" (now)") : "")
                 icon: modelData.icon
                 Row {
                     spacing: 8
@@ -191,7 +199,7 @@ CompactPage {
                 required property var modelData
                 readonly property bool own: !!(page.w.screens || {})[modelData.name]
                 title: modelData.name + (modelData.model ? " · " + modelData.model : "")
-                subtitle: (own ? Paths.fileName(Wallpapers.forScreen(modelData.name)) : I18n.tr("The main wallpaper")) + (modelData.name === Wallpapers.primary ? " (first screen)" : "")
+                subtitle: (own ? Paths.fileName(Wallpapers.forScreen(modelData.name)) : I18n.tr("The main wallpaper")) + (modelData.name === Wallpapers.primary ? I18n.tr(" (first screen)") : "")
                 icon: "wallpaper"
                 Row {
                     spacing: 8
@@ -257,7 +265,7 @@ CompactPage {
 
     Group {
         pane: "library"
-        title: page.w.perScreen ? I18n.tr("Library · ") + (page.target ? "for " + page.target : "for every screen") : I18n.tr("Library")
+        title: page.w.perScreen ? I18n.tr("Library · ") + (page.target ? I18n.tr("for ") + page.target : I18n.tr("for every screen")) : I18n.tr("Library")
         SettingRow {
             visible: page.w.perScreen
             title: I18n.tr("Click a wallpaper to set it for")

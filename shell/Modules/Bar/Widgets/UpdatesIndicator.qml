@@ -69,7 +69,7 @@ BarChip {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    FText { Layout.fillWidth: true; text: Updates.count + (Updates.count === 1 ? " update" : " updates"); font.weight: Font.Bold }
+                    FText { Layout.fillWidth: true; text: Updates.count + (Updates.count === 1 ? I18n.tr(" update") : I18n.tr(" updates")); font.weight: Font.Bold }
                     FIconButton { icon: Updates.checking ? "progress_activity" : "refresh"; size: 28; iconSize: 16; onClicked: Updates.check() }
                 }
                 FScroll {
@@ -104,7 +104,7 @@ BarChip {
                 }
                 FText {
                     Layout.fillWidth: true
-                    text: I18n.tr("Runs ") + (Updates.upgrade || "sudo pacman -Syu") + " in a terminal"
+                    text: I18n.tr("Runs ") + (Updates.upgrade || "sudo pacman -Syu") + I18n.tr(" in a terminal")
                     dim: true
                     font.pixelSize: Theme.fsXs
                     wrapMode: Text.Wrap

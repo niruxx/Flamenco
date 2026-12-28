@@ -15,7 +15,7 @@ Singleton {
     property bool setupOpen: false
     property string settingsPage: "appearance"
     property bool whatsNew: false
-    property bool tasks: false                // the task manager (Modules/Extras/TaskManager)
+    property string performanceTab: "overview" // the performance panel: overview | processes
     property string browserUrl: ""            // a link waiting for "which browser?" (Modules/Extras/BrowserPicker)
     property string qr: ""                    // the QR window: "@wifi", or text (Modules/Extras/QrPanel)             // the "What's new" window (Modules/Extras/WhatsNew)
     // Settings search: the row or section to scroll to and flash on the page
@@ -23,7 +23,17 @@ Singleton {
     property string settingsFind: ""
     property int findSeq: 0
 
+    // Settings shows its fine-tuning too: always (the switch at the end of a page), or
+    // while looking at something that was searched for
+    property bool advancedOnce: false
+    readonly property bool advanced: Settings.data.general.advancedSettings || advancedOnce
+    function setAdvanced(on) {
+        advancedOnce = false;
+        Settings.data.general.advancedSettings = on;
+    }
+
     function findSetting(page, title) {
+        advancedOnce = true;
         settingsPage = page;
         settingsFind = title;
         findSeq++;
@@ -48,6 +58,7 @@ Singleton {
     function editWidgets(s) {
         close();
         screen = targetScreen(s);
+        build("widgets", screen);
         widgetsEdit = true;
     }
 
@@ -61,6 +72,44 @@ Singleton {
     // center along the bar, so a panel opens on the same side as its widget.
     property string side: ""
     property real anchor: -1
+
+    // the bar keeps its space on its edge (Modules/Frame leaves drawing that side to it)
+    readonly property bool barHolds: Settings.data.bar.position !== "free"
+        && ((Settings.data.bar.hide || "never") === "never" && !barHidden || Settings.data.bar.hideKeepSpace)
+
+    // The notch bar style: where each screen's notches are, along the bar in screen
+    // pixels ({ name: [{ side, from, to, atStart, atEnd }] }), and the card of the panel
+    // hanging from one, which the bar widens that notch to (Widgets/OverlayPanel).
+    property var notches: ({})
+    property Item neck: null
+    property string neckScreen: ""
+    // the panel dimming the screen; its window stops at the bar, which dims the gaps between notches
+    property var veil: null
+
+    function setNotches(name, spans) {
+        const all = Object.assign({}, notches);
+        all[name] = spans;
+        notches = all;
+    }
+
+    // Panels are built on a screen the first time they open there, and kept after. Building
+    // all of them on every monitor up front took most of the shell's memory.
+    property var built: ({})                  // panel name → [screen names]
+    function screensFor(name) {
+        const on = built[name] ?? [];
+        return Quickshell.screens.filter(s => on.includes(s.name));
+    }
+    function build(name, s) {
+        const on = built[name] ?? [];
+        if (name && !on.includes(s))
+            built = Object.assign({}, built, { [name]: on.concat([s]) });
+    }
+
+    // a panel was opened, or asked for again from another widget while open: it moves there
+    signal placed
+
+    // the calendar and the notifications share the clock's panel
+    readonly property string calendarPanel: "today"
 
     function noteOrigin(from) {
         side = "";
@@ -78,15 +127,14 @@ Singleton {
     }
 
     function open(name, s, from) {
-        // Keep existing calendar IPC commands and bindings working.
-        if (name === "calendar") {
-            name = "control";
-            controlDetail = "calendar";
-        }
+        if (name === "calendar")
+            name = calendarPanel;
         widgetsEdit = false;
         noteOrigin(from);
         screen = targetScreen(s);
+        build(name, screen);
         current = name;
+        placed();
     }
 
     function close() {
@@ -94,10 +142,8 @@ Singleton {
     }
 
     function toggle(name, s, from) {
-        if (name === "calendar") {
-            openControl("calendar", s, from);
-            return;
-        }
+        if (name === "calendar")
+            name = calendarPanel;
         const sc = targetScreen(s);
         if (current === name && screen === sc) {
             close();
@@ -106,6 +152,27 @@ Singleton {
                 controlDetail = "";
             open(name, sc, from);
         }
+    }
+
+    // from one panel to another, in the same place
+    function swap(name) {
+        if (name === "calendar")
+            name = calendarPanel;
+        build(name, screen);
+        current = name;
+        placed();
+    }
+
+    // the performance panel on its process list (what was the task manager)
+    function openTasks(s, from) {
+        performanceTab = "processes";
+        open("performance", s, from);
+    }
+    function toggleTasks(s, from) {
+        if (current === "performance" && performanceTab === "processes")
+            close();
+        else
+            openTasks(s, from);
     }
 
     // Keep bar, dock and edge shortcuts pointed at the same Quick Settings pages.
@@ -121,6 +188,11 @@ Singleton {
     // Open the control center straight on a sub page (or toggle it shut if
     // that exact page is already showing).
     function openControl(detail, s, from) {
+        // the calendar and the system have panels of their own
+        if (detail === "calendar" || detail === "system") {
+            toggle(detail === "system" ? "performance" : detail, s, from);
+            return;
+        }
         const sc = targetScreen(s);
         if (current === "control" && screen === sc && controlDetail === detail) {
             close();
@@ -128,6 +200,13 @@ Singleton {
         }
         controlDetail = detail;
         open("control", sc, from);
+    }
+
+    // Settings → Application Menu, on this app
+    property string launcherToEdit: ""
+    function editLauncher(id) {
+        launcherToEdit = id;
+        openSettings("app-menu");
     }
 
     function openSettings(page) {

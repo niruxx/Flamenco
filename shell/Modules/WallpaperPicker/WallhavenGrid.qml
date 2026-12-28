@@ -64,7 +64,7 @@ ColumnLayout {
                 return;
             loading = false;
             if (xhr.status !== 200) {
-                error = xhr.status === 429 ? "Wallhaven is busy; try again in a minute" : "Couldn't reach Wallhaven" + (xhr.status ? " (" + xhr.status + ")" : "");
+                error = xhr.status === 429 ? I18n.tr("Wallhaven is busy; try again in a minute") : I18n.tr("Couldn't reach Wallhaven") + (xhr.status ? " (" + xhr.status + ")" : "");
                 return;
             }
             try {
@@ -72,7 +72,7 @@ ColumnLayout {
                 results = (more ? results : []).concat(d.data ?? []);
                 lastPage = d.meta?.last_page ?? 1;
             } catch (e) {
-                error = "Unexpected answer from Wallhaven";
+                error = I18n.tr("Unexpected answer from Wallhaven");
             }
         };
         xhr.open("GET", url);
@@ -150,7 +150,7 @@ ColumnLayout {
         FText {
             anchors.centerIn: parent
             visible: grid.count === 0
-            text: root.loading ? I18n.tr("Searching…") : root.error || "Nothing found"
+            text: root.loading ? I18n.tr("Searching…") : root.error || I18n.tr("Nothing found")
             color: root.error ? Theme.error : Theme.textDim
         }
 
@@ -212,7 +212,7 @@ ColumnLayout {
         onExited: code => {
             root.busy = "";
             if (code !== 0) {
-                root.error = (dlerr.text.trim().split("\n").pop() || "Download security check failed").replace(/^flamenco: /, "");
+                root.error = (dlerr.text.trim().split("\n").pop() || I18n.tr("Download security check failed")).replace(/^flamenco: /, "");
                 return;
             }
             if (dl.phase === "commit") {

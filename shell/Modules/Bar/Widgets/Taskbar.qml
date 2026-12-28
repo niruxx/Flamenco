@@ -58,9 +58,8 @@ BarFlow {
             property int cycle: 0
             highlighted: focusedWin !== null || (menu.visible && menu.appId === modelData)
             padding: root.titles ? 10 : 7
-            radius: Settings.data.appearance.layoutPreset === "classic" ? Math.round(3 * Theme.scale) : Theme.buttonRadius(width, height)
-            border.width: Settings.data.appearance.layoutPreset === "classic" ? 1 : 0
-            border.color: highlighted ? Theme.accent : Theme.border
+            // with titles, each window's button shows its width; the one in front stands out
+            color: highlighted ? Theme.alpha(Theme.accent, root.titles ? 0.22 : 0.18) : root.titles ? Theme.alpha(Theme.text, 0.05) : "transparent"
 
             HoverHandler {
                 id: hover
@@ -126,7 +125,7 @@ BarFlow {
                 anchors.horizontalCenter: Theme.barVertical ? undefined : parent.horizontalCenter
                 anchors.left: Theme.barVertical ? parent.left : undefined
                 anchors.verticalCenter: Theme.barVertical ? parent.verticalCenter : undefined
-                width: Theme.barVertical ? 3 : (chip.focusedWin ? 14 : 5)
+                width: Theme.barVertical ? 3 : (chip.focusedWin ? (root.titles ? 24 : 14) : 5)
                 height: Theme.barVertical ? (chip.focusedWin ? 14 : 5) : 3
                 radius: 1.5
                 color: chip.focusedWin ? Theme.accent : Theme.textDim

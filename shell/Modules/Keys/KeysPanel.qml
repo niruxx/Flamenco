@@ -9,7 +9,7 @@ import qs.Widgets
 // Keyboard cheat sheet: every binding in the compositor config, named and
 // grouped (`flamenco keys`). Type to filter.
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("keys")
 
     OverlayPanel {
         id: panel
@@ -21,6 +21,7 @@ Variants {
         property var keys: []
         property string filter: ""
         readonly property var order: ["Flamenco", "Apps", "Windows & columns", "Workspaces", "Monitors", "Screenshots", "Media & hardware", "Session", "Other"]
+        readonly property var groupNames: ({ "Apps": I18n.tr("Apps"), "Windows & columns": I18n.tr("Windows & columns"), "Workspaces": I18n.tr("Workspaces"), "Monitors": I18n.tr("Monitors"), "Screenshots": I18n.tr("Screenshots"), "Media & hardware": I18n.tr("Media & hardware"), "Session": I18n.tr("Session"), "Other": I18n.tr("Other") })
         readonly property var groups: {
             const f = filter.trim().toLowerCase();
             const out = [];
@@ -45,7 +46,7 @@ Variants {
             stdout: StdioCollector {
                 onStreamFinished: {
                     try {
-                        panel.keys = JSON.parse(text);
+                        panel.keys = JSON.parse(text).map(k => Object.assign(k, { title: KeyTitles.of(k.title) }));
                     } catch (e) {}
                 }
             }
@@ -103,7 +104,7 @@ Variants {
                         spacing: 6
 
                         FText {
-                            text: grp.modelData.name.toUpperCase()
+                            text: (panel.groupNames[grp.modelData.name] ?? grp.modelData.name).toUpperCase()
                             color: Theme.accent
                             font.pixelSize: Theme.fsXs
                             font.weight: Font.Bold

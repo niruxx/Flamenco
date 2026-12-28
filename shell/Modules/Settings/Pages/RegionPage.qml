@@ -34,7 +34,7 @@ CompactPage {
         return name + " · " + loc;
     }
     function run(args, done) {
-        status = "Asking for your password…";
+        status = I18n.tr("Asking for your password…");
         runner.createObject(page, { command: [Paths.bin, "region"].concat(args), done: done }).running = true;
     }
 
@@ -56,7 +56,7 @@ CompactPage {
             property string done
             stderr: StdioCollector { id: rerr }
             onExited: code => {
-                page.status = code === 0 ? rp.done : (rerr.text.trim().split("\n").pop() || "It didn't work").replace(/^flamenco: /, "");
+                page.status = code === 0 ? rp.done : (rerr.text.trim().split("\n").pop() || I18n.tr("It didn't work")).replace(/^flamenco: /, "");
                 page.refresh();
                 rp.destroy();
             }
@@ -68,12 +68,12 @@ CompactPage {
         title: I18n.tr("Language")
         DropdownRow {
             title: I18n.tr("Language")
-            subtitle: page.state.lang ? I18n.tr("Now: ") + page.label(page.state.lang) + ". Apps change after you log in again" : I18n.tr("Reading the system's language…")
+            subtitle: page.state.lang ? I18n.tr("Now: ") + page.label(page.state.lang) + I18n.tr(". Apps change after you log in again") : I18n.tr("Reading the system's language…")
             icon: "language"
             options: page.state.available.map(l => ({ value: l, label: page.label(l) }))
             target: page.state
             key: "lang"
-            onEdited: page.run(["set", page.state.lang, page.state.formats || ""], "Language set: log out and in again for apps to follow")
+            onEdited: page.run(["set", page.state.lang, page.state.formats || ""], I18n.tr("Language set: log out and in again for apps to follow"))
         }
         DropdownRow {
             title: I18n.tr("Formats")
@@ -82,7 +82,7 @@ CompactPage {
             options: [{ value: "", label: I18n.tr("Same as the language") }].concat(page.state.available.map(l => ({ value: l, label: page.label(l) })))
             target: page.state
             key: "formats"
-            onEdited: page.run(["set", page.state.lang || "en_US.UTF-8", page.state.formats || ""], "Formats set: log out and in again for apps to follow")
+            onEdited: page.run(["set", page.state.lang || "en_US.UTF-8", page.state.formats || ""], I18n.tr("Formats set: log out and in again for apps to follow"))
         }
         SettingRow {
             title: I18n.tr("Add a language")
@@ -93,7 +93,7 @@ CompactPage {
                 implicitWidth: 260
                 placeholder: I18n.tr("Choose…")
                 options: page.state.installable.map(l => ({ value: l, label: page.label(l) }))
-                onSelected: v => page.run(["enable", v], page.label(v) + " is set up: choose it above")
+                onSelected: v => page.run(["enable", v], page.label(v) + I18n.tr(" is set up: choose it above"))
             }
         }
         FText {

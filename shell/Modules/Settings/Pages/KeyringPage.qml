@@ -75,7 +75,7 @@ CompactPage {
                 Layout.fillWidth: true
                 spacing: 0
                 FText {
-                    text: !page.loaded ? I18n.tr("Checking…") : page.st.owner.process ? (page.current ? page.current.label : page.st.owner.process) + " is answering apps" : I18n.tr("No keyring is running right now")
+                    text: !page.loaded ? I18n.tr("Checking…") : page.st.owner.process ? (page.current ? page.current.label : page.st.owner.process) + I18n.tr(" is answering apps") : I18n.tr("No keyring is running right now")
                     font.pixelSize: Theme.fsLg
                     font.weight: Font.Bold
                 }
@@ -107,8 +107,8 @@ CompactPage {
                 id: kr
                 required property var modelData
                 readonly property bool chosen: page.st.chosen === modelData.value
-                title: modelData.label + (chosen ? "  ✓ selected" : "")
-                subtitle: modelData.note + (modelData.installed ? "" : " Not installed (" + modelData.package + ").")
+                title: modelData.label + (chosen ? I18n.tr("  ✓ selected") : "")
+                subtitle: modelData.note + (modelData.installed ? "" : I18n.tr(" Not installed (") + modelData.package + ").")
                 icon: chosen ? "radio_button_checked" : "radio_button_unchecked"
                 Row {
                     spacing: 6
@@ -116,7 +116,7 @@ CompactPage {
                         visible: !kr.modelData.installed
                         text: I18n.tr("Install")
                         variant: "tonal"
-                        onClicked: Quickshell.execDetached(Paths.termHold("sudo pacman -S --needed " + kr.modelData.package + (kr.modelData.managerPackage && kr.modelData.managerPackage !== kr.modelData.package ? " " + kr.modelData.managerPackage : "")))
+                        onClicked: Paths.start(Paths.termHold("sudo pacman -S --needed " + kr.modelData.package + (kr.modelData.managerPackage && kr.modelData.managerPackage !== kr.modelData.package ? " " + kr.modelData.managerPackage : "")))
                     }
                     FButton {
                         visible: kr.modelData.installed && kr.modelData.managerInstalled

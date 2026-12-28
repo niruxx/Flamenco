@@ -104,7 +104,7 @@ CompactPage {
                     page.gtkUsePortal = d.gtkUsePortal ?? false;
                     page.loaded = true;
                 } catch (e) {
-                    page.status = "Couldn't read the portal setup";
+                    page.status = I18n.tr("Couldn't read the portal setup");
                 }
             }
         }
@@ -303,7 +303,7 @@ CompactPage {
             text: I18n.tr("Diagnose")
             icon: "troubleshoot"
             variant: "text"
-            onClicked: Quickshell.execDetached(Paths.termHold(Paths.shellQuote(Paths.bin) + " portals diagnose"))
+            onClicked: Paths.start(Paths.termHold(Paths.shellQuote(Paths.bin) + " portals diagnose"))
         }
     }
     FText {

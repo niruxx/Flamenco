@@ -6,8 +6,8 @@ import Quickshell.Io
 import qs.Commons
 
 // Live compositor state. On niri: `niri msg --json event-stream`. On Hyprland:
-// its event socket + `hyprctl -j`. On Umbriel, Sway and Mango: `flamenco wm
-// events`. All of them end up in niri's model, so the rest of the shell doesn't
+// its event socket + `hyprctl -j`. On the others (Umbriel, Sway, Scroll, Mango, labwc):
+// `flamenco wm events`. All of them end up in niri's model, so the rest of the shell doesn't
 // care which compositor it runs on.
 Singleton {
     id: root
@@ -15,18 +15,20 @@ Singleton {
     // decided the same way as compositor() in bin/flamenco
     readonly property string compositor: {
         const vars = { hyprland: "HYPRLAND_INSTANCE_SIGNATURE", niri: "NIRI_SOCKET", umbriel: "UMBRIEL_SOCKET",
-            mango: "MANGO_INSTANCE_SIGNATURE", sway: "SWAYSOCK" };
+            mango: "MANGO_INSTANCE_SIGNATURE", scroll: "SCROLLSOCK", sway: "SWAYSOCK", labwc: "LABWC_PID" };
         const named = String(Quickshell.env("XDG_CURRENT_DESKTOP") || "").toLowerCase().split(":").filter(d => d in vars);
         const running = Object.keys(vars).filter(c => !!Quickshell.env(vars[c]));
         return named.find(c => running.includes(c)) ?? running.concat(named)[0] ?? "niri";
     }
-    readonly property string label: ({ hyprland: "Hyprland", umbriel: "Umbriel", mango: "Mango", sway: "Sway" })[compositor] ?? "niri"
+    readonly property string label: ({ hyprland: "Hyprland", umbriel: "Umbriel", mango: "Mango", scroll: "Scroll", sway: "Sway", labwc: "labwc" })[compositor] ?? "niri"
     readonly property bool isNiri: compositor === "niri"
     readonly property bool hyprland: compositor === "hyprland"
     readonly property bool bridged: !isNiri && !hyprland        // through `flamenco wm`
     // what the compositor can do, for the pages and menus that depend on it
-    readonly property bool hasOverview: compositor !== "sway"
-    readonly property bool hasColumns: isNiri || compositor === "umbriel" || compositor === "mango"
+    readonly property bool hasOverview: compositor !== "sway" && compositor !== "labwc"
+    readonly property bool hasColumns: isNiri || ["umbriel", "mango", "scroll"].includes(compositor)
+    // labwc lets other programs focus, close and maximize windows, but not move or resize them
+    readonly property bool canPlace: compositor !== "labwc"
     readonly property bool ownCorners: isNiri || compositor === "umbriel"
 
     property var workspaces: []          // sorted by output, then idx
@@ -224,7 +226,7 @@ Singleton {
         }
     }
 
-    // ── Umbriel, Sway, Mango ──
+    // ── Umbriel, Sway, Scroll, Mango, labwc ──
     // One long-lived process: state comes out of it as JSON lines, actions go in.
     function patch(line) {
         let d;

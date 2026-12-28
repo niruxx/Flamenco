@@ -88,14 +88,14 @@ Scope {
             if (result === PamResult.Success) {
                 root.granted();
             } else {
-                root.errorText = "Wrong password";
+                root.errorText = I18n.tr("Wrong password");
                 root.buffer = "";
                 root.shakeCount++;
             }
         }
         onError: () => {
             root.authenticating = false;
-            root.errorText = "Authentication error";
+            root.errorText = I18n.tr("Authentication error");
         }
     }
 
@@ -145,7 +145,7 @@ Scope {
             }
             if (messageIsError && !/time/i.test(message)) {
                 root.fpError = true;
-                root.fpText = "Not recognized, try again";
+                root.fpText = I18n.tr("Not recognized, try again");
                 fpClear.restart();
             }
         }

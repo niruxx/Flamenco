@@ -1,23 +1,35 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Services
 import qs.Widgets
 
 // A centered settings page with a prominent title and a
-// line on what it's for, then its groups of rounded rows. (`pageIcon` /
-// `pageTint` are still set by the window, for pages that use them.)
+// line on what it's for, then its groups of rounded rows.
 FScroll {
     id: root
     property bool compactSettings: false
     property string title
     property string subtitle
-    property string pageIcon: ""
-    property color pageTint: Theme.accent
     default property alias body: col.data
 
     readonly property real pageInset: Math.min(Theme.sp5, width / 12)
     readonly property int verticalInset: compactSettings ? Theme.sp4 : Theme.sp6
-    contentHeight: col.implicitHeight + verticalInset * 2
+    contentHeight: col.implicitHeight + verticalInset * 2 + (more.visible ? more.height + col.spacing : 0)
+
+    // which panes have fine-tuning that's hidden until asked for ("": the page itself)
+    property var advancedPanes: []
+    property bool hasAdvanced: advancedPanes.length > 0
+    FButton {
+        id: more
+        visible: root.hasAdvanced
+        x: col.x + (col.width - width) / 2
+        y: col.y + col.height + col.spacing
+        variant: "text"
+        icon: Panels.advanced ? "expand_less" : "tune"
+        text: Panels.advanced ? I18n.tr("Show fewer options") : I18n.tr("Show advanced options")
+        onClicked: Panels.setAdvanced(!Panels.advanced)
+    }
 
     ColumnLayout {
         id: col

@@ -36,7 +36,7 @@ Singleton {
             if (acting) {
                 acting = false;
                 countdown.stop();
-                notify("normal", "Plugged in", "Nothing will happen: the battery is charging", "battery-good-charging");
+                notify("normal", I18n.tr("Plugged in"), I18n.tr("Nothing will happen: the battery is charging"), "battery-good-charging");
             }
             return;
         }
@@ -44,19 +44,19 @@ Singleton {
             saidLow = false;
         if (pct > critical + 2)
             saidCritical = false;
-        const left = Power.timeLeft ? " · about " + Power.timeLeft + " left" : "";
+        const left = Power.timeLeft ? I18n.tr(" · about ") + Power.timeLeft : "";
         if (pct <= critical && !saidCritical) {
             saidCritical = saidLow = true;
-            const then = action === "none" ? "Plug in soon." : "Plug in now: at " + actAt + "% it will " + ({ suspend: "suspend", hibernate: "hibernate", poweroff: "shut down" })[action] + ".";
-            notify("critical", "Battery critically low", pct + "%" + left + ". " + then, "battery-empty");
+            const then = action === "none" ? I18n.tr("Plug in soon.") : I18n.tr("Plug in now: at ") + actAt + I18n.tr("% it will ") + ({ suspend: I18n.tr("suspend"), hibernate: I18n.tr("hibernate"), poweroff: I18n.tr("shut down") })[action] + ".";
+            notify("critical", I18n.tr("Battery critically low"), pct + "%" + left + ". " + then, "battery-empty");
         } else if (pct <= low && !saidLow) {
             saidLow = true;
-            notify("normal", "Battery low", pct + "%" + left + ". Plug in, or turn on Power saver.", "battery-caution");
+            notify("normal", I18n.tr("Battery low"), pct + "%" + left + I18n.tr(". Plug in, or turn on Power saver."), "battery-caution");
         }
         if (action !== "none" && pct <= actAt && !acting) {
             acting = true;
             countdown.restart();
-            notify("critical", "Battery nearly empty", "The computer will " + ({ suspend: "suspend", hibernate: "hibernate", poweroff: "shut down" })[action] + " in a minute unless you plug in", "battery-empty");
+            notify("critical", I18n.tr("Battery nearly empty"), I18n.tr("The computer will ") + ({ suspend: I18n.tr("suspend"), hibernate: I18n.tr("hibernate"), poweroff: I18n.tr("shut down") })[action] + I18n.tr(" in a minute unless you plug in"), "battery-empty");
         }
     }
     onPctChanged: check()
@@ -81,6 +81,6 @@ Singleton {
 
     // for Settings → Power: shows what the warnings look like
     function test() {
-        notify("normal", "Battery low", "This is how the low battery warning looks", "battery-caution");
+        notify("normal", I18n.tr("Battery low"), I18n.tr("This is how the low battery warning looks"), "battery-caution");
     }
 }

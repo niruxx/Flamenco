@@ -12,8 +12,7 @@ BarChip {
     property bool barVisible: SystemStats.gpuBusy >= 0 && barLevel < 2
     highlighted: Panels.current === "performance"
     onClicked: Panels.toggle("performance", screenName, root)
-    Component.onCompleted: SystemStats.gpuUsers++
-    Component.onDestruction: SystemStats.gpuUsers--
+    readonly property StatsUse use: StatsUse { what: "gpuUsers" }
 
     BarFlow {
         spacing: Theme.barVertical ? 0 : 4

@@ -29,7 +29,7 @@ Singleton {
     property int now: 0                     // minutes after midnight, updated each minute
     // light between lightMin and darkMin (wrapping past midnight if needed)
     readonly property string wanted: !on || !valid ? "" : (lightMin < darkMin ? (now >= lightMin && now < darkMin) : (now >= lightMin || now < darkMin)) ? "light" : "dark"
-    readonly property string nextSwitch: !on || !valid ? "" : (wanted === "light" ? "Dark at " + fmt(darkMin) : "Light at " + fmt(lightMin))
+    readonly property string nextSwitch: !on || !valid ? "" : (wanted === "light" ? I18n.tr("Dark at ") + fmt(darkMin) : I18n.tr("Light at ") + fmt(lightMin))
 
     function fmt(m) {
         const two = n => (n < 10 ? "0" : "") + n;

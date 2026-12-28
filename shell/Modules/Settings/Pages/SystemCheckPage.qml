@@ -67,13 +67,13 @@ CompactPage {
                 Layout.fillWidth: true
                 spacing: 0
                 FText {
-                    text: !page.ran ? I18n.tr("Checking…") : page.missingRequired > 0 ? page.missingRequired + " required item(s) need attention" : I18n.tr("Everything required is in place")
+                    text: !page.ran ? I18n.tr("Checking…") : page.missingRequired > 0 ? page.missingRequired + I18n.tr(" required item(s) need attention") : I18n.tr("Everything required is in place")
                     font.pixelSize: Theme.fsLg
                     font.weight: Font.Bold
                 }
                 FText {
                     visible: page.ran
-                    text: page.missingOptional + " optional feature(s) not installed"
+                    text: page.missingOptional + I18n.tr(" optional feature(s) not installed")
                     dim: true
                 }
             }
@@ -114,7 +114,7 @@ CompactPage {
             FButton {
                 text: I18n.tr("Install in terminal")
                 icon: "terminal"
-                onClicked: Quickshell.execDetached(Paths.termHold(page.install + " && echo && echo 'Done. Re-run the check in Flamenco Settings.'"))
+                onClicked: Paths.start(Paths.termHold(page.install + " && echo && echo 'Done. Re-run the check in Flamenco Settings.'"))
             }
             FButton {
                 text: I18n.tr("Copy command")
@@ -157,12 +157,12 @@ CompactPage {
         title: I18n.tr("Logs")
         SettingRow {
             title: I18n.tr("Shell log")
-            subtitle: "~/.cache/flamenco/shell.log, written when niri starts the shell"
+            subtitle: I18n.tr("~/.cache/flamenco/shell.log, written when niri starts the shell")
             icon: "receipt_long"
             FButton {
                 text: I18n.tr("View log")
                 variant: "tonal"
-                onClicked: Quickshell.execDetached(Paths.term(["sh", "-c", Paths.shellQuote(Paths.bin) + " logs | less +G"]))
+                onClicked: Paths.start(Paths.term(["sh", "-c", Paths.shellQuote(Paths.bin) + " logs | less +G"]))
             }
         }
         SettingRow {
@@ -172,7 +172,7 @@ CompactPage {
             FButton {
                 text: I18n.tr("Write config")
                 variant: "outlined"
-                onClicked: Quickshell.execDetached(Paths.termHold(Paths.shellQuote(Paths.bin) + " niri-config"))
+                onClicked: Paths.start(Paths.termHold(Paths.shellQuote(Paths.bin) + " niri-config"))
             }
         }
     }

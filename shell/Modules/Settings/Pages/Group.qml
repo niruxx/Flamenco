@@ -19,6 +19,18 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: dense ? Theme.sp1 : Theme.sp2
 
+    // fine-tuning: only shown with "Show advanced options" on (or when searched for)
+    property bool advanced: false
+    Component {
+        id: hider
+        Binding {
+            target: root
+            property: "visible"
+            value: false
+            when: !Panels.advanced
+        }
+    }
+
     // Settings search: scroll here and flash when this is what was searched for
     readonly property bool found: Panels.settingsFind !== "" && (Panels.settingsFind === root.title || I18n.tr(Panels.settingsFind) === root.title)
     function reveal() {
@@ -31,7 +43,14 @@ ColumnLayout {
         }
         flash.restart();
     }
-    Component.onCompleted: if (found) revealSoon.restart()
+    Component.onCompleted: {
+        if (found)
+            revealSoon.restart();
+        if (advanced) {
+            hider.createObject(root);
+            PageContext.noteAdvanced(root);
+        }
+    }
     Connections {
         target: Panels
         function onFindSeqChanged() {

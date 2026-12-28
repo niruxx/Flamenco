@@ -53,13 +53,13 @@ Singleton {
         if (!sc)
             return "";
         if (sc.type === "flamenco")
-            return functions.find(f => f.value === sc.value)?.label ?? sc.value;
+            return KeyTitles.of(functions.find(f => f.value === sc.value)?.label ?? sc.value);
         if (sc.type === "app")
-            return "Open " + (Apps.lookup(String(sc.value).replace(/\.desktop$/, ""))?.name ?? sc.value);
+            return I18n.tr("Open ") + (Apps.lookup(String(sc.value).replace(/\.desktop$/, ""))?.name ?? sc.value);
         if (sc.type === "command")
-            return "Run: " + sc.value;
+            return I18n.tr("Run: ") + sc.value;
         if (sc.type === "none")
-            return "Disabled (does nothing)";
+            return I18n.tr("Disabled (does nothing)");
         return "niri: " + sc.value;
     }
 
@@ -97,7 +97,7 @@ Singleton {
             return;
         const list = (cfg.shortcuts || []).slice();
         if (!list.some(s => norm(s.key) === norm("Mod+L")))
-            list.push({ key: I18n.tr("Mod+L"), type: "flamenco", value: "lock", title: I18n.tr("Lock the screen") });
+            list.push({ key: "Mod+L", type: "flamenco", value: "lock", title: I18n.tr("Lock the screen") });
         // written either way, so it reaches the compositor config on fresh setups too
         setShortcuts(list);
         cfg.lockKeyAdded = true;
@@ -110,9 +110,9 @@ Singleton {
             return;
         const list = (cfg.shortcuts || []).slice();
         if (!list.some(s => norm(s.key) === norm("Alt+Tab")))
-            list.push({ key: I18n.tr("Alt+Tab"), type: "flamenco", value: "switcher-next", title: I18n.tr("App switcher") });
+            list.push({ key: "Alt+Tab", type: "flamenco", value: "switcher-next", title: I18n.tr("App switcher") });
         if (!list.some(s => norm(s.key) === norm("Alt+Shift+Tab")))
-            list.push({ key: I18n.tr("Alt+Shift+Tab"), type: "flamenco", value: "switcher-prev", title: I18n.tr("App switcher (back)") });
+            list.push({ key: "Alt+Shift+Tab", type: "flamenco", value: "switcher-prev", title: I18n.tr("App switcher (back)") });
         setShortcuts(list);
         cfg.switcherKeysAdded = true;
     }
@@ -268,7 +268,7 @@ Singleton {
         }
         onExited: code => {
             if (code === 0)
-                root.status = (Niri.bridged ? I18n.tr("Saved to the compositor config") : I18n.tr(Niri.hyprland ? "Saved to Hyprland config" : "Saved to niri config")) + " · " + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP");
+                root.status = (Niri.bridged ? I18n.tr("Saved to the compositor config") : I18n.tr(Niri.hyprland ? I18n.tr("Saved to Hyprland config") : I18n.tr("Saved to niri config"))) + " · " + Qt.formatTime(new Date(), Time.use24h ? "HH:mm:ss" : "h:mm:ss AP");
             getter.running = true;
         }
     }

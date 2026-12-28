@@ -99,17 +99,17 @@ BarChip {
                     visible: Privacy.mic || Audio.micMuted
                     icon: Audio.micMuted ? "mic_off" : "mic"
                     tint: Theme.warning
-                    what: Audio.micMuted ? "Microphone (muted)" : "Microphone"
-                    who: Privacy.mic ? Privacy.micUsers : "Nothing is recording"
-                    action: Audio.micMuted ? "Unmute" : "Mute"
+                    what: Audio.micMuted ? I18n.tr("Microphone (muted)") : I18n.tr("Microphone")
+                    who: Privacy.mic ? Privacy.micUsers : I18n.tr("Nothing is recording")
+                    action: Audio.micMuted ? I18n.tr("Unmute") : I18n.tr("Mute")
                     onAct: Audio.toggleMicMute()
                 }
                 Use {
                     visible: Privacy.camera
                     icon: "videocam"
                     tint: Theme.success
-                    what: "Camera"
-                    who: Privacy.cameraUsers || "an app"
+                    what: I18n.tr("Camera")
+                    who: Privacy.cameraUsers || I18n.tr("an app")
                 }
                 Use {
                     visible: Privacy.screen

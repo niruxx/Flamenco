@@ -10,7 +10,7 @@
 
 ### 1. Install dependencies
 
-**Required:** `quickshell` (developed against 0.3.2 with Qt 6.12; 0.2 or newer should work), a compositor ([Umbriel](#umbriel-sway-mango) is recommended; `niri`, `Hyprland`, Sway and Mango also work), `python3`. The *Material Symbols Rounded* icon font (Apache-2.0) and the default fonts, *Google Sans Flex* and *Google Sans Code* (OFL-1.1), are bundled in `shell/assets/fonts/`, so you don't need to install them. The Arch package also installs the Google Sans fonts into `/usr/share/fonts`, so GTK apps, Flatpaks and the login screen can use them too.
+**Required:** `quickshell` (developed against 0.3.2 with Qt 6.12; 0.2 or newer should work), a compositor ([Umbriel](#umbriel-sway-mango) is recommended; `niri`, `Hyprland`, Sway, Scroll, Mango and labwc also work), `python3`. The *Material Symbols Rounded* icon font (Apache-2.0) and the default fonts, *Google Sans Flex* and *Google Sans Code* (OFL-1.1), are bundled in `shell/assets/fonts/`, so you don't need to install them. The Arch package also installs the Google Sans fonts into `/usr/share/fonts`, so GTK apps, Flatpaks and the login screen can use them too.
 
 **Optional** (each enables one feature):
 
@@ -64,13 +64,13 @@ flamenco doctor
 
 ### 3. Configure your compositor
 
-**Umbriel is Flamenco's primary compositor.** Using something else? Sway and Mango are set up the same way, below. For the others, skip to [niri](#niri), [Biri](#biri) or [Hyprland](#hyprland).
+**Umbriel is Flamenco's primary compositor.** Using something else? Sway, Scroll, Mango and labwc are set up the same way, below. For the others, skip to [niri](#niri), [Biri](#biri) or [Hyprland](#hyprland).
 
 > [!WARNING]
-> Sway and Mango support was written against their source code and tested with stand-in sockets, not in real sessions. Keep another session to log in to. Umbriel support is newer than niri's and targets Umbriel 1.1.
+> Sway, Scroll, Mango and labwc support was written against their source code and tested with stand-in sockets (Sway and labwc also in headless sessions), not in everyday use. Keep another session to log in to. Umbriel support is newer than niri's and targets Umbriel 1.1.
 
 ```sh
-flamenco umbriel-config --print     # or sway-config, mango-config: show it without writing
+flamenco umbriel-config --print     # or sway-config, scroll-config, mango-config, labwc-config: show it without writing
 flamenco umbriel-config             # write it; your old config is kept as a .bak file
 ```
 
@@ -82,38 +82,51 @@ Each compositor gets two files. The first is yours. The second is rewritten when
 |---|---|---|
 | Umbriel | `~/.config/umbriel/config.toml` | `flamenco.toml` |
 | Sway | `~/.config/sway/config` | `flamenco.conf` |
+| Scroll | `~/.config/scroll/config` | `flamenco.conf` |
 | Mango | `~/.config/mango/config.conf` | `flamenco.conf` |
+| labwc | `~/.config/labwc/rc.xml` | the marked lines inside `rc.xml` |
 
 To keep a config you already have, add the line that loads Flamenco's file, then run the command. It leaves a config that already has the line alone:
 
 - **Umbriel:** `[include]` with `files = ["flamenco.toml"]`. Settings in your own file win.
-- **Sway:** `include flamenco.conf`. The later line wins, and a key bound twice makes Sway show a warning.
+- **Sway and Scroll:** `include flamenco.conf`. The later line wins, and a key bound twice makes them show a warning.
 - **Mango:** `source=./flamenco.conf`
+- **labwc** can't include a file, so Flamenco keeps its settings between two lines of `rc.xml`. Put them just before `</labwc_config>`:
+  ```xml
+  <!-- flamenco.xml begin: managed by Flamenco Settings, regenerated on change -->
+  <!-- flamenco.xml end -->
+  ```
+  Marked lines are also added to `autostart` and `themerc-override`, below what you have there, and `environment.d/flamenco.env` is Flamenco's.
 
 If the compositor's own config check rejects a change, nothing is written.
 
 **What works on each:**
 
-| | Umbriel | Sway | Mango |
-|---|---|---|---|
-| Workspaces, windows, layout indicator, app switcher | yes | yes | yes, 9 per screen |
-| Keyboard, pointer, cursor, gaps, borders, window rules | yes | yes | yes |
-| Displays | yes, with HDR and ICC profiles | yes | yes, needs `wlr-randr` |
-| Overview | yes | no | yes |
-| Overview hot corners | its own | no | drawn by Flamenco |
-| Rounded corners, shadows, blur behind the shell | yes | no | yes |
-| Column width and centering | yes | no | yes |
-| Hiding a window from screen sharing (window rules) | yes | no | yes |
-| Virtual displays | yes | no | no |
-| Screen sharing | `xdg-desktop-portal-umbriel` | `xdg-desktop-portal-wlr` | `xdg-desktop-portal-wlr` |
+| | Umbriel | Sway | Scroll | Mango | labwc |
+|---|---|---|---|---|---|
+| Workspaces, windows, layout indicator, app switcher | yes | yes | yes | yes, 9 per screen | yes, without the layout indicator |
+| Keyboard, pointer, cursor, gaps, borders, window rules | yes | yes | yes | yes | yes; window rules set size, screen, workspace, maximized and fullscreen |
+| Displays | yes, with HDR and ICC profiles | yes | yes | yes, needs `wlr-randr` | yes, needs `wlr-randr` |
+| Overview | yes | no | yes | yes | no |
+| Overview hot corners | its own | no | drawn by Flamenco | drawn by Flamenco | no |
+| Rounded corners, shadows, blur behind the shell | yes | no | corners and shadows | yes | corners and shadows |
+| Column width and centering | yes | no | width; always or never centered | yes | no columns |
+| Hiding a window from screen sharing (window rules) | yes | no | no | yes | no |
+| Virtual displays | yes | no | no | no | no |
+| Screen sharing | `xdg-desktop-portal-umbriel` | `xdg-desktop-portal-wlr` | `xdg-desktop-portal-wlr` | `xdg-desktop-portal-wlr` | `xdg-desktop-portal-wlr` |
 
 - **Screenshots** use `grim` and `slurp`, and the color picker uses `hyprpicker`.
 - **Remote Play for all apps**, gradients on borders and choosing a display for new apps need niri.
-- **Tapping Super** to open the launcher is built in on Umbriel. Sway and Mango need the `input` group (`flamenco doctor` shows how).
+- **Tapping Super** to open the launcher is built in on Umbriel. The others need the `input` group (`flamenco doctor` shows how).
 - **Umbriel's own key bindings** stay active on keys Flamenco doesn't use. **Disable key** in Settings → Keyboard turns one off. Flamenco turns off `Mod+Escape`, which quits the session, when you don't assign it.
 - **Keyboard layouts on Mango:** Mango only reports the layout in use, so the others are listed by code.
-- **Scroll** is treated as Sway, and hasn't been tested.
-- **labwc** isn't supported: it has no interface for reading windows and workspaces.
+- **Scroll** used to be treated as Sway. Run `flamenco scroll-config` to give it a config of its own, with column actions and the overview.
+- **labwc** has no interface of its own for other programs, so Flamenco uses Wayland protocols (labwc 0.20 is what it was tested with):
+  - Moving, resizing and tiling windows work from key bindings, not from the shell's window menu.
+  - labwc doesn't say which workspace a window is on. Flamenco works it out from where the window opened and was last focused. After a shell restart, windows on other workspaces show on the current one until you focus them.
+  - Its workspaces cover all screens. There are nine, and named ones come first. Changing their number or names takes a new login.
+  - Keyboard layouts switch with an XKB option such as `grp:alt_shift_toggle`; the bar can't show the one in use. Screenshots of a single window aren't available.
+  - Hiding an idle pointer needs a labwc newer than 0.20.
 
 <a id="biri"></a>
 
@@ -277,7 +290,7 @@ Every panel closes with `Esc` or a click outside it.
 | Package updates | appears when updates are waiting, with the count (Settings → Bar → Package updates turns the checks off, or just hides it). Click for the list (repo, AUR, Flatpak) and **Update now**, which runs `paru -Syu` / `yay -Syu` / `sudo pacman -Syu` in a terminal | checks every hour (Settings file: `updates.interval`); needs `pacman-contrib` |
 | Notepad | opens the notepad | |
 | Audio visualizer | little bars that move with what's playing | needs `cava`; only runs while something plays |
-| Clock | Quick settings | |
+| Clock | the calendar with your notifications | right-click opens quick settings |
 | Media and live activities | Click the hostname or current activity to open the feed | Middle-click to pause or resume the timer or music. Right-click a playing track to skip it. |
 | System tray | activate the app | right-click app menu, middle-click secondary action, scroll is passed to the app, hover for tooltip |
 | CPU / RAM | performance popout | middle-click opens `btop` |
@@ -313,7 +326,7 @@ Flamenco uses a native release binding when Niri accepts it. Tapping Meta (Super
 
 ### Launcher
 
-Use the bottom-left tabs or press **Tab** and **Shift+Tab** in the search field. **All** keeps the usual launcher shortcuts. **Apps** limits results to applications. **Files** searches your home folder without a prefix. **Plugins** lists enabled launcher tools such as Calculator, Clipboard and Emoji. Select one to start using it.
+Use the tabs or press **Tab** and **Shift+Tab** in the search field. **All** keeps the usual launcher shortcuts. **Apps** limits results to applications. **Files** searches your home folder without a prefix.
 
 With the search field empty, use the header to filter by category or pinned apps, change the sort order, or switch between list and grid. **Default** puts pins first within the app list. You can also choose **Name A–Z**, **Name Z–A** or **Most used**.
 
@@ -331,6 +344,8 @@ Start typing to search apps. **Settings → Launcher** sets where it opens: cent
 | `#` | colors: **Pick a color on screen** (niri's color picker, or `hyprpicker` on Hyprland) copies its hex; `#` and a hex code shows it with its RGB and HSL to copy |
 
 Move with `↑`/`↓` (or `Ctrl+N`/`Ctrl+P`), launch with `Enter`, close with `Esc`.
+
+**Right-click an app** (or press the Menu key) to open it, run one of its own actions such as a new private window, pin it to the launcher or the dock, move it to a folder, or edit its launcher.
 
 ### Live activities
 
@@ -353,6 +368,7 @@ Choose **CardPaper** or **Stacked** independently under **Settings → App switc
 - **VPN tile:** connects your VPN, or disconnects it if it's already on. Its `›` arrow lists all your VPNs with on/off switches.
 - **Power tile:** click to cycle power profiles. Its `›` arrow opens a page with Power saver, Balanced and Performance, plus battery details.
 - **Header:** your name and uptime on the left; settings, lock and power buttons in the top-right corner.
+- **Airplane mode tile:** turns Wi-Fi, mobile data and Bluetooth off, and back to how they were. It's there by default on laptops; add it elsewhere in Settings → Quick settings.
 - **Media card:** appears while something is playing. Drag the seek bar to move through the track (a bubble shows where you'll land), or click it to jump. Use the swap button to switch between players.
 
 - **Background apps** at the bottom lists recognized desktop apps and Flatpaks without an open window. The × stops that process or Flatpak instance. Unsaved work may be lost.
@@ -376,7 +392,7 @@ Click the volume icon in the bar for the volume popout:
 
 ### Dashboard
 
-Click the bar clock to open **Quick settings**. The music icon beside the time opens Media. Use the back arrow to return to the controls or **Ctrl+Tab** to cycle through pages. **Meta+W** opens the wallpaper picker.
+Click the bar clock for the calendar with your notifications beside it; right-click it for **Quick settings**, which also have their own button. The music icon beside the time opens Media. Use the back arrow to return to the controls or **Ctrl+Tab** to cycle through pages. **Meta+W** opens the wallpaper picker.
 
 | Page | What you can do |
 |---|---|
@@ -401,13 +417,14 @@ In **Settings → Clock & Weather** you can choose
 
 Click the CPU/RAM widget for the performance popout:
 - **CPU:** usage with a one-minute history graph, load average, cores and frequency
-- **Temperatures:** every hardware sensor, colored by how hot it is
+- **Temperatures:** the hardware sensors, colored by how hot it is
 - **Memory:** RAM and swap
 - **Disks:** usage for each mounted disk
 - **Network:** download and upload speed with a graph
-- **Processes:** the busiest few
 
-The **btop** button opens a full monitor in your terminal. Sensors, disks and processes are only read while the popout is open.
+The **Processes** tab lists what's running: search it, sort by CPU, memory or name, and end or force quit a process.
+
+The **btop** button opens a full monitor in your terminal. Disks and processes are only read while the popout is open, and temperatures while something shows them.
 
 ### Notifications
 
@@ -417,6 +434,10 @@ Popups appear in the corner chosen in **Settings → Notifications**.
 - Action buttons appear when the app provides them.
 
 Past notifications stay in the notification center (`Mod+N`). It also has buttons to toggle Do Not Disturb and to clear everything. With DND on, only critical notifications pop up.
+
+**Do Not Disturb** can also end by itself: its `›` arrow in quick settings turns it on for 30 minutes, 1 hour, 3 hours or until tomorrow. **Settings → Notifications** has a daily schedule. `flamenco ipc notifs dndFor 60` does it from a keybinding (minutes).
+
+When a chat app supports replies, its popup has a **Reply** button: type the answer and press Enter.
 
 ### Lock screen and power menu
 
@@ -560,6 +581,11 @@ Widgets sit on the desktop, above the wallpaper and under your windows.
 | Now playing | cover art, title, artist, and play / previous / next |
 | Calendar | this month, with today marked |
 | Note | text you type right on the desktop; saved as you type |
+| Digital clock | the time with its seconds, in a small tile |
+| Weather now | only the current weather |
+| System graph | processor load and temperature over the last minutes |
+| Compact player | what's playing, with play / previous / next, in a small tile |
+| Timer | a countdown you can start, pause, reset and extend |
 
 **Where they're kept:** in `desktop.widgets` in `~/.config/flamenco/settings.json`. Positions are stored as a share of the screen, so they survive resolution changes. Widgets saved for a screen that isn't connected show on the first screen.
 
@@ -580,8 +606,6 @@ Before a UI download can be installed, Flamenco scans the staged asset with Clam
 **Settings → Security → Allow themes with shell scripts** is off by default. Enabling it requires confirmation and only applies to icon, cursor and GTK themes. Get themes flags bundles containing scripts for review. Flamenco removes execute permissions and never runs the scripts. Running a script manually can expose personal files or change your system. Turning the option off blocks future installs of these bundles and leaves existing files alone.
 
 The Security page also controls idle locking, locking before sleep, media on the lock screen, clipboard recording and saving screenshots to disk. The default clipboard history shortcut is **Meta+Ctrl+V**. To change it, open **Settings → Launcher → Clipboard**, click the current shortcut and press a new combination. Press **Esc** to cancel or click **×** to clear the shortcut. When recording is enabled, the clipboard icon appears in the right section of the bar. Hide it under **Settings → Launcher → Clipboard → Show clipboard icon in the bar**. Hiding the icon keeps recording and the shortcut available. Turning off recording leaves existing history and other clipboard managers alone.
-
-Third-party plugin execution and installation have been removed. Existing plugin files are left untouched but are not loaded.
 
 ### Dock
 
@@ -615,6 +639,18 @@ With auto-hide on, move the pointer to the bottom edge to reveal the dock.
 Hold a page or category heading to toggle its visibility, or choose **Edit sidebar**. Dimmed entries will be hidden. Select them again to bring them back. Choose **Save** to keep your changes or **Cancel** to discard them. Hidden pages remain available through Settings search.
 
 Use **Reset** at the bottom of the sidebar to restore the sidebar, desktop layout, icons or color scheme independently. Each reset asks for confirmation and keeps saved layouts and installed themes.
+
+### Advanced options
+
+Pages show the settings most people use. **Show advanced options** at the bottom of a page reveals the rest, on every page, until you choose **Show fewer options**. Hiding them changes nothing you've set, and Settings search finds them either way.
+
+### Accessibility
+
+**Settings → Accessibility** has the text size (up to 130%, for GTK apps too), high contrast, the pointer size, reduced or no motion, and links to the interface scale, night light, key repeat and pointer speed.
+
+### System tools
+
+**Settings → System tools** gathers what you set up once: the firewall, antivirus, keyring, Flatpak permissions and the boot splash.
 
 <a id="sound"></a>
 
@@ -714,12 +750,12 @@ Apps share your screen and take portal screenshots through **xdg-desktop-portal*
 | Umbriel | `xdg-desktop-portal-umbriel` (screens and windows) |
 | niri | `xdg-desktop-portal-gnome` (screens and single windows) |
 | Hyprland | `xdg-desktop-portal-hyprland` (screens and windows) |
-| Sway, Mango | `xdg-desktop-portal-wlr` |
+| Sway, Scroll, Mango, labwc | `xdg-desktop-portal-wlr` |
 
 The settings page only offers the matching screen-sharing backend for the active compositor. It can install that backend if needed. The **File picker** remains separate:
 - **niri:** GNOME, or **Same as screen sharing**. KDE's picker isn't offered.
 - **Umbriel:** GTK, GNOME or KDE. Umbriel's own portal shares screens but has no file picker.
-- **Hyprland, Sway and Mango:** GNOME, KDE, or **Same as screen sharing**.
+- **Hyprland, Sway, Scroll, Mango and labwc:** GNOME, KDE, or **Same as screen sharing**.
 
 - **Which apps follow it:** apps that use the portal do: Flatpaks, Firefox, Chromium and Electron apps.
 - **All GTK apps:** turn on **Use it in every GTK app** to route regular GTK apps through it too. This sets `GTK_USE_PORTAL` and `GDK_DEBUG=portals` in the compositor's environment, and takes effect at your next login.
@@ -984,6 +1020,8 @@ Screenshots use niri's built-in tools (on Hyprland: `grim`, `slurp` and `wl-copy
 - a delay before capturing the screen or a window
 - where the file is saved (niri's `screenshot-path`; strftime codes like `%Y-%m-%d` work)
 
+**Copy text from the screen:** select an area and the words in it go to the clipboard, from pictures, videos or anything else you can't select. Use the button in Settings → Screenshots, search the launcher for "copy text", or run `flamenco screenshot text`. It needs `grim`, `slurp` and `tesseract` with your language's data (`tesseract-data-eng` for English).
+
 You can rebind the keys under **Settings → Keyboard → Shortcuts**, where the three are listed as Flamenco functions. From a terminal or script:
 
 ```sh
@@ -995,6 +1033,8 @@ flamenco screenshot window --no-save
 ### Apps: defaults, auto-start & Flatpak
 
 **Settings → Default apps** picks the app for web links, files, email, text, images, video, music, PDFs and archives. The choice is written to `[Default Applications]` in `~/.config/mimeapps.list` for every file type in that group, so every app that opens files honors it. The terminal is saved to `~/.config/xdg-terminals.list` and is also the terminal the shell opens.
+
+Changing the terminal, here or in **Settings → Launcher**, also points `Mod+T` and `Mod+Return` at it in your compositor's config. `flamenco terminal set vesper` does the same from the command line. Vesper takes its colors from Flamenco by itself, so it isn't listed under **App Theming → Other apps**.
 
 **Settings → Auto-start** lists the apps that start at login from `~/.config/autostart` and `/etc/xdg/autostart`:
 - Turn entries on or off. A system entry is switched off with a `Hidden=true` copy in your own folder, and your copy is removed again when you switch it back on.
@@ -1041,6 +1081,7 @@ flamenco flatpak reset org.mozilla.firefox
 - **Picker:** `Mod+W` (or `flamenco wallpapers`). Click a thumbnail; the shuffle button picks a random one.
 - **Settings → Wallpaper:**
   - change the folder
+  - choose where the grid switcher opens under **Switcher → Placement**: by the bar, in the screen center or from the bottom center
   - choose the transition and its duration, and preview it with **Try it**:
     - *Mosaic*: tiles bloom out from the center
     - *Ripple*: a circle led by rings
@@ -1085,10 +1126,10 @@ In **Settings → Appearance**:
 - **Color mode:** dark or light. **Switch automatically** changes it at sunset and sunrise (needs weather on, which knows your location) or on a schedule. Flipping it by hand lasts until the next switch.
 - **Palette:** Flamenco, Material Design, Nocturne, Liquid Glass, Y2K, Frutiger Aero, Unity, Breeze, Catppuccin, Rosé Pine, Nord, Tokyo Night, Gruvbox, Everforest, Dracula, Kanagawa, Solarized, One Dark, Monochrome, or *From wallpaper*.
 - **Accent:** keep the palette's accent, pick a swatch, or type any hex color. It recolors the whole shell, the window focus ring and your themed apps.
-- **Layout** offers built-in presets. Save, import and export your own under **Your layouts**. Upgrades keep your settings, including customizations made with a retired preset.
-  - **Flamenco** uses an attached top bar with media in the center, a clock on the right and a two-column control center.
-  - **Unity** has a thin top panel and a launcher along the left edge.
-  - **Classic** puts Start and running apps on a bottom taskbar.
+- **Layout** offers two built-in presets. Save, import and export your own under **Your layouts**. Upgrades keep your settings, including customizations made with a retired preset.
+  - **Flamenco**, the default, is one wide notch along the top, with a visualizer hanging under it while something plays. Panels open under the button you press, and the clock opens the calendar with your notifications beside it. The launcher comes up from the bottom center. The bar's size and widget order follow Noctalia's defaults.
+  - **Flamenco 2.0** is the earlier default: an attached top bar with media in the center, a clock on the right and a two-column control center, in a thin screen frame.
+  - The start menu is a setting of its own: search on top, your apps, then your account, files, settings, lock and power. Turn it on in **Settings → Launcher → Start menu**.
 - **Scrolling:** lists and pages scroll the standard way, with niri's scroll speed and direction; **Smooth scrolling** turns on Flamenco's gliding scroll with momentum. Things that move in steps (workspaces, volume, brightness, months) take one step per wheel notch, and a touchpad swipe adds up to one. Icons missing from your icon theme show a question mark.
 - **Text:** a text color for the shell (the palette's, the accent, or any color; dimmer text is mixed from it), optionally for apps too, and the text cursor's color (accent, text or any color) in the shell's text fields, GTK apps and terminals.
 - **UI icons:** the icon theme your apps use (the default, so a pack picked in App Theming or Get themes shows in the shell too), any installed icon theme (Adwaita, Papirus, Breeze…), or Flamenco's own (Material Symbols) for the shell's icons everywhere: the bar, quick settings, Settings and the rest. The pack's own icons come first, then the themes it says it builds on; one-color icons (symbolic, and KDE's single-color ones) take the UI's colors; icons a theme doesn't have stay Flamenco's. **Flamenco** puts them all back.
@@ -1319,14 +1360,14 @@ tools/gen-sounds.py          synthesizes the bundled sound theme in data/sounds/
 
 | | |
 |---|---|
-| **📊 Bar** | On any screen edge, tucked into any of the **four corners** (just around its widgets), or **freeroam**: a floating bar you drag anywhere by its grip. Its **length** (edge to edge, or just around its widgets at the start, middle or end of the edge), how the **widgets** sit (spread to the ends and middle, or packed together at the start, center or end) and the **icon size** are all in Settings → Bar. Seven styles, picked from previews: islands, floating, attached, framed (a solid bar with each group as a pill), capsule (one pill hugging the widgets, centered), minimal (no bar, a soft shade behind the widgets) and outline (see-through, outlined); with its thickness, distance from the edge, corner radius, widget spacing, outline and shadow. **Placement** moves the app indicators (system tray), start button, active window and clock (or, with **Show all**, any widget) left, center or right in one click. Bar items share one set of measurements, so they sit the same distance from the bar's edges on every side in every style, on any screen edge (left/right give a vertical bar). It can **hide**: auto-hide until the pointer reaches the edge, hide while windows are open on the workspace, or by hand with a shortcut or `flamenco bar toggle`. Widget styles: workspaces as pills, numbers, dots or each workspace's app icons; CPU/RAM/temperature as numbers or ring gauges; the battery in ten themes (battery shape, capsule, outline, cells, upright, ring, symbol, dot, line or text) with accent, by-level or plain colors, a low-battery level, blinking and a charging animation, picked from live previews in **Settings → Bar → Battery**; the clock inline, stacked (time over date) or time only, aligned and placed where you like; separators between groups. The default **Flamenco** layout uses the attached bar style. Widgets are reorderable: launcher, niri workspaces (compact gliding indicator), active window (click for a window menu), a taskbar of running apps (right-click for the same menu), clock, media (spinning cover art), system tray, CPU/RAM, keyboard layout, network, Bluetooth, volume, a microphone indicator (shows while an app records, also while muted or always if you like; as an icon, a privacy dot, a pill with the app's name, a ring or text; click to mute), brightness, battery, notifications, weather, a clipboard history button (search, copy again, delete entries or clear it all; Flamenco records text and images with cliphist), power |
+| **📊 Bar** | On any screen edge, tucked into any of the **four corners** (just around its widgets), or **freeroam**: a floating bar you drag anywhere by its grip. Its **length** (edge to edge, or just around its widgets at the start, middle or end of the edge), how the **widgets** sit (spread to the ends and middle, or packed together at the start, center or end) and the **icon size** are all in Settings → Bar. Eight styles, picked from previews: islands, floating, attached, framed (a solid bar with each group as a pill), notches (each group a tab growing out of the screen frame, and the panels out of the tabs), capsule (one pill hugging the widgets, centered), minimal (no bar, a soft shade behind the widgets) and outline (see-through, outlined); with its thickness, distance from the edge, corner radius, widget spacing, outline and shadow. **Placement** moves the app indicators (system tray), start button, active window and clock (or, with **Show all**, any widget) left, center or right in one click. Bar items share one set of measurements, so they sit the same distance from the bar's edges on every side in every style, on any screen edge (left/right give a vertical bar). It can **hide**: auto-hide until the pointer reaches the edge, hide while windows are open on the workspace, or by hand with a shortcut or `flamenco bar toggle`. Widget styles: workspaces as pills, numbers, dots or each workspace's app icons; CPU/RAM/temperature as numbers, ring gauges or rings alone; the battery in ten themes (battery shape, capsule, outline, cells, upright, ring, symbol, dot, line or text) with accent, by-level or plain colors, a low-battery level, blinking and a charging animation, picked from live previews in **Settings → Bar → Battery**; the clock inline, stacked (time over date) or time only, aligned and placed where you like; separators between groups. The default **Flamenco** layout uses the notches style, as one wide notch. Widgets are reorderable: launcher, niri workspaces (compact gliding indicator), active window (click for a window menu), a taskbar of running apps (right-click for the same menu), clock, media (spinning cover art), system tray, CPU/RAM, keyboard layout, network, Bluetooth, volume, a microphone indicator (shows while an app records, also while muted or always if you like; as an icon, a privacy dot, a pill with the app's name, a ring or text; click to mute), brightness, battery, notifications, weather, a clipboard history button (search, copy again, delete entries or clear it all; Flamenco records text and images with cliphist), power |
 | **🔔 App indicators** | StatusNotifierItem / libappindicator tray with themed menus (submenus, check/radio items), tooltips, attention pulse, optional hiding of passive icons, overflow drawer. Native Qt menus available as a setting |
 | **🎛️ Control center** | The default **Pills** style has compact toggles and separate slider values. **Grid** offers editable tiles in two columns (you, settings/lock/power, volume and brightness sliders, Wi-Fi, Bluetooth, sound output and microphone, VPN, disk usage, color picker, keep awake, quick capture, do not disturb, power profile, night light, dark mode, recording, desktop widgets, the app mixer, screen time). **Press and hold** to arrange it: remove a tile, make it half or full width, drag it elsewhere, add widgets, ✓ to keep. Or the **Cards** / **Classic** styles: Volume, mic, screen, external-monitor and keyboard brightness sliders, and an **app mixer**: each app's volume and mute, which speaker or headset it plays on, a browser's tabs one by one, apps recording, optionally up to 150% (also in the volume panel and Settings → Sound). Tiles for Wi-Fi, Bluetooth, DND, night light, caffeine, power profile, VPN, dark mode, screen recording and desktop widgets: pick, reorder and lay them out in **Settings → Quick settings**, which also sets where the panel opens and its width. Wi-Fi, Bluetooth, audio-device and **night light** pages slide in. **Night light** (also its own Settings page): warmth, dimming, and a schedule (sunset to sunrise, or set times) that fades in and out over the minutes you choose; turning it on or off by hand holds until the next scheduled change. A compact media player spans the bottom row. Choose Pills, Grid, Cards or Classic in Settings → Quick settings |
 | **🔔 Notification center** | Shown by Flamenco, or by **mako** (Settings → Notifications), which Flamenco runs with a config made from your theme (colors, font, corners, position, timeout) and keeps in step with Do Not Disturb. |
 | **🔔 Flamenco's notifications** | A drop-down under the bar, or a **shade**: a full-height sheet from the left or right (or whichever side the bell is on) with the date and time, the month, and notifications grouped by app, with Do not disturb and Clear. Move the bell to the left, center or right of the bar in **Settings → Notifications** |
 | **🔀 App switcher** | Alt+Tab, in eight layouts (Settings → Overview → App switcher): **cards** in a row, a **grid** of bigger cards, a **list**, big **icons** with the picked window's title, a **compact** pill, **full screen Material** (a grid of big cards), **full screen cards** (a row with depth), or **Android** Recents (tall cards, swipe one up to close it); each in a Material 3 style (tonal, filled or outlined). Your windows on a raised sheet (optionally with window previews, Settings → Overview → App switcher), most recently used first, with their workspace. Hold Alt and press Tab to move (Shift+Tab back), let go to switch; arrows, Enter, Esc and clicks work too. `flamenco switcher next\|prev` from scripts |
 | **🔭 Overview** | Optional GNOME-style overview (**Settings → Overview**): search apps, this screen's workspaces along the top (drop a window on one to move it), its windows in a grid, and a dash. Opens from the start button, a hot corner, a shortcut, or by tapping Super on its own |
-| **🔍 Launcher** | Flamenco Launcher opens from the bottom edge with an app-drawer rise animation. The default Flamenco layout enables Frame the screen and Connect panels to the bar. The screen frame is 6 px wide with a 15 px corner radius. The launcher curves into its bottom edge. Browse apps alphabetically or type in the bottom search field to find apps, open windows, settings and session actions. `=` calculator, `>` run command, `;` clipboard history (cliphist) |
+| **🔍 Launcher** | Flamenco Launcher opens from the bottom edge with an app-drawer rise animation. The default Flamenco layout turns on Connect panels to the bar and leaves Frame the screen off. With the frame on (6 px wide with a 15 px corner radius by default), the launcher curves into its bottom edge. Browse apps alphabetically or type in the bottom search field to find apps, open windows, settings and session actions. `=` calculator, `>` run command, `;` clipboard history (cliphist) |
 | **💬 Notifications** | Built-in daemon: popups with timeout bar, swipe to dismiss, actions, DND. History persists across restarts |
 | **🔎 Launcher search** | Typing finds apps, **open windows** (Enter switches), **Flamenco's settings** (Enter opens the option), **session actions** (lock, suspend, hibernate; log out, restart and shut down via the power menu) and offers a **web search** (DuckDuckGo, Google, Bing, Brave, Startpage or Ecosia). **/** searches files and folders in your home folder (plocate, fd, or a quick walk). **Pinned apps** (Alt+P or right-click) come first; a **grid view** shows apps by category until you type (Settings → Launcher → Search) |
 | **🧩 More bar widgets** | Caps Lock / Num Lock, network speed, disk usage, graphics card (usage, temperature), VPN (click to toggle), the line of the song being sung (synced lyrics from lrclib.net), spacers, and **custom widgets** from your own commands (plain text or waybar-style JSON, with click commands). What scrolling and middle / right clicks on the empty bar do; hide it during the overview; an auto-hidden bar shows for a moment on a workspace switch |
@@ -1341,10 +1382,10 @@ tools/gen-sounds.py          synthesizes the bundled sound theme in data/sounds/
 | **📢 OSD** | Volume, screen brightness, keyboard backlight and mic popups |
 | **☁️ Online Accounts** | Settings → Online Accounts: sign in to iCloud, Nextcloud, Fastmail or any CalDAV server with an app password and pick calendars (passwords stay in the keyring), or add Google and Outlook calendars from their private ICS addresses, with step-by-step help. Events show in the dashboard, the desktop calendar and the up-next widget |
 | **🧘 Digital wellbeing** | Screen time per app, counted while you're active and kept only on this computer: the week as bars (and earlier weeks), the most used apps for the day, week or month, a daily **limit** per app (a notification when it's reached) and break reminders. In the dashboard's Wellbeing page, Settings → Digital wellbeing and a quick settings tile |
-| **🗓️ Dashboard** | Quick settings includes System, Weather, Wellbeing and Media. Choose Compact or Hub under Clock & Weather. The bar clock opens Quick settings. |
+| **🗓️ Dashboard** | Quick settings includes System, Weather, Wellbeing and Media. Choose Compact or Hub under Clock & Weather. The bar clock opens the calendar and notifications; right-click it for Quick settings. |
 | **📈 Performance** | Opens from the CPU/RAM widget: CPU history, load and frequency, temperatures from every sensor, memory and swap, disks, network speed, top processes |
 | **📌 Dock** | Optional. **Classic** (your apps), **Panel** style (also a start button, the overview, a clock and the weather as pills, with dots under running apps) or **Unity** (Ubuntu Unity's launcher: along the whole edge, the Dash button first, apps on tiles lit in their icons' colors, white pips for open windows and an arrow for the one in front). Bottom, left or right edge; pinned and running apps, magnification, auto-hide, app names on hover, running indicators, and its size, spacing, background and corners |
-| **🧩 Desktop widgets** | Clock, weather, system stats, now playing, calendar (with your events), notes, **up next** (coming events), **greeting**, **photo frame** (a picture or a wallpaper slideshow), **battery**, **network**, **app shortcuts** and an audio **visualizer** on the desktop, under your windows. Drag them in from a sidebar opened from quick settings; move, resize or remove them; card, glass or bare style |
+| **🧩 Desktop widgets** | Clock, weather, system stats, now playing, calendar (with your events), notes, **up next** (coming events), **greeting**, **photo frame** (a picture or a wallpaper slideshow), **battery**, **network**, **app shortcuts** an audio **visualizer**, and compact clock, weather, system graph, player and **timer** tiles on the desktop, under your windows. Drag them in from a sidebar opened from quick settings; move, resize or remove them; card, glass or bare style |
 | **✨ AI assistant** | A chat panel for Claude, OpenAI, Gemini, OpenRouter, or a local model in LM Studio or Ollama. Set up in **Settings → AI**; keys stay in your keyring |
 | **🛡️ Download safety** | Settings → Antivirus reports ClamAV, Bubblewrap and virus-definition health, and lets you update definitions. UI downloads are scanned offline in an isolated sandbox; missing or stale scanners block installs, clean results require explicit confirmation, and theme scripts are blocked by default. Third-party plugins are disabled and are not loaded |
 | **🖼️ Wallpaper** | A cover-flow switcher (3D carousel over the blurred picture, with its colors, search, shuffle and Wallhaven; or the classic grid). Animated transitions (Mosaic, Ripple, Sweep, Blinds, Circle, Wipe, Focus, Fade, or Mix) with soft edges and an accent glow, a blurred copy behind niri's overview, picker grid, auto-cycle, colors from wallpaper (matugen). **Live wallpapers**: videos (mp4, webm, mkv, mov) and GIFs in your folder play on the desktop, pausing in the Power saver profile or behind windows if you like; the **KDE Store** tab browses the store's Plasma wallpapers (the biggest picture, without a logo when there's a choice, saved to `kde-store/`); the switcher's **Live** tab finds more on Wikimedia Commons (no key), Pexels or Pixabay (free API keys), or downloads any link (`flamenco live`) |

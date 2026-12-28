@@ -141,7 +141,7 @@ Variants {
                     Layout.topMargin: Theme.sp2
                     icon: "key"
                     password: !(win.flow?.responseVisible ?? false)
-                    placeholder: (win.flow?.inputPrompt ?? "").replace(/[\s:]+$/, "") || "Password"
+                    placeholder: (win.flow?.inputPrompt ?? "").replace(/[\s:]+$/, "") || I18n.tr("Password")
                     border.color: PolkitAuth.failed ? Theme.error : input.activeFocus ? Theme.accent : Theme.border
                     onAccepted: win.submit()
                     onKeyPressed: event => {
@@ -156,7 +156,7 @@ Variants {
                     visible: text !== ""
                     text: win.waiting ? I18n.tr("Touch the fingerprint reader, or type your password")
                         : (win.flow?.supplementaryMessage ?? "") !== "" ? win.flow.supplementaryMessage
-                        : PolkitAuth.failed ? "That didn't work. Try again" : ""
+                        : PolkitAuth.failed ? I18n.tr("That didn't work. Try again") : ""
                     color: PolkitAuth.failed || (win.flow?.supplementaryIsError ?? false) ? Theme.error : Theme.textDim
                     font.pixelSize: Theme.fsSm
                     wrapMode: Text.Wrap

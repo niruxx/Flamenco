@@ -15,7 +15,7 @@ Singleton {
 
     function title(n) {
         const first = String(n?.text ?? "").split("\n").find(l => l.trim() !== "") ?? "";
-        return first.replace(/^#+\s*/, "").trim().slice(0, 40) || "Empty note";
+        return first.replace(/^#+\s*/, "").trim().slice(0, 40) || I18n.tr("Empty note");
     }
 
     function add() {

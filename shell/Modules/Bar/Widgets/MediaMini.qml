@@ -26,9 +26,11 @@ BarChip {
     padding: 4
     radius: Theme.rLg
     interactiveContent: true
-    highlighted: Panels.current === "activities" && Panels.screen === screenName
+    // notches have the player drop out of this one; the activity panel opens from the side
+    readonly property string opens: Theme.barNotch && Media.active && !showActivity ? "media" : "activities"
+    highlighted: Panels.current === opens && Panels.screen === screenName
     color: Theme.alpha(Theme.accent, highlighted ? 0.26 : 0.13)
-    onClicked: Panels.toggle("activities", screenName, root)
+    onClicked: Panels.toggle(opens, screenName, root)
     onMiddleClicked: {
         if (ActivityClock.active) ActivityClock.toggle();
         else if (Media.active) Media.toggle();

@@ -78,7 +78,7 @@ BarFlow {
 
                 // gentle pulse while the app wants attention
                 SequentialAnimation on opacity {
-                    running: it.attention && Theme.speed > 0
+                    running: it.attention && Theme.ambientMotion
                     loops: Animation.Infinite
                     onRunningChanged: if (!running) img.opacity = 1
                     NumberAnimation { to: 0.35; duration: 600; easing.type: Easing.InOutSine }

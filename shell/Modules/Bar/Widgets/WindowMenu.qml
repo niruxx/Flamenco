@@ -75,7 +75,7 @@ PopupWindow {
     }
 
     function wsLabel(ws) {
-        const name = ws.name ? ws.name : "Workspace " + ws.idx;
+        const name = ws.name ? ws.name : I18n.tr("Workspace ") + ws.idx;
         return outputs.length > 1 ? name + "  ·  " + ws.output : name;
     }
 
@@ -170,7 +170,7 @@ PopupWindow {
 
                 // ── main page ──
                 MenuRow {
-                    visible: !!root.live
+                    visible: !!root.live && Niri.canPlace
                     label: I18n.tr("Move to workspace")
                     leadIcon: "move_group"
                     id: workspacesRow
@@ -179,7 +179,7 @@ PopupWindow {
                     onActivated: root.submenuRow = workspacesRow
                 }
                 MenuRow {
-                    visible: !!root.live && root.outputs.length > 1
+                    visible: !!root.live && Niri.canPlace && root.outputs.length > 1
                     label: I18n.tr("Move to monitor")
                     leadIcon: "monitor"
                     id: monitorsRow
@@ -188,7 +188,7 @@ PopupWindow {
                     onActivated: root.submenuRow = monitorsRow
                 }
                 MenuRow {
-                    visible: !!root.live
+                    visible: !!root.live && Niri.canPlace
                     label: root.live?.is_floating ? I18n.tr("Tile window") : I18n.tr("Float window")
                     leadIcon: root.live?.is_floating ? "view_column" : "picture_in_picture"
                     onActivated: root.run(w => Niri.toggleFloating(w))
@@ -206,7 +206,7 @@ PopupWindow {
                     onActivated: root.runApp(() => Biri.open("apps", root.app))
                 }
                 MenuRow {
-                    visible: !!root.live
+                    visible: !!root.live && Niri.canPlace
                     label: I18n.tr("Resize…")
                     leadIcon: "open_in_full"
                     onActivated: root.run(w => Resize.open(w.id, ""))
@@ -272,7 +272,7 @@ PopupWindow {
                 }
                 MenuRow {
                     visible: root.appWindows > 1
-                    label: I18n.tr("Close all ") + root.appWindows + " windows"
+                    label: I18n.tr("Close all ") + root.appWindows + I18n.tr(" windows")
                     leadIcon: "close_fullscreen"
                     onActivated: root.runApp(() => {
                         for (const w of Niri.windows.filter(x => String(x.app_id).toLowerCase() === root.app.toLowerCase()))

@@ -292,7 +292,7 @@ CompactPage {
                 model: page.ordered
                 FButton {
                     required property var modelData
-                    text: modelData.name + (modelData.drmLease ? " · VR" : !modelData.enabled ? " (off)" : modelData.name === Displays.primary ? " · " + I18n.tr("Primary") : "")
+                    text: modelData.name + (modelData.drmLease ? " · VR" : !modelData.enabled ? I18n.tr(" (off)") : modelData.name === Displays.primary ? " · " + I18n.tr("Primary") : "")
                     icon: !modelData.enabled ? "desktop_access_disabled" : modelData.name === Displays.primary ? "star" : "monitor"
                     variant: page.selected === modelData.name ? "filled" : "tonal"
                     implicitHeight: 30
@@ -388,7 +388,7 @@ CompactPage {
                         if (seen[key])
                             continue;
                         seen[key] = true;
-                        out.push({ value: key, label: m.w + " × " + m.h + (m.preferred ? "  (native)" : ""), area: m.w * m.h });
+                        out.push({ value: key, label: m.w + " × " + m.h + (m.preferred ? I18n.tr("  (native)") : ""), area: m.w * m.h });
                     }
                     return out.sort((a, b) => b.area - a.area);
                 }
@@ -411,7 +411,7 @@ CompactPage {
             icon: "speed"
             FDropdown {
                 implicitWidth: 260
-                options: (page.selInfo?.modes ?? []).filter(m => page.sel?.mode && m.w === page.sel.mode.w && m.h === page.sel.mode.h).sort((a, b) => b.r - a.r).map(m => ({ value: m.r, label: (m.r / 1000).toFixed(2) + " Hz" + (m.preferred ? "  (preferred)" : "") }))
+                options: (page.selInfo?.modes ?? []).filter(m => page.sel?.mode && m.w === page.sel.mode.w && m.h === page.sel.mode.h).sort((a, b) => b.r - a.r).map(m => ({ value: m.r, label: (m.r / 1000).toFixed(2) + " Hz" + (m.preferred ? I18n.tr("  (preferred)") : "") }))
                 current: page.sel?.mode?.r ?? 0
                 onSelected: v => {
                     const m = page.selInfo.modes.find(x => x.w === page.sel.mode.w && x.h === page.sel.mode.h && x.r === v);
@@ -886,14 +886,14 @@ CompactPage {
         pane: "brightness"
         title: I18n.tr("Brightness (external monitors)")
         SettingRow {
-            title: !Brightness.ddcInstalled ? "ddcutil isn't installed"
-                : Brightness.ddcLoading ? "Looking for monitors…"
-                : Brightness.ddc.length ? Brightness.ddc.length + (Brightness.ddc.length === 1 ? " monitor" : " monitors") + " with brightness control"
-                : "No monitor answered"
+            title: !Brightness.ddcInstalled ? I18n.tr("ddcutil isn't installed")
+                : Brightness.ddcLoading ? I18n.tr("Looking for monitors…")
+                : Brightness.ddc.length ? Brightness.ddc.length + (Brightness.ddc.length === 1 ? I18n.tr(" monitor") : I18n.tr(" monitors")) + I18n.tr(" with brightness control")
+                : I18n.tr("No monitor answered")
             subtitle: !Brightness.ddcInstalled ? I18n.tr("External monitors' brightness is set over the cable (DDC/CI) with ddcutil.")
                 : Brightness.ddcError ? Brightness.ddcError
-                : Brightness.ddc.length ? "Also in quick settings. On a desktop, the brightness keys change the focused monitor."
-                : "Turn on DDC/CI in the monitor's own menu, and check you can use /dev/i2c-* (the i2c group, module i2c-dev)."
+                : Brightness.ddc.length ? I18n.tr("Also in quick settings. On a desktop, the brightness keys change the focused monitor.")
+                : I18n.tr("Turn on DDC/CI in the monitor's own menu, and check you can use /dev/i2c-* (the i2c group, module i2c-dev).")
             icon: "desktop_windows"
             Row {
                 spacing: 8
@@ -901,7 +901,7 @@ CompactPage {
                     visible: !Brightness.ddcInstalled
                     text: I18n.tr("Install")
                     variant: "tonal"
-                    onClicked: Quickshell.execDetached(Paths.termHold("sudo pacman -S --needed ddcutil && sudo usermod -aG i2c \"$USER\" && echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf && sudo modprobe i2c-dev && echo 'Log out and back in for the i2c group.'"))
+                    onClicked: Paths.start(Paths.termHold("sudo pacman -S --needed ddcutil && sudo usermod -aG i2c \"$USER\" && echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf && sudo modprobe i2c-dev && echo 'Log out and back in for the i2c group.'"))
                 }
                 FIconButton {
                     icon: "refresh"

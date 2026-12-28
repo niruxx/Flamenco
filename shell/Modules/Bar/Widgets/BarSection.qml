@@ -37,7 +37,7 @@ Rectangle {
     Behavior on implicitWidth { enabled: !sec.vertical; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
     Behavior on implicitHeight { enabled: sec.vertical; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
     Rectangle {
-        visible: sec.barSide === "end" && Theme.barPos === "top" && !sec.islands && !sec.pills
+        visible: sec.barSide === "end" && Theme.barPos === "top" && !Theme.barNotch && !sec.islands && !sec.pills
         anchors.centerIn: parent
         width: grid.width
         height: Theme.barItem - 2

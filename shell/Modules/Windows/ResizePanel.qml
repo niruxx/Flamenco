@@ -10,7 +10,7 @@ import qs.Widgets
 // touchpad than a two-finger drag on a thin edge, and it works for apps that draw
 // no frame. Opened from a window's menu or the "Resize the window" shortcut.
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("resize")
 
     OverlayPanel {
         id: panel
@@ -187,7 +187,7 @@ Variants {
                     Layout.fillWidth: true
                     text: Niri.bridged ? I18n.tr("← → width · ↑ ↓ height · Enter or Esc when done")
                         : Niri.hyprland ? I18n.tr("Some of these need niri; on Hyprland, Super + right-drag resizes")
-                        : "← → width · ↑ ↓ height" + (panel.floating ? " · Shift + arrows move · C centers" : "") + " · Enter or Esc when done. Super + right-drag resizes too"
+                        : I18n.tr("← → width · ↑ ↓ height") + (panel.floating ? I18n.tr(" · Shift + arrows move · C centers") : "") + I18n.tr(" · Enter or Esc when done. Super + right-drag resizes too")
                     dim: true
                     font.pixelSize: Theme.fsXs
                     wrapMode: Text.Wrap

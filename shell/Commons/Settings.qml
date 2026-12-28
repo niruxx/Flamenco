@@ -45,6 +45,7 @@ Singleton {
 
             property JsonObject general: JsonObject {
                 property var hiddenSettingsPages: []
+                property bool advancedSettings: false   // Settings also shows the fine-tuning
                 property var settingsSidebarOrder: ({})
                 property bool use24h: false
                 property string language: ""        // Flamenco's own text: "" follows the system | en | es…
@@ -54,6 +55,8 @@ Singleton {
                 property string avatar: "~/.face"
                 property string terminal: "kitty"
                 property bool browserPicker: false   // links ask which browser opens them
+                property bool airplane: false         // every radio off; the ones that were on come back after
+                property var airplaneRestore: ({})    // { wifi, bluetooth }
                 property string seenVersion: ""      // the version whose "What's new" was seen
                 property bool setupDone: false        // first-run setup finished (or skipped)
                 property bool nativeNetworkEditor: true          // edit connections in Settings → Network
@@ -61,17 +64,17 @@ Singleton {
             }
 
             property JsonObject appearance: JsonObject {
-                property string palette: LayoutPresets.flamenco.appearance.palette  // see Palettes.qml, or "wallpaper"
+                property string palette: LayoutPresets.defaults.appearance.palette  // see Palettes.qml, or "wallpaper"
                 property var customLayouts: []        // named Appearance → Layout presets
                 // a frame around the screen in the bar's color, rounding the desktop's corners
-                property bool screenFrame: LayoutPresets.flamenco.appearance.screenFrame
-                property int frameWidth: LayoutPresets.flamenco.appearance.frameWidth
-                property int frameRadius: LayoutPresets.flamenco.appearance.frameRadius
-                property string mode: LayoutPresets.flamenco.appearance.mode  // dark | light
-                property real roundness: LayoutPresets.flamenco.appearance.roundness  // corner radius multiplier
+                property bool screenFrame: LayoutPresets.defaults.appearance.screenFrame
+                property int frameWidth: LayoutPresets.defaults.appearance.frameWidth
+                property int frameRadius: LayoutPresets.defaults.appearance.frameRadius
+                property string mode: LayoutPresets.defaults.appearance.mode  // dark | light
+                property real roundness: LayoutPresets.defaults.appearance.roundness  // corner radius multiplier
                 // transparency (Appearance → Transparency): each part's opacity, all scaled by uiOpacity.
                 // -1 = the same as the panels (so older settings keep their look)
-                property real panelOpacity: LayoutPresets.flamenco.appearance.panelOpacity
+                property real panelOpacity: LayoutPresets.defaults.appearance.panelOpacity
                 property real uiOpacity: 1.0
                 property real barOpacity: -1
                 property real popupOpacity: -1          // notifications, OSD, menus, pop-ups
@@ -81,16 +84,16 @@ Singleton {
                 property string finish: "flat" // Fixed Material 3 surface style.
                 property real animSpeed: 1.0          // 0 disables animations
                 // motion style for every animation: expressive (springy) | smooth (no overshoot) | snappy | minimal
-                property string motionStyle: LayoutPresets.flamenco.appearance.motionStyle
+                property string motionStyle: LayoutPresets.defaults.appearance.motionStyle
                 property var panelEffects: ({})        // panel name → effect; empty inherits panelEffect
                 property var motionDurations: ({})     // role → milliseconds; unset roles use theme defaults
                 property real effectDistance: 1.0
                 property real springStrength: 0.65
-                property string pageEffect: LayoutPresets.flamenco.appearance.pageEffect  // slide | fade | none
+                property string pageEffect: LayoutPresets.defaults.appearance.pageEffect  // slide | fade | none
                 property bool ambientMotion: true
                 // speed per area (1 = normal, 2 = twice as fast, 0 = no animation)
                 property var motionAreas: ({ panels: 1, notifications: 1, bar: 1, workspaces: 1, dock: 1, launcher: 1, lock: 1 })
-                property string panelEffect: LayoutPresets.flamenco.appearance.panelEffect  // how panels open: bloom | rise | fade | slide | zoom | none
+                property string panelEffect: LayoutPresets.defaults.appearance.panelEffect  // how panels open: bloom | rise | fade | slide | zoom | none
                 property string notifEffect: "slide"    // how notifications arrive: slide | fade | pop
                 property bool ripple: true              // ripple where you click
                 property bool smoothScroll: false       // Flamenco's gliding wheel scrolling; off: standard (niri's settings)
@@ -102,7 +105,7 @@ Singleton {
                 // the shell's own icons: flamenco (Material Symbols, built in) | apps (the icon theme
                 // apps use, App Theming) | any installed icon theme's name
                 property string uiIcons: "apps"
-                property bool blendPanels: LayoutPresets.flamenco.appearance.blendPanels  // panels connect to the bar, no gap (like DMS)
+                property bool blendPanels: LayoutPresets.defaults.appearance.blendPanels  // panels connect to the bar, no gap (like DMS)
                 // switch dark ↔ light by itself: off | sun (sunset / sunrise) | schedule
                 property string autoMode: "off"
                 property string darkAt: "20:00"
@@ -110,7 +113,9 @@ Singleton {
                 property int iconWeight: 500            // 300 (light) … 700 (bold)
                 property bool shadows: true
                 property bool dimBehindPanels: true
-                property string accentOverride: LayoutPresets.flamenco.appearance.accentOverride  // "#rrggbb" replaces the palette's accent ("" = palette)
+                property real textScale: 1.0          // text alone, on top of uiScale (Accessibility)
+                property bool highContrast: false     // stronger text and lines, no transparency
+                property string accentOverride: LayoutPresets.defaults.appearance.accentOverride  // "#rrggbb" replaces the palette's accent ("" = palette)
                 property string textColor: ""         // "" = the palette's | "accent" | "#rrggbb"
                 property bool textColorApps: true     // apps get that text color too (App Theming)
                 property string caretColor: "accent"  // the text cursor: "accent" | "text" | "#rrggbb"
@@ -118,23 +123,25 @@ Singleton {
             }
 
             property JsonObject bar: JsonObject {
-                property string position: LayoutPresets.flamenco.bar.position  // top | bottom | left | right | top-left | top-right | bottom-left | bottom-right | free
-                property string length: LayoutPresets.barDefaults.length  // full (edge to edge) | fit (just around its widgets)
+                property string position: LayoutPresets.defaults.bar.position  // top | bottom | left | right | top-left | top-right | bottom-left | bottom-right | free
+                property string length: LayoutPresets.defaults.bar.length  // full (edge to edge) | fit (just around its widgets)
                 property string align: LayoutPresets.barDefaults.align  // fit: where on its edge: start | center | end
+                property int endMargin: LayoutPresets.defaults.bar.endMargin  // notch: one notch along the edge, this far from both ends (0: one per section)
                 property real iconScale: LayoutPresets.barDefaults.iconScale  // bar icons: 0.8 small … 1.4 large
-                property string arrange: LayoutPresets.barDefaults.arrange  // full: spread (sections at the ends and middle) | start | center | end (packed together)
+                property string arrange: LayoutPresets.defaults.bar.arrange  // full: spread (sections at the ends and middle) | start | center | end (packed together)
                 // floating | attached | islands | framed (a solid bar with pill groups)
+                // | notch (each section a tab growing out of the screen's edge or frame)
                 // | capsule (one pill hugging the widgets) | minimal (no bar, a soft shade) | outline (see-through, outlined)
-                property string style: LayoutPresets.flamenco.bar.style
+                property string style: LayoutPresets.defaults.bar.style
                 property var freePos: ({ x: 0.3, y: 0.04 }) // freeroam: where the bar is (top-left, as shares of the screen)
-                property int margin: LayoutPresets.flamenco.bar.margin  // px from the screen edge (-1: the windows' gap, so they line up)
+                property int margin: LayoutPresets.defaults.bar.margin  // px from the screen edge (-1: the windows' gap, so they line up)
                 property int islandRadius: 15
-                property int radius: LayoutPresets.flamenco.bar.radius  // corner radius in px (-1: the theme's roundness)
+                property int radius: LayoutPresets.defaults.bar.radius  // corner radius in px (-1: the theme's roundness)
                 property real spacing: 1              // between widgets: 0.6 compact · 1 normal · 1.5 roomy
-                property bool border: LayoutPresets.flamenco.bar.border  // a thin outline (floating, islands)
+                property bool border: LayoutPresets.defaults.bar.border  // a thin outline (floating, islands)
                 property bool shadow: true            // a drop shadow (with Appearance → Drop shadows on)
-                property int height: LayoutPresets.flamenco.bar.height
-                property string workspaceStyle: LayoutPresets.flamenco.bar.workspaceStyle  // pills | numbers | dots | apps (each workspace's app icons)
+                property int height: LayoutPresets.defaults.bar.height
+                property string workspaceStyle: LayoutPresets.defaults.bar.workspaceStyle  // pills | numbers | dots | apps (each workspace's app icons)
                 property bool trayHidePassive: false  // hide tray icons whose app reports "passive"
                 property bool trayNativeMenus: false  // use Qt's native menus instead of themed ones
                 property int trayMaxVisible: 6        // extra icons go into an overflow drawer
@@ -143,8 +150,8 @@ Singleton {
                 property string micStyle: "icon"      // microphone widget: icon | dot | pill | ring | text
                 property var perScreen: ({})          // screens with their own widgets: { "DP-1": { left, center, right } }
                 property bool taskbarTitles: false    // window titles next to the taskbar's icons
-                property string clockLayout: LayoutPresets.flamenco.bar.clockLayout  // clock: inline (time • date) | stacked (time over date) | time
-                property string clockAlign: LayoutPresets.flamenco.bar.clockAlign  // clock text: left | center | right
+                property string clockLayout: LayoutPresets.defaults.bar.clockLayout  // clock: inline (time • date) | stacked (time over date) | time
+                property string clockAlign: LayoutPresets.defaults.bar.clockAlign  // clock text: left | center | right
                 // hiding: never | auto (until the pointer reaches the edge) | windows (while windows are open on the workspace)
                 property string hide: "never"
                 property int hideDelay: 600         // ms after the pointer leaves before it hides
@@ -165,27 +172,27 @@ Singleton {
                 property int revealSize: 3          // px strip at the edge that brings it back
                 property bool hideKeepSpace: false  // windows keep the bar's space while it's hidden
                 // battery indicator theme: icon | battery (shape, percent inside) | outline | cells | vertical | ring | pill | dot | text
-                property string batteryStyle: LayoutPresets.flamenco.bar.batteryStyle
+                property string batteryStyle: LayoutPresets.defaults.bar.batteryStyle
                 property string batteryColors: "theme"  // theme (accent) | level (red → amber → green) | mono
-                property bool batteryPercent: LayoutPresets.flamenco.bar.batteryPercent  // show the percent
+                property bool batteryPercent: LayoutPresets.defaults.bar.batteryPercent  // show the percent
                 property int batteryLow: 15             // percent at which it turns red
                 property bool batteryBlink: true        // blink when nearly empty (10% below low) and not charging
                 property bool batteryChargeAnim: true
                 property string batteryChargeEffect: "classic"  // classic | line | pulse | dots
-                property string statsStyle: LayoutPresets.flamenco.bar.statsStyle  // CPU / RAM widget: text | rings (circular gauges)
-                property bool statsTemp: LayoutPresets.flamenco.bar.statsTemp  // CPU / RAM widget: the temperature too
+                property string statsStyle: LayoutPresets.defaults.bar.statsStyle  // CPU / RAM widget: text | rings (circular gauges) | gauges (the rings alone)
+                property bool statsTemp: LayoutPresets.defaults.bar.statsTemp  // CPU / RAM widget: the temperature too
                 // the start button (widget "launcher")
-                property string startIcon: LayoutPresets.flamenco.bar.startIcon ?? LayoutPresets.barDefaults.startIcon  // apps | distro | flamenco | custom
+                property string startIcon: LayoutPresets.defaults.bar.startIcon  // apps | distro | flamenco | custom
                 property string startCustom: ""       // custom: a Material Symbols name, or a picture file
-                property string startLabel: LayoutPresets.barDefaults.startLabel  // text beside the icon, e.g. "Start"
+                property string startLabel: LayoutPresets.defaults.bar.startLabel  // text beside the icon, e.g. "Start"
                 // Widget order for the default Flamenco layout
-                property var left: LayoutPresets.flamenco.bar.left.slice()
-                property var center: LayoutPresets.flamenco.bar.center.slice()
-                property var right: LayoutPresets.flamenco.bar.right.slice()
+                property var left: LayoutPresets.defaults.bar.left.slice()
+                property var center: LayoutPresets.defaults.bar.center.slice()
+                property var right: LayoutPresets.defaults.bar.right.slice()
             }
 
             property JsonObject dock: JsonObject {
-                property bool enabled: LayoutPresets.flamenco.dock.enabled
+                property bool enabled: LayoutPresets.defaults.dock.enabled
                 // classic (app icons) | panel (also a start button, the overview, a clock and the weather, as pills)
                 property string style: "classic"
                 property var parts: ({ launcher: true, overview: true, clock: true, weather: true })
@@ -238,14 +245,18 @@ Singleton {
             property JsonObject control: JsonObject {
                 property string monitorDevice: "cpu"
                 property string monitorMetric: "usage"
-                property string placement: LayoutPresets.flamenco.control.placement  // bar | center | top/bottom and their corners
-                property real panelSpacing: LayoutPresets.flamenco.control.panelSpacing
-                property string align: LayoutPresets.flamenco.control.align  // auto (next to its bar button) | left | center | right
+                property string placement: LayoutPresets.defaults.control.placement  // bar | center | top/bottom and their corners
+                property real panelSpacing: LayoutPresets.defaults.control.panelSpacing
+                property string activityPlacement: LayoutPresets.defaults.control.activityPlacement  // the activity panel: bar | center-left | center-right
+                // the wallpaper switcher's grid: bar | center | bottom. Here, not in `wallpaper`,
+                // because saved layouts copy whole sections and shouldn't carry wallpaper paths.
+                property string wallpaperPlacement: LayoutPresets.defaults.control.wallpaperPlacement
+                property string align: LayoutPresets.defaults.control.align  // auto (next to its bar button) | left | center | right
                 // pills | grid (editable) | cards | classic
-                property string style: LayoutPresets.flamenco.control.style
+                property string style: LayoutPresets.defaults.control.style
                 property var grid: []                 // the grid's tiles in order: [{ id, w }] (w: 1 half, 2 whole row); [] = the default
-                property int width: LayoutPresets.flamenco.control.width
-                property int columns: LayoutPresets.flamenco.control.columns
+                property int width: LayoutPresets.defaults.control.width
+                property int columns: LayoutPresets.defaults.control.columns
                 property var sections: ({ header: true, sliders: true, tiles: true, media: true })
                 property var tiles: []                // shown tiles in order; [] = all, in the default order
             }
@@ -290,11 +301,11 @@ Singleton {
             }
 
             property JsonObject launcher: JsonObject {
-                property string placement: LayoutPresets.flamenco.launcher.placement
+                property string placement: LayoutPresets.defaults.launcher.placement
                 property string superKeyAction: "launcher" // launcher | off
                 property real superHold: 0.6          // s: Super held longer than this isn't a tap
-                property int maxResults: LayoutPresets.flamenco.launcher.maxResults
-                property int width: LayoutPresets.flamenco.launcher.width
+                property int maxResults: LayoutPresets.defaults.launcher.maxResults
+                property int width: LayoutPresets.defaults.launcher.width
                 property bool calculator: true
                 property bool clipboard: true
                 property bool emoji: true             // ":" searches emoji
@@ -307,7 +318,8 @@ Singleton {
                 property bool webSearch: true         // "search the web for …" last
                 property string webEngine: "duckduckgo" // duckduckgo | google | bing | brave | startpage | ecosia | a URL with %s
                 property bool files: true             // "/" searches files in your home folder
-                property string view: LayoutPresets.flamenco.launcher.view          // grid | list (apps as a grid with categories, until you type)
+                property string view: LayoutPresets.defaults.launcher.view          // grid | list (apps as a grid with categories, until you type)
+                property bool startMenu: LayoutPresets.defaults.launcher.startMenu   // a card with search on top and the session below, and a filled start button
                 property string sortOrder: "default"
                 property var folders: []              // [{ id, name, apps: [desktop ids] }]
                 property var pinned: []               // desktop ids, first when nothing's typed (Ctrl+P pins)
@@ -377,9 +389,14 @@ Singleton {
             property JsonObject notifications: JsonObject {
                 property bool popups: true
                 property bool dnd: false
+                property real dndUntil: 0             // ms since 1970 when it goes off by itself (0: when told to)
+                property string dndSchedule: "off"    // off | custom (between dndFrom and dndTo)
+                property string dndFrom: "22:00"
+                property string dndTo: "07:00"
+                property bool dndScheduled: false     // the schedule has turned it on for this stretch
                 // who shows notifications: flamenco (the shell's own, with history) | mako (themed from the shell's colors)
                 property string backend: "flamenco"
-                property string position: LayoutPresets.flamenco.notifications.position  // top-right | top-left | top-center | bottom-right | bottom-left
+                property string position: LayoutPresets.defaults.notifications.position  // top-right | top-left | top-center | bottom-right | bottom-left
                 property int timeout: 6
                 // per-app rules (Settings → Notifications → App rules):
                 // [{ app, contains, popup: default|never|always, sound: bool, urgency: default|low|normal|critical,
@@ -494,7 +511,6 @@ Singleton {
                 property bool showHumidity: true
                 property bool showSunTimes: true
                 property bool showHourly: true        // next 12 hours in the Weather tab
-                property bool showInOverview: true    // weather card on the dashboard's Overview tab
             }
 
             // Keyboard layout + shortcuts, written into niri's config by `flamenco keyboard apply`
@@ -664,12 +680,11 @@ Singleton {
 
             // Dashboard: the clock/calendar popout
             property JsonObject dashboard: JsonObject {
-                property int width: LayoutPresets.flamenco.dashboard.width  // compact calendar width
-                property string placement: LayoutPresets.flamenco.dashboard.placement  // bar | center | top/bottom and their corners
-                property real panelSpacing: LayoutPresets.flamenco.dashboard.panelSpacing
-                property string style: LayoutPresets.flamenco.dashboard.style  // hub (wide, a rail on the left, Home first) | tabs (compact)
-                property string defaultTab: LayoutPresets.flamenco.dashboard.defaultTab  // tabs layout: overview | media | wallpapers | weather
-                property bool showUser: true
+                property int width: LayoutPresets.defaults.dashboard.width  // compact calendar width
+                property string placement: LayoutPresets.defaults.dashboard.placement  // bar | center | top/bottom and their corners
+                property real panelSpacing: LayoutPresets.defaults.dashboard.panelSpacing
+                property string style: LayoutPresets.defaults.dashboard.style  // hub (wide, a rail on the left, Home first) | tabs (compact)
+                property string defaultTab: LayoutPresets.defaults.dashboard.defaultTab  // tabs layout: overview | media | wallpapers | weather
                 property bool showMedia: true
             }
 
@@ -677,21 +692,21 @@ Singleton {
             // The audio visualizer (cava): the bar's, the desktop widget's, the dashboard's and the big band's
             property JsonObject visualizer: JsonObject {
                 property bool enabled: true
-                property string style: LayoutPresets.flamenco.visualizer.style  // ribbon | bars | mirror | wave | dots | radial | peaks | orbit | spark
-                property string colors: LayoutPresets.flamenco.visualizer.colors  // accent | palette | rainbow | fire | mono
-                property string motion: LayoutPresets.flamenco.visualizer.motion  // smooth | snappy | bouncy | gravity
+                property string style: LayoutPresets.defaults.visualizer.style  // ribbon | bars | mirror | wave | dots | radial | peaks | orbit | spark
+                property string colors: LayoutPresets.defaults.visualizer.colors  // accent | palette | rainbow | fire | mono
+                property string motion: LayoutPresets.defaults.visualizer.motion  // smooth | snappy | bouncy | gravity
                 property real gain: 1.0
                 property real response: 1.0
                 property real decay: 0.45
                 property real intensity: 0.65
-                property bool symmetric: false
+                property bool symmetric: LayoutPresets.defaults.visualizer.symmetric
                 property int bars: 24                 // how finely cava splits the sound (8–64)
                 property int fps: 60                  // 30 | 60
                 // the big one: a band across the desktop (under windows) while something plays
-                property bool band: false
-                property int bandHeight: 220
-                property string bandPosition: "bottom" // bottom | center | top
-                property real bandOpacity: 0.85
+                property bool band: LayoutPresets.defaults.visualizer.band
+                property int bandHeight: LayoutPresets.defaults.visualizer.bandHeight
+                property string bandPosition: LayoutPresets.defaults.visualizer.bandPosition  // bottom | center | top
+                property real bandOpacity: LayoutPresets.defaults.visualizer.bandOpacity
             }
 
             // Digital wellbeing: screen time per app (kept on this computer only), limits and breaks
@@ -766,7 +781,7 @@ Singleton {
     }
 
     function resetArea(area) {
-        const preset = LayoutPresets.flamenco;
+        const preset = LayoutPresets.defaults;
         const a = adapter.appearance;
         if (area === "sidebar") {
             adapter.general.hiddenSettingsPages = [];
@@ -778,10 +793,11 @@ Singleton {
             // The start icon belongs to the independent icon reset.
             delete bar.startIcon;
             delete bar.iconScale;
+            LayoutPresets.clearPlaced(adapter);
             LayoutPresets.applySections(adapter, {
                 bar, dock: { enabled: false, style: "classic", position: "bottom" },
                 control: Object.assign({}, preset.control, { grid: [], tiles: [], sections: { header: true, sliders: true, tiles: true, media: true } }),
-                launcher: preset.launcher, dashboard: preset.dashboard, notifications: preset.notifications
+                launcher: preset.launcher, dashboard: preset.dashboard, visualizer: preset.visualizer, notifications: preset.notifications
             });
             a.screenFrame = preset.appearance.screenFrame;
             a.frameWidth = preset.appearance.frameWidth;
@@ -814,7 +830,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 25
+    readonly property int currentVersion: 28
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -897,13 +913,6 @@ Singleton {
             if ((adapter.appearance.uiIcons || "flamenco") === "flamenco")
                 adapter.appearance.uiIcons = "apps";
         }
-        if (v < 23) {
-            // A retired preset leaves its configured values intact as a custom look.
-            const a = adapter.appearance;
-            if (!LayoutPresets.choices().some(p => p.id === a.layoutPreset)
-                    && !(a.customLayouts || []).some(p => p.id === a.layoutPreset))
-                a.layoutPreset = "";
-        }
         if (v < 13) {
             // Flamenco Launcher is the only launcher and opens as a grid.
             adapter.launcher.view = "grid";
@@ -951,7 +960,7 @@ Singleton {
         if (v < 22 && adapter.appearance.layoutPreset === "flamenco") {
             // Upgrade the previous centered layout without moving custom edge placements.
             const l = adapter.launcher;
-            const defaults = LayoutPresets.flamenco.launcher;
+            const defaults = LayoutPresets.defaults.launcher;
             if (l.placement === "center") {
                 l.placement = defaults.placement;
                 l.view = defaults.view;
@@ -965,6 +974,23 @@ Singleton {
         // Enable live Alt+Tab on existing installations once. Later opt-outs stick.
         if (v < 25)
             adapter.switcher.previews = true;
+        if (v < 26 && adapter.appearance.layoutPreset === "classic")
+            adapter.launcher.startMenu = true;
+        if (v < 27) {
+            // Modern - Full became Flamenco, and the Flamenco before it Flamenco 2.0; the
+            // other presets were retired. A retired preset leaves its configured values intact as a custom look.
+            // Last, as the upgrades above go by the old ids.
+            const a = adapter.appearance;
+            if (a.layoutPreset === "modern-full")
+                a.layoutPreset = "flamenco";
+            else if (a.layoutPreset === "flamenco")
+                a.layoutPreset = "flamenco-legacy";
+            else if (!(a.customLayouts || []).some(p => p.id === a.layoutPreset))
+                a.layoutPreset = "";
+        } else if (v < 28 && adapter.appearance.layoutPreset === "modern") {
+            // test builds called the new Flamenco Modern
+            adapter.appearance.layoutPreset = "flamenco";
+        }
         adapter.configVersion = currentVersion;
     }
 

@@ -7,7 +7,7 @@ import qs.Services
 import qs.Widgets
 
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("control")
 
     OverlayPanel {
         id: panel
@@ -16,10 +16,10 @@ Variants {
         cardPadding: Math.round(Theme.sp4 * panel.spacingScale)
         hAlign: Settings.data.control.align === "auto" ? "right" : Settings.data.control.align
         followOrigin: Settings.data.control.align === "auto"
-        readonly property bool dashboard: ["calendar", "media", "weather", "system", "wellbeing"].includes(detail)
+        readonly property bool dashboard: ["media", "weather", "wellbeing"].includes(detail)
         readonly property bool wide: Settings.data.dashboard.style === "hub" && modelData.width >= 1100 * Theme.scale
         readonly property int detailWidth: wide ? 1120 : Math.max(560, Settings.data.dashboard.width)
-        cardWidth: Math.round((dashboard && detail !== "calendar" ? Math.max(detailWidth, qs.width) : Math.max(340, qs.width)) * Theme.scale)
+        cardWidth: Math.round((dashboard ? Math.max(detailWidth, qs.width) : Math.max(340, qs.width)) * Theme.scale)
         exclusiveKeyboard: dashboard
         onDetailChanged: if (shouldShow) resetScroll()
         onOpened: resetScroll()
@@ -28,10 +28,10 @@ Variants {
         readonly property real spacingScale: Math.max(1, Math.min(1.6, Settings.data.control.panelSpacing ?? 1))
         readonly property var qs: Settings.data.control
         // the grid: pill tiles, editable by pressing and holding (TileGrid)
-        readonly property bool grid: qs.style === "grid"
-        readonly property var allTiles: ["wifi", "bluetooth", "dnd", "night", "caffeine", "power", "vpn", "dark", "record", "widgets"]
+        readonly property bool grid: !["pills", "cards", "classic"].includes(qs.style)
+        readonly property var allTiles: ["wifi", "bluetooth", "dnd", "night", "caffeine", "power", "vpn", "dark", "record", "widgets"].concat(Power.hasBattery || (qs.tiles || []).includes("airplane") ? ["airplane"] : [])
         readonly property var tileIds: (qs.tiles?.length ? qs.tiles : allTiles).filter(t => allTiles.includes(t))
-        readonly property var tileComps: ({ wifi: tile_wifi, bluetooth: tile_bluetooth, dnd: tile_dnd, night: tile_night, caffeine: tile_caffeine, power: tile_power, vpn: tile_vpn, dark: tile_dark, record: tile_record, widgets: tile_widgets })
+        readonly property var tileComps: ({ wifi: tile_wifi, bluetooth: tile_bluetooth, dnd: tile_dnd, night: tile_night, caffeine: tile_caffeine, power: tile_power, vpn: tile_vpn, dark: tile_dark, record: tile_record, widgets: tile_widgets, airplane: tile_airplane })
 
         ColumnLayout {
             width: parent.width
@@ -142,7 +142,7 @@ Variants {
                     visible: opacity > 0
                     enabled: panel.detail !== ""
                     active: panel.detail !== "" || opacity > 0
-                    sourceComponent: panel.detail === "background" ? backgroundC : panel.detail === "wifi" ? wifiC : panel.detail === "bluetooth" ? btC : panel.detail === "audio" ? audioC : panel.detail === "mic" ? micC : panel.detail === "mixer" ? mixerC : panel.detail === "night" ? nightC : panel.detail === "vpn" ? vpnC : panel.detail === "power" ? powerC : null
+                    sourceComponent: panel.detail === "background" ? backgroundC : panel.detail === "wifi" ? wifiC : panel.detail === "bluetooth" ? btC : panel.detail === "audio" ? audioC : panel.detail === "mic" ? micC : panel.detail === "mixer" ? mixerC : panel.detail === "night" ? nightC : panel.detail === "vpn" ? vpnC : panel.detail === "dnd" ? dndC : panel.detail === "power" ? powerC : null
                 }
             }
         }
@@ -192,9 +192,24 @@ Variants {
                         tint: Theme.accent3
                         icon: "do_not_disturb_on"
                         title: I18n.tr("Do not disturb")
-                        subtitle: Notifs.dnd ? I18n.tr("On") : I18n.tr("Off")
+                        subtitle: Notifs.dndStatus
                         active: Notifs.dnd
+                        hasDetails: true
                         onClicked: Notifs.setDnd(!Notifs.dnd)
+                        onDetailsClicked: Panels.controlDetail = "dnd"
+                    }
+        }
+
+        Component {
+            id: tile_airplane
+                    FTile {
+                        Layout.fillWidth: true
+                        tint: Theme.accent
+                        icon: Airplane.on ? "airplanemode_active" : "airplanemode_inactive"
+                        title: I18n.tr("Airplane mode")
+                        subtitle: Airplane.on ? I18n.tr("On") : I18n.tr("Off")
+                        active: Airplane.on
+                        onClicked: Airplane.set(!Airplane.on)
                     }
         }
 
@@ -234,7 +249,7 @@ Variants {
                         icon: Power.profileIcon
                         title: I18n.tr("Power")
                         subtitle: Power.profileName
-                        active: Power.profileName !== "Balanced"
+                        active: Power.profileId !== "balanced"
                         hasDetails: true
                         onClicked: Power.cycleProfile()
                         onDetailsClicked: Panels.controlDetail = "power"
@@ -304,7 +319,7 @@ Variants {
                         tint: Theme.accent3
                         icon: "widgets"
                         title: I18n.tr("Desktop widgets")
-                        subtitle: Settings.data.desktop.enabled ? (Settings.data.desktop.widgets.length ? Settings.data.desktop.widgets.length + " on the desktop" : I18n.tr("Add some")) : I18n.tr("Off")
+                        subtitle: Settings.data.desktop.enabled ? (Settings.data.desktop.widgets.length ? Settings.data.desktop.widgets.length + I18n.tr(" on the desktop") : I18n.tr("Add some")) : I18n.tr("Off")
                         active: Settings.data.desktop.enabled && Settings.data.desktop.widgets.length > 0
                         onClicked: {
                             Settings.data.desktop.enabled = true;
@@ -351,6 +366,7 @@ Variants {
         Component { id: powerC; PowerPage { onBack: Panels.controlDetail = "" } }
         Component { id: micC; AudioDevicesPage { onBack: Panels.controlDetail = ""; input: true } }
         Component { id: mixerC; MixerPage { onBack: Panels.controlDetail = "" } }
+        Component { id: dndC; DndPage { onBack: Panels.controlDetail = "" } }
         Component { id: nightC; NightPage { onBack: Panels.controlDetail = "" } }
     }
 }

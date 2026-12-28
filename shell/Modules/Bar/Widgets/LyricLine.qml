@@ -10,7 +10,7 @@ BarChip {
     property string screenName
     property int barLevel: 0
     property bool barVisible: Media.playing && Lyrics.line !== "" && barLevel < 2 && !Theme.barVertical
-    onClicked: Panels.openDashboard("media", screenName)
+    onClicked: Panels.openDashboard("media", screenName, root)
     Component.onCompleted: Lyrics.users++
     Component.onDestruction: Lyrics.users--
 

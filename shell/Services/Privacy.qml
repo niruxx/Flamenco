@@ -45,9 +45,7 @@ Singleton {
         : screenSources ? I18n.tr("Source") + ": " + screenSources : I18n.tr("Screen capture"))
     readonly property var pwCamUsers: [...new Set(videoReaders.filter(n => root.isCameraReader(n)).map(n => root.appName(n)))]
 
-    readonly property bool any: mic || camera || screen
-
-    function appName(n, fallback = "an app") {
+    function appName(n, fallback = I18n.tr("an app")) {
         const p = n.properties ?? {};
         return p["application.name"] || p["application.process.binary"] || p["node.name"] || fallback;
     }

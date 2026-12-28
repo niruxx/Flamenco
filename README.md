@@ -14,7 +14,7 @@
   <a href="docs/guide.md#troubleshooting">Troubleshooting</a>
 </p>
 
-**Flamenco Shell** brings a bar, launcher, control center, notifications and lock screen to Wayland compositors. [Umbriel](docs/guide.md#umbriel-sway-mango) is the primary one. [niri](https://github.com/YaLTeR/niri) and [Hyprland](https://hyprland.org) are supported too, and there is new, not yet widely tested support for [Sway and Mango](docs/guide.md#umbriel-sway-mango). It runs on [Quickshell](https://quickshell.org) and includes a Settings app for both the shell and your compositor.
+**Flamenco Shell** brings a bar, launcher, control center, notifications and lock screen to Wayland compositors. [Umbriel](docs/guide.md#umbriel-sway-mango) is the primary one. [niri](https://github.com/YaLTeR/niri) and [Hyprland](https://hyprland.org) are supported too, and there is new, not yet widely tested support for [Sway, Scroll, Mango and labwc](docs/guide.md#umbriel-sway-mango). It runs on [Quickshell](https://quickshell.org) and includes a Settings app for both the shell and your compositor.
 
 The default layout puts workspaces on the left, media in the middle and system controls on the right. Open Settings to move the bar to another edge, change its widgets or switch layouts. You can keep your colors when you change layouts.
 
@@ -42,7 +42,9 @@ On Arch Linux, you can build the package instead with `(cd packaging/arch && mak
 | [niri](docs/guide.md#getting-started) | `flamenco niri-config --print` | `flamenco niri-config` |
 | [Hyprland](docs/guide.md#hyprland) | `flamenco hyprland-config --print` | `flamenco hyprland-config` |
 | [Sway](docs/guide.md#umbriel-sway-mango) | `flamenco sway-config --print` | `flamenco sway-config` |
+| [Scroll](docs/guide.md#umbriel-sway-mango) | `flamenco scroll-config --print` | `flamenco scroll-config` |
 | [Mango](docs/guide.md#umbriel-sway-mango) | `flamenco mango-config --print` | `flamenco mango-config` |
+| [labwc](docs/guide.md#umbriel-sway-mango) | `flamenco labwc-config --print` | `flamenco labwc-config` |
 
 Log out and start your compositor session. The generated configuration starts Flamenco automatically. Run `flamenco setup` to reopen the setup wizard.
 
@@ -73,7 +75,7 @@ Choose from **19 built-in palettes** in **Settings → Appearance**. Each has a 
 
 ## Gallery
 
-Captured on niri at 1600 × 900 with the Flamenco layout and a custom wallpaper.
+Captured on niri at 1600 × 900 with the Flamenco 2.0 layout and a custom wallpaper.
 
 <p align="center">
   <img src="docs/screenshots/desktop.png" alt="The Flamenco desktop" width="100%">

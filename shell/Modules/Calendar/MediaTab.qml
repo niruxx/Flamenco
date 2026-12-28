@@ -198,7 +198,7 @@ ColumnLayout {
             model: Media.players
             FButton {
                 required property var modelData
-                text: modelData.identity || "Player"
+                text: modelData.identity || I18n.tr("Player")
                 icon: modelData.isPlaying ? "graphic_eq" : "music_note"
                 variant: modelData === Media.player ? "filled" : "tonal"
                 implicitHeight: 30

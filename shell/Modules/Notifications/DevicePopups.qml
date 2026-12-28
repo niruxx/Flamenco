@@ -106,7 +106,7 @@ Variants {
                         spacing: 2
                         FText {
                             Layout.fillWidth: true
-                            text: card.info.label + (card.added ? " connected" : " disconnected")
+                            text: card.info.label + (card.added ? I18n.tr(" connected") : I18n.tr(" disconnected"))
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }

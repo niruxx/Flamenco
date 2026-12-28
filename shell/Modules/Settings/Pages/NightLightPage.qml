@@ -32,7 +32,7 @@ CompactPage {
         ChoiceRow {
             title: I18n.tr("Turn on by itself")
             subtitle: page.n.schedule === "sun" ? (Toggles.sunKnown ? I18n.tr("Sunset to sunrise where you are (from the weather's location)") : I18n.tr("Sunset and sunrise need weather on, which knows your location"))
-                : page.n.schedule === "custom" ? "Between the times below" : "Only when you turn it on"
+                : page.n.schedule === "custom" ? I18n.tr("Between the times below") : I18n.tr("Only when you turn it on")
             icon: "schedule"
             target: page.n
             key: "schedule"

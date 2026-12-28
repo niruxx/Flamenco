@@ -16,11 +16,12 @@ Group {
         { value: "islands", label: I18n.tr("Islands"), hint: I18n.tr("Separate floating groups") },
         { value: "floating", label: I18n.tr("Floating"), hint: I18n.tr("One rounded bar") },
         { value: "attached", label: I18n.tr("Attached"), hint: I18n.tr("Flush with the edge") },
-        { value: "framed", label: I18n.tr("Framed"), hint: I18n.tr("Solid bar, pill groups") },
-        { value: "capsule", label: I18n.tr("Capsule"), hint: I18n.tr("One pill, centered") },
-        { value: "minimal", label: I18n.tr("Minimal"), hint: I18n.tr("No bar, just widgets") },
-        { value: "outline", label: I18n.tr("Outline"), hint: I18n.tr("See-through, outlined") }
-    ]
+        { value: "framed", label: I18n.tr("Framed"), hint: I18n.tr("Solid bar, pill groups"), advanced: true },
+        { value: "notch", label: I18n.tr("Notches"), hint: I18n.tr("Tabs growing out of the edge") },
+        { value: "capsule", label: I18n.tr("Capsule"), hint: I18n.tr("One pill, centered"), advanced: true },
+        { value: "minimal", label: I18n.tr("Minimal"), hint: I18n.tr("No bar, just widgets"), advanced: true },
+        { value: "outline", label: I18n.tr("Outline"), hint: I18n.tr("See-through, outlined"), advanced: true }
+    ].filter(s => !s.advanced || Panels.advanced || s.value === b.style)
 
     Item {
         Layout.fillWidth: true
@@ -63,7 +64,7 @@ Group {
                             GradientStop { position: 1; color: Theme.mix(Theme.accent2, Theme.bg, 0.6) }
                         }
                         readonly property int bh: 9
-                        readonly property int m: tile.st === "attached" || tile.st === "framed" ? 0 : 3
+                        readonly property int m: ["attached", "framed", "notch"].includes(tile.st) ? 0 : 3
                         // a window
                         Rectangle {
                             x: 10
@@ -95,6 +96,13 @@ Group {
                             border.width: tile.st === "outline" ? 1 : 0
                             border.color: Theme.alpha(Theme.text, 0.5)
                         }
+                        // notch: the frame's band, which the groups grow out of
+                        Rectangle {
+                            visible: tile.st === "notch"
+                            width: parent.width
+                            height: 3
+                            color: Theme.bg
+                        }
                         // capsule
                         Rectangle {
                             visible: tile.st === "capsule"
@@ -111,14 +119,18 @@ Group {
                             Rectangle {
                                 required property var modelData
                                 readonly property bool cap: tile.st === "capsule"
-                                readonly property real span: cap ? shot.width * 0.62 - 6 : shot.width - shot.m * 2 - (tile.st === "islands" ? 0 : 6)
-                                readonly property real start: cap ? (shot.width - shot.width * 0.62) / 2 + 3 : shot.m + (tile.st === "islands" ? 0 : 3)
+                                readonly property bool tab: tile.st === "notch"
+                                readonly property bool solid: tab || tile.st === "islands"
+                                readonly property real span: cap ? shot.width * 0.62 - 6 : shot.width - shot.m * 2 - (solid ? 0 : 6)
+                                readonly property real start: cap ? (shot.width - shot.width * 0.62) / 2 + 3 : shot.m + (solid ? 0 : 3)
                                 width: span * modelData.w * (cap ? 0.95 : 1)
-                                height: tile.st === "islands" ? shot.bh : tile.st === "framed" ? shot.bh - 3 : 3
+                                height: solid ? shot.bh : tile.st === "framed" ? shot.bh - 3 : 3
                                 x: start + (span - width) * modelData.at
                                 y: shot.m + (shot.bh - height) / 2
-                                radius: height / 2
-                                color: tile.st === "islands" ? Theme.bg : tile.st === "framed" ? Theme.surfaceHighest : Theme.alpha(Theme.text, tile.st === "minimal" ? 0.9 : 0.55)
+                                radius: tab ? 3 : height / 2
+                                topLeftRadius: tab ? 0 : radius
+                                topRightRadius: tab ? 0 : radius
+                                color: solid ? Theme.bg : tile.st === "framed" ? Theme.surfaceHighest : Theme.alpha(Theme.text, tile.st === "minimal" ? 0.9 : 0.55)
                             }
                         }
                     }
@@ -162,10 +174,12 @@ Group {
     }
 
     SliderRow { title: I18n.tr("Thickness"); icon: "height"; target: root.b; key: "height"; from: 28; to: 56; stepSize: 2; suffix: " px" }
+    SliderRow { visible: Theme.barNotch && !Theme.barFit; title: I18n.tr("Margin at the ends"); subtitle: I18n.tr("Above 0, one notch holds every group"); icon: "width"; target: root.b; key: "endMargin"; from: 0; to: 400; stepSize: 10; suffix: " px" }
     SettingRow {
         visible: !Theme.barFlush
+        advanced: true
         title: I18n.tr("Distance from the edge")
-        subtitle: (root.b.margin ?? -1) < 0 ? I18n.tr("Matching the windows' gap (") + Theme.edge + " px), so the bar, panels and windows line up" : I18n.tr("Its own distance")
+        subtitle: (root.b.margin ?? -1) < 0 ? I18n.tr("Matching the windows' gap (") + Theme.edge + I18n.tr(" px), so the bar, panels and windows line up") : I18n.tr("Its own distance")
         icon: "border_outer"
         Row {
             spacing: 8
@@ -177,7 +191,7 @@ Group {
                 stepSize: 1
                 value: (root.b.margin ?? -1) < 0 ? Theme.edge : root.b.margin
                 showValue: true
-                valueText: (root.b.margin ?? -1) < 0 ? "auto" : Math.round(value) + " px"
+                valueText: (root.b.margin ?? -1) < 0 ? I18n.tr("auto") : Math.round(value) + " px"
                 onMoved: v => root.b.margin = Math.round(v)
             }
             FIconButton {
@@ -191,7 +205,8 @@ Group {
         }
     }
     SettingRow {
-        visible: !Theme.barFlush && root.b.style !== "minimal"
+        visible: Theme.barNotch || !Theme.barFlush && root.b.style !== "minimal"
+        advanced: true
         title: I18n.tr("Corner radius")
         subtitle: Theme.barRadiusSetting < 0 ? I18n.tr("Following Appearance → Corner roundness") : I18n.tr("Its own rounding (never more than fully round ends)")
         icon: "rounded_corner"
@@ -205,7 +220,7 @@ Group {
                 stepSize: 1
                 value: Theme.barRadiusSetting < 0 ? Theme.barRadius : Theme.barRadiusSetting
                 showValue: true
-                valueText: Theme.barRadiusSetting < 0 ? "auto" : Math.round(value) + " px"
+                valueText: Theme.barRadiusSetting < 0 ? I18n.tr("auto") : Math.round(value) + " px"
                 onMoved: v => root.b[root.radiusKey] = Math.round(v)
             }
             FIconButton {
@@ -226,6 +241,6 @@ Group {
         segWidth: 100
         options: [{ value: 0.6, label: I18n.tr("Compact") }, { value: 1, label: I18n.tr("Normal") }, { value: 1.5, label: I18n.tr("Roomy") }]
     }
-    SwitchRow { visible: ["floating", "islands", "capsule"].includes(root.b.style); title: I18n.tr("Outline"); subtitle: I18n.tr("A thin border around the bar"); icon: "border_style"; target: root.b; key: "border" }
-    SwitchRow { visible: !Theme.barFlush && !["minimal", "outline"].includes(root.b.style); title: I18n.tr("Shadow"); subtitle: Settings.data.appearance.shadows ? "" : I18n.tr("Drop shadows are off in Appearance"); icon: "shadow"; target: root.b; key: "shadow" }
+    SwitchRow { advanced: true; visible: ["floating", "islands", "capsule"].includes(root.b.style); title: I18n.tr("Outline"); subtitle: I18n.tr("A thin border around the bar"); icon: "border_style"; target: root.b; key: "border" }
+    SwitchRow { advanced: true; visible: !Theme.barFlush && !["minimal", "outline"].includes(root.b.style); title: I18n.tr("Shadow"); subtitle: Settings.data.appearance.shadows ? "" : I18n.tr("Drop shadows are off in Appearance"); icon: "shadow"; target: root.b; key: "shadow" }
 }

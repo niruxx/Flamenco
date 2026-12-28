@@ -54,7 +54,7 @@ Singleton {
 
     function timeOf(e) {
         if (e.allDay)
-            return "All day";
+            return I18n.tr("All day");
         const s = new Date(e.start), en = new Date(e.end);
         const f = d => Qt.formatTime(d, Settings.data.general.use24h ? "HH:mm" : "h:mm AP");
         return f(s) + (e.end !== e.start ? " – " + f(en) : "");

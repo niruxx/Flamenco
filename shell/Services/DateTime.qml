@@ -15,7 +15,6 @@ Singleton {
     property var st: ({})
     property var zones: []
     property string detected: ""
-    readonly property bool busy: terminal.running
     readonly property var cfg: Settings.data.datetime
 
     function refresh() {

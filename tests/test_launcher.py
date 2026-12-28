@@ -27,7 +27,12 @@ class LauncherTest(unittest.TestCase):
 import QtQuick
 import Quickshell
 import qs.Modules.Launcher
-ShellRoot { Launcher {} }
+import qs.Services
+ShellRoot {
+    Launcher {}
+    // panels are built when first opened
+    Component.onCompleted: Panels.build("launcher", Quickshell.screens[0].name)
+}
 """)
             path = shell / "Modules/Launcher/Launcher.qml"
             path.write_text(path.read_text().replace('        id: panel', """
@@ -87,9 +92,10 @@ ShellRoot { Launcher {} }
                     panel.switchTab("files");
                     check(panel.term === b.name && panel.mode === "files", "file query");
                     panel.query = "";
-                    panel.switchTab("plugins");
-                    panel.activate(panel.results.find(r => r.subtitle === ">"));
+                    panel.switchTab("all");
+                    panel.query = ">ls";
                     check(panel.mode === "run", "tool");
+                    check(!panel.tabs.some(t => t.value === "plugins"), "no plugins tab");
                     console.log("LAUNCHER_OK");
                 } finally {
                     Qt.quit();
@@ -101,3 +107,73 @@ ShellRoot { Launcher {} }
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             self.assertNotRegex(result.stdout, r"@Modules/Launcher/|ReferenceError|TypeError")
             self.assertIn("LAUNCHER_OK", result.stdout)
+
+    def test_right_click_menu(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "flamenco").mkdir()
+            apps = root / "applications"
+            apps.mkdir()
+            for name in ["First", "Second"]:
+                (apps / f"{name}.desktop").write_text(
+                    f"[Desktop Entry]\nType=Application\nName={name}\nExec=/usr/bin/true\n"
+                    "Actions=extra;\n[Desktop Action extra]\nName=Extra\nExec=/usr/bin/true\n")
+            shell = root / "shell"
+            shutil.copytree(ROOT / "shell", shell)
+            (shell / "shell.qml").write_text("""
+import QtQuick
+import Quickshell
+import qs.Modules.Launcher
+import qs.Services
+ShellRoot {
+    Launcher {}
+    // panels are built when first opened
+    Component.onCompleted: Panels.build("launcher", Quickshell.screens[0].name)
+}
+""")
+            path = shell / "Modules/Launcher/Launcher.qml"
+            text = path.read_text().replace("import QtQuick\n", "import QtQuick\nimport QtTest\n", 1)
+            path.write_text(text.replace('        id: panel', """
+        id: panel
+        TestEvent { id: input }
+        Timer {
+            interval: 500
+            repeat: true
+            running: panel.modelData === Quickshell.screens[0]
+            property int turn: 0
+            function check(value, label) {
+                if (!value) { Qt.quit(); throw Error("Check failed " + label); }
+            }
+            function rightClick(item) {
+                input.mouseClick(item, item.width / 3, item.height / 2, Qt.RightButton, Qt.NoModifier, 1);
+            }
+            onTriggered: {
+                const grid = turn >= 2, view = grid ? appGrid : list;
+                if (turn === 0) {
+                    panel.lc.view = "list";
+                    Panels.open("launcher", panel.modelData.name);
+                } else if (turn === 1 || turn === 3) {
+                    const pinned = panel.pinned.length;
+                    rightClick(view.itemAtIndex(0));
+                    check(appMenu.visible && panel.pinned.length === pinned, "menu opens, nothing pinned");
+                    check(appMenu.items.some(i => i.label === "Extra"), "the app's own action");
+                    appMenu.pick(appMenu.items.findIndex(i => (i.icon || '').startsWith("keep")));
+                    check(panel.pinned.length === (grid ? 0 : 1), "pin and unpin");
+                    check(panel.shouldShow, "launcher stays open");
+                    panel.lc.view = "grid";
+                } else if (turn === 4) {
+                    appMenu.show(Apps.all[0], Qt.point(99999, 99999));
+                    check(appMenu.x + appMenu.width <= panel.width && appMenu.y >= 0, "kept on screen");
+                    appMenu.pick(0);
+                    check(!panel.shouldShow, "open launches and closes");
+                    console.log("MENU_OK");
+                    Qt.quit();
+                }
+                turn++;
+            }
+        }""", 1))
+            env = dict(os.environ, XDG_CONFIG_HOME=tmp, XDG_CACHE_HOME=tmp, XDG_STATE_HOME=tmp, XDG_DATA_HOME=tmp, XDG_DATA_DIRS=tmp)
+            result = subprocess.run([QS, "-p", str(shell)], env=env, text=True, timeout=10,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertNotRegex(result.stdout, r"ReferenceError|TypeError")
+            self.assertIn("MENU_OK", result.stdout)

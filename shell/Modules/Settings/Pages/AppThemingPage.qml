@@ -123,10 +123,10 @@ CompactPage {
             }
         }
         SettingRow {
-            title: AppTheming.following ? I18n.tr("Using another desktop too?") : I18n.tr("Apps use ") + (page.o.scheme === "kde" ? I18n.tr("KDE's") : I18n.tr("GNOME's")) + " defaults"
+            title: AppTheming.following ? I18n.tr("Using another desktop too?") : page.o.scheme === "kde" ? I18n.tr("Apps use KDE's defaults") : I18n.tr("Apps use GNOME's defaults")
             subtitle: AppTheming.following
-                ? "Before switching to GNOME or Plasma, pick its defaults here: Flamenco's colors come out of GTK, GNOME and KDE settings (your own files from before Flamenco come back), so the other desktop and its tools (GNOME Tweaks, System Settings) work as usual. Pick Flamenco again when you're back."
-                : "Flamenco won't re-theme apps until you pick Flamenco again. Restart open apps to see the change."
+                ? I18n.tr("Before switching to GNOME or Plasma, pick its defaults here: Flamenco's colors come out of GTK, GNOME and KDE settings (your own files from before Flamenco come back), so the other desktop and its tools (GNOME Tweaks, System Settings) work as usual. Pick Flamenco again when you're back.")
+                : I18n.tr("Flamenco won't re-theme apps until you pick Flamenco again. Restart open apps to see the change.")
             icon: AppTheming.following ? "swap_horiz" : "check_circle"
         }
     }
@@ -153,7 +153,7 @@ CompactPage {
                     spacing: 10
                     readonly property int r: page.o.matchRoundness ? Theme.rSm : page.o.radius
                     Repeater {
-                        model: ["Default", "Primary"]
+                        model: [I18n.tr("Default"), I18n.tr("Primary")]
                         Rectangle {
                             required property string modelData
                             required property int index
@@ -205,7 +205,7 @@ CompactPage {
         ColorChoiceRow {
             title: I18n.tr("Cursor color")
             subtitle: page.o.cursorTint === "" ? I18n.tr("As the cursor theme draws it")
-                : "A recolored copy of " + (page.o.cursorTheme || "the current cursor theme") + " (works best with two-tone themes: Adwaita, Breeze, Bibata). Apps opened before pick it up when restarted"
+                : I18n.tr("A recolored copy of ") + (page.o.cursorTheme || I18n.tr("the current cursor theme")) + I18n.tr(" (works best with two-tone themes: Adwaita, Breeze, Bibata). Apps opened before pick it up when restarted")
             icon: "arrow_selector_tool"
             target: page.o
             key: "cursorTint"
@@ -224,7 +224,7 @@ CompactPage {
         }
         SettingRow {
             title: AppTheming.scanning ? I18n.tr("Scanning installed themes…") : I18n.tr("Installed themes")
-            subtitle: page.inst.icons.length + " icon · " + page.inst.cursors.length + " cursor · " + page.inst.gtk.length + " GTK · " + page.inst.qtStyles.length + " Qt styles"
+            subtitle: page.inst.icons.length + I18n.tr(" icon · ") + page.inst.cursors.length + I18n.tr(" cursor · ") + page.inst.gtk.length + " GTK · " + page.inst.qtStyles.length + I18n.tr(" Qt styles")
             icon: "inventory_2"
             FIconButton { icon: "refresh"; onClicked: AppTheming.refreshInstalled() }
         }
@@ -240,14 +240,14 @@ CompactPage {
         }
         Repeater {
             model: [
-                { id: "kitty", name: "kitty", icon: "terminal", note: "Reloads open windows" },
-                { id: "ghostty", name: "Ghostty", icon: "terminal", note: "Reloads open windows; replaces its theme line (kept as a comment)" },
-                { id: "alacritty", name: "Alacritty", icon: "terminal", note: "Imports flamenco.toml; reloads by itself" },
-                { id: "foot", name: "foot", icon: "terminal", note: "New windows" },
-                { id: "pywalfox", name: "Firefox (pywalfox)", icon: "public", note: "Needs the pywalfox add-on and package; writes ~/.cache/wal/colors.json" },
-                { id: "vesktop", name: "Discord (Vesktop / Vencord)", icon: "forum", note: "Then turn on Flamenco under Vencord → Themes" },
-                { id: "spicetify", name: "Spotify (spicetify)", icon: "music_note", note: "Runs spicetify apply" },
-                { id: "vscode", name: "VS Code / VSCodium", icon: "code", note: "Then pick the Flamenco color theme" }
+                { id: "kitty", name: "kitty", icon: "terminal", note: I18n.tr("Reloads open windows") },
+                { id: "ghostty", name: "Ghostty", icon: "terminal", note: I18n.tr("Reloads open windows; replaces its theme line (kept as a comment)") },
+                { id: "alacritty", name: "Alacritty", icon: "terminal", note: I18n.tr("Imports flamenco.toml; reloads by itself") },
+                { id: "foot", name: "foot", icon: "terminal", note: I18n.tr("New windows") },
+                { id: "pywalfox", name: "Firefox (pywalfox)", icon: "public", note: I18n.tr("Needs the pywalfox add-on and package; writes ~/.cache/wal/colors.json") },
+                { id: "vesktop", name: "Discord (Vesktop / Vencord)", icon: "forum", note: I18n.tr("Then turn on Flamenco under Vencord → Themes") },
+                { id: "spicetify", name: "Spotify (spicetify)", icon: "music_note", note: I18n.tr("Runs spicetify apply") },
+                { id: "vscode", name: "VS Code / VSCodium", icon: "code", note: I18n.tr("Then pick the Flamenco color theme") }
             ]
             SettingRow {
                 id: appRow
@@ -308,6 +308,7 @@ CompactPage {
         }
         DropdownRow {
             visible: page.o.qt && page.o.qtStyle === "kvantum"
+            advanced: true
             title: I18n.tr("Kvantum theme")
             icon: "palette"
             target: page.o
@@ -315,13 +316,14 @@ CompactPage {
             placeholder: page.inst.kvantum.length ? I18n.tr("Select…") : I18n.tr("No Kvantum themes found")
             options: page.keep.concat(page.inst.kvantum)
         }
-        SwitchRow { visible: page.o.qt; title: I18n.tr("Generated stylesheet (QSS)"); subtitle: I18n.tr("Rounded controls, accent focus, custom scrollbars"); icon: "css"; target: page.o; key: "qss" }
-        SwitchRow { visible: page.o.qt; title: I18n.tr("KDE color scheme"); subtitle: I18n.tr("For KDE apps (Dolphin, Kate…) that read kdeglobals"); icon: "palette"; target: page.o; key: "kdeColors" }
+        SwitchRow { advanced: true; visible: page.o.qt; title: I18n.tr("Generated stylesheet (QSS)"); subtitle: I18n.tr("Rounded controls, accent focus, custom scrollbars"); icon: "css"; target: page.o; key: "qss" }
+        SwitchRow { advanced: true; visible: page.o.qt; title: I18n.tr("KDE color scheme"); subtitle: I18n.tr("For KDE apps (Dolphin, Kate…) that read kdeglobals"); icon: "palette"; target: page.o; key: "kdeColors" }
     }
 
     Group {
         pane: "qt"
         eligible: page.o.qt
+        advanced: true
         title: I18n.tr("Custom QSS")
         CodeEditor {
             target: page.o
@@ -345,12 +347,13 @@ CompactPage {
         }
         SwitchRow { visible: page.o.gtk; title: I18n.tr("GTK 3"); icon: "looks_3"; target: page.o; key: "gtk3" }
         SwitchRow { visible: page.o.gtk; title: I18n.tr("GTK 4 / libadwaita"); icon: "looks_4"; target: page.o; key: "gtk4" }
-        SwitchRow { visible: page.o.gtk; title: I18n.tr("Extra styling"); subtitle: I18n.tr("Apply radius, button and scrollbar options, not just colors"); icon: "auto_awesome"; target: page.o; key: "gtkExtras" }
+        SwitchRow { advanced: true; visible: page.o.gtk; title: I18n.tr("Extra styling"); subtitle: I18n.tr("Apply radius, button and scrollbar options, not just colors"); icon: "auto_awesome"; target: page.o; key: "gtkExtras" }
     }
 
     Group {
         pane: "gtk"
         eligible: page.o.gtk
+        advanced: true
         title: I18n.tr("Custom GTK CSS")
         CodeEditor {
             target: page.o

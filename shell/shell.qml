@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Services
+import qs.Modules.Calendar
 import qs.Modules.Assistant
 import qs.Modules.Background
 import qs.Modules.Frame
@@ -79,12 +80,12 @@ ShellRoot {
     ActivityPanel {}
     BrowserPicker {}
     QrPanel {}
-    TaskManager {}
     Osd { id: osd }
     ScreenshotCountdown {}
 
     ControlCenter {}
     NotificationCenter {}
+    TodayPanel {}
     NotificationShade {}
     Launcher { dockWindows: docks.instances }
     PerformancePanel {}
@@ -93,6 +94,7 @@ ShellRoot {
     WallpaperCarousel {}
     WidgetEditor {}
     AssistantPanel {}
+    MediaPanel {}
     KeysPanel {}
     ResizePanel {}
     NotepadPanel {}
@@ -163,7 +165,7 @@ ShellRoot {
 
     IpcHandler {
         target: "tasks"
-        function toggle(): void { Panels.tasks = !Panels.tasks; }
+        function toggle(): void { Panels.toggleTasks("", null); }
     }
 
     IpcHandler {
@@ -259,17 +261,19 @@ ShellRoot {
     IpcHandler {
         target: "session"
         function previewIntro(): void { SessionFx.playIntro(true); }
-        function previewOutro(): void { SessionFx.playOutro("Logging out…", null, true); }
+        function previewOutro(): void { SessionFx.playOutro(I18n.tr("Logging out…"), null, true); }
     }
 
     IpcHandler {
         target: "notifs"
         function toggleDnd(): void { Notifs.setDnd(!Notifs.dnd); }
+        function dndFor(minutes: int): void { Notifs.setDnd(minutes > 0, minutes); }
         function clear(): void { Notifs.clearAll(); }
     }
 
     IpcHandler {
         target: "toggles"
+        function airplane(): void { Airplane.set(!Airplane.on); }
         function caffeine(): void { Toggles.caffeine = !Toggles.caffeine; }
         function nightLight(): void { Toggles.setNightLight(!Toggles.nightLight); }
     }

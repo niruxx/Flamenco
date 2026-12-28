@@ -12,7 +12,7 @@ import qs.Modules.Calendar
 // with the date and time, the month, and the notifications grouped by app.
 // Opened like the drop-down (the bell, Mod+N, `flamenco notifications`).
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("notifications")
 
     PanelWindow {
         id: win
@@ -32,7 +32,7 @@ Variants {
             const by = {};
             for (let i = 0; i < Notifs.history.count; i++) {
                 const e = Notifs.history.get(i);
-                const app = e.appName || "Notification";
+                const app = e.appName || I18n.tr("Notification");
                 if (!by[app]) {
                     by[app] = { app, items: [] };
                     out.push(by[app]);

@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -68,3 +69,42 @@ ShellRoot {
                 self.assertIn(marker, result.stdout)
             self.assertEqual((root / "log").read_text().splitlines(),
                              ["screenshot screen --delay 0", "screenshot region --delay 0"])
+
+
+class CopyTextTests(unittest.TestCase):
+    def run_cli(self, tools, lang="es_ES.UTF-8"):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp) / "bin"
+            bin_dir.mkdir()
+            for name, body in tools.items():
+                (bin_dir / name).write_text("#!/bin/sh\n" + body + "\n")
+                (bin_dir / name).chmod(0o755)
+            for name in ("sh", "cat"):
+                (bin_dir / name).symlink_to(shutil.which(name))
+            env = {"PATH": str(bin_dir), "HOME": tmp, "LANG": lang, "T": tmp}
+            r = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] / "bin/flamenco"), "screenshot", "text"],
+                               env=env, capture_output=True, text=True, timeout=20)
+            clip = Path(tmp) / "clip"
+            args = Path(tmp) / "args"
+            return r, clip.read_text() if clip.exists() else None, args.read_text() if args.exists() else ""
+
+    TOOLS = {"slurp": "echo '10,20 300x40'", "grim": "echo \"$@\" >> $T/args; echo picture",
+             "tesseract": "if [ \"$1\" = --list-langs ]; then echo list; echo eng; echo spa; echo osd; exit; fi\n"
+                          "cat > /dev/null; echo \"$@\" >> $T/args\ncase \"$*\" in *'psm 6') echo 'Hola mundo';; esac",
+             "wl-copy": "cat > $T/clip"}
+
+    def test_words_reach_the_clipboard(self):
+        r, clip, args = self.run_cli(self.TOOLS)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(clip, "Hola mundo")
+        self.assertIn("-g 10,20 300x40", args)
+        self.assertIn("-l spa+eng", args)
+
+    def test_cancelled_and_missing_tools(self):
+        r, clip, _ = self.run_cli({**self.TOOLS, "slurp": "exit 1"})
+        self.assertEqual((r.returncode, clip), (1, None))
+        r, clip, _ = self.run_cli({k: v for k, v in self.TOOLS.items() if k != "tesseract"})
+        self.assertIn("needs tesseract", r.stderr)
+        self.assertIsNone(clip)
+
+

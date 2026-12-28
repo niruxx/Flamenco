@@ -107,7 +107,7 @@ Singleton {
             Panels.toggle(action, screen);
             break;
         case "calendar":
-            Panels.openDashboard("", screen);
+            Panels.toggle("calendar", screen);
             break;
         case "wallpaper":
             Panels.toggle("wallpaper", screen);

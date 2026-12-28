@@ -15,6 +15,7 @@ BarChip {
     // nearly empty and not charging: blink
     SequentialAnimation on opacity {
         running: root.b.batteryBlink && Power.percent <= Math.max(5, root.b.batteryLow - 5) && !Power.charging
+            && root.barVisible && Theme.ambientMotion
         loops: Animation.Infinite
         NumberAnimation { to: 0.35; duration: 700 }
         NumberAnimation { to: 1; duration: 700 }

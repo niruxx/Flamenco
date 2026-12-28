@@ -58,7 +58,7 @@ CompactPage {
         // the "menu" choice is logind=ignore + an XF86PowerOff shortcut
         const others = Settings.data.keyboard.shortcuts.filter(sc => sc.key !== "XF86PowerOff");
         if (v === "menu") {
-            Keyboard.setShortcuts(others.concat([{ key: I18n.tr("XF86PowerOff"), type: "flamenco", value: "power", title: I18n.tr("Power menu") }]));
+            Keyboard.setShortcuts(others.concat([{ key: "XF86PowerOff", type: "flamenco", value: "power", title: I18n.tr("Power menu") }]));
             set("HandlePowerKey", "ignore");
         } else {
             if (others.length !== Settings.data.keyboard.shortcuts.length)
@@ -118,7 +118,7 @@ CompactPage {
         eligible: Power.hasBattery
         title: I18n.tr("Battery")
         SettingRow {
-            title: Power.percent + "%" + (Power.charging ? ", charging" : "")
+            title: Power.percent + "%" + (Power.charging ? I18n.tr(", charging") : "")
             subtitle: Power.timeLeft
             icon: Power.icon
         }
@@ -136,12 +136,13 @@ CompactPage {
             key: "batteryWarnings"
         }
         SliderRow { visible: page.pw.batteryWarnings; title: I18n.tr("Low"); icon: "battery_2_bar"; target: page.pw; key: "batteryWarnLow"; from: 10; to: 40; stepSize: 1; suffix: "%" }
-        SliderRow { visible: page.pw.batteryWarnings; title: I18n.tr("Critical"); icon: "battery_alert"; target: page.pw; key: "batteryWarnCritical"; from: 3; to: 20; stepSize: 1; suffix: "%" }
+        SliderRow { advanced: true; visible: page.pw.batteryWarnings; title: I18n.tr("Critical"); icon: "battery_alert"; target: page.pw; key: "batteryWarnCritical"; from: 3; to: 20; stepSize: 1; suffix: "%" }
         ChoiceRow {
             visible: page.pw.batteryWarnings
+            advanced: true
             title: I18n.tr("When it's nearly empty")
             subtitle: (page.pw.batteryEmptyAction || "none") === "none" ? I18n.tr("Nothing: it runs until the battery gives out")
-                : "At " + Math.max(2, Math.min(page.pw.batteryWarnLow - 1, page.pw.batteryWarnCritical) - 5) + "%, after a minute's warning (plugging in cancels it)"
+                : I18n.tr("At ") + Math.max(2, Math.min(page.pw.batteryWarnLow - 1, page.pw.batteryWarnCritical) - 5) + I18n.tr("%, after a minute's warning (plugging in cancels it)")
             icon: "battery_0_bar"
             target: page.pw
             key: "batteryEmptyAction"
@@ -300,7 +301,7 @@ CompactPage {
             visible: page.pw.allowSleep && (page.pw.idleSuspendBattery > 0 || page.pw.idleSuspendAC > 0)
             title: I18n.tr("Idle sleep means")
             subtitle: ({ suspend: I18n.tr("Suspend: quick to wake, uses a little battery"), hibernate: I18n.tr("Hibernate: saves to disk and powers off (needs swap set up for it)"),
-                         "suspend-then-hibernate": "Suspend, then hibernate after a while (systemd's HibernateDelaySec)" })[page.pw.idleSleep || "suspend"]
+                         "suspend-then-hibernate": I18n.tr("Suspend, then hibernate after a while (systemd's HibernateDelaySec)") })[page.pw.idleSleep || "suspend"]
             icon: "bedtime"
             target: page.pw
             key: "idleSleep"
@@ -311,13 +312,14 @@ CompactPage {
 
     Group {
         pane: "password-dialog"
+        advanced: true
         title: I18n.tr("Password dialog")
         SwitchRow {
             title: I18n.tr("Flamenco's password dialog")
             subtitle: !page.pw.polkitAgent ? I18n.tr("Off: another polkit agent has to be running, or apps can't ask for your password")
-                : !PolkitAuth.available ? "Your Quickshell was built without polkit support, so another agent (polkit-gnome, polkit-kde…) is needed"
-                : PolkitAuth.other !== "" ? PolkitAuth.other + " is running and answers instead. Take it out of your startup (niri: its spawn-at-startup line) and log in again"
-                : "When an app (or Flamenco) needs your password for something that changes the system"
+                : !PolkitAuth.available ? I18n.tr("Your Quickshell was built without polkit support, so another agent (polkit-gnome, polkit-kde…) is needed")
+                : PolkitAuth.other !== "" ? PolkitAuth.other + I18n.tr(" is running and answers instead. Take it out of your startup (niri: its spawn-at-startup line) and log in again")
+                : I18n.tr("When an app (or Flamenco) needs your password for something that changes the system")
             icon: "admin_panel_settings"
             target: page.pw
             key: "polkitAgent"
@@ -364,10 +366,10 @@ CompactPage {
         SliderRow { title: I18n.tr("Log out"); subtitle: page.pw.holdLogout === 0 ? I18n.tr("Instant") : ""; icon: "logout"; target: page.pw; key: "holdLogout"; from: 0; to: 10; stepSize: 0.5; decimals: 1; suffix: " s" }
         SliderRow { title: I18n.tr("Restart"); subtitle: page.pw.holdReboot === 0 ? I18n.tr("Instant") : ""; icon: "restart_alt"; target: page.pw; key: "holdReboot"; from: 0; to: 10; stepSize: 0.5; decimals: 1; suffix: " s" }
         SliderRow { title: I18n.tr("Shut down"); subtitle: page.pw.holdShutdown === 0 ? I18n.tr("Instant") : ""; icon: "power_settings_new"; target: page.pw; key: "holdShutdown"; from: 0; to: 10; stepSize: 0.5; decimals: 1; suffix: " s" }
-        SliderRow { title: I18n.tr("Countdown"); subtitle: page.pw.countdown > 0 ? I18n.tr("Actions that aren't held count down first; Esc cancels") : I18n.tr("Off: they run at once (or once held)"); icon: "timer"; target: page.pw; key: "countdown"; from: 0; to: 15; stepSize: 1; suffix: " s" }
-        SwitchRow { title: I18n.tr("Hibernate button"); icon: "downloading"; target: page.pw; key: "menuHibernate" }
-        SwitchRow { title: I18n.tr("Firmware setup button"); subtitle: I18n.tr("Restarts into the computer's UEFI setup"); icon: "developer_board"; target: page.pw; key: "menuFirmware" }
-        SwitchRow { title: I18n.tr("Switch user button"); subtitle: Power.canSwitchUser ? I18n.tr("Back to the login screen, this session kept") : I18n.tr("Needs a login manager that can (LightDM's dm-tool, GDM)"); icon: "switch_account"; target: page.pw; key: "menuSwitchUser" }
+        SliderRow { advanced: true; title: I18n.tr("Countdown"); subtitle: page.pw.countdown > 0 ? I18n.tr("Actions that aren't held count down first; Esc cancels") : I18n.tr("Off: they run at once (or once held)"); icon: "timer"; target: page.pw; key: "countdown"; from: 0; to: 15; stepSize: 1; suffix: " s" }
+        SwitchRow { advanced: true; title: I18n.tr("Hibernate button"); icon: "downloading"; target: page.pw; key: "menuHibernate" }
+        SwitchRow { advanced: true; title: I18n.tr("Firmware setup button"); subtitle: I18n.tr("Restarts into the computer's UEFI setup"); icon: "developer_board"; target: page.pw; key: "menuFirmware" }
+        SwitchRow { advanced: true; title: I18n.tr("Switch user button"); subtitle: Power.canSwitchUser ? I18n.tr("Back to the login screen, this session kept") : I18n.tr("Needs a login manager that can (LightDM's dm-tool, GDM)"); icon: "switch_account"; target: page.pw; key: "menuSwitchUser" }
         SettingRow {
             title: I18n.tr("Open the power menu")
             subtitle: I18n.tr("Mod+Escape, or the power button in the bar")

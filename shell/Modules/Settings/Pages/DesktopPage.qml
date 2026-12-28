@@ -66,7 +66,7 @@ CompactPage {
                 required property var modelData
                 readonly property var info: Desk.info(modelData.type)
                 title: info.name
-                subtitle: (Quickshell.screens.some(s => s.name === modelData.screen) ? modelData.screen : modelData.screen + " (not connected, shown on the first screen)") + " · " + ({ s: "small", m: "medium", l: "large" })[modelData.size || "m"]
+                subtitle: (Quickshell.screens.some(s => s.name === modelData.screen) ? modelData.screen : modelData.screen + I18n.tr(" (not connected, shown on the first screen)")) + " · " + ({ s: I18n.tr("small"), m: I18n.tr("medium"), l: I18n.tr("large") })[modelData.size || "m"]
                 icon: info.icon
                 FIconButton {
                     icon: "delete"

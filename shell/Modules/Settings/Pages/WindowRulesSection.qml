@@ -19,7 +19,7 @@ Group {
     }
 
     SettingRow {
-        title: rules.length ? rules.length + (rules.length === 1 ? " rule" : " rules") : I18n.tr("No rules yet")
+        title: rules.length ? rules.length + (rules.length === 1 ? I18n.tr(" rule") : I18n.tr(" rules")) : I18n.tr("No rules yet")
         subtitle: I18n.tr("How an app's windows open: floating, a size, a screen or workspace, see-through, hidden from screen sharing. For windows opened after a change")
         icon: "rule"
         Row {

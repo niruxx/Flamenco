@@ -37,24 +37,24 @@ Rectangle {
             ColumnLayout {
                 spacing: 0
                 FText {
-                    text: "Clock & widgets"
+                    text: I18n.tr("Clock & widgets")
                     font.pixelSize: Theme.fsXl
                     font.weight: Font.Bold
                 }
                 FText {
-                    text: LoginLayout.failed ? "Could not save the layout" : "Visible to everyone on login and lock screens"
+                    text: LoginLayout.failed ? I18n.tr("Could not save the layout") : I18n.tr("Visible to everyone on login and lock screens")
                     dim: true
                     font.pixelSize: Theme.fsSm
                 }
             }
             Item { Layout.fillWidth: true }
             FButton {
-                text: root.expanded ? "Collapse" : "Expand"
+                text: root.expanded ? I18n.tr("Collapse") : I18n.tr("Expand")
                 icon: root.expanded ? "expand_more" : "expand_less"
                 onClicked: root.expanded = !root.expanded
             }
             FButton {
-                text: "Done"
+                text: I18n.tr("Done")
                 icon: "check"
                 onClicked: root.done()
             }
@@ -63,7 +63,7 @@ Rectangle {
         RowLayout {
             visible: root.expanded
             spacing: Theme.sp2
-            FText { text: "Clock style"; font.weight: Font.Medium }
+            FText { text: I18n.tr("Clock style"); font.weight: Font.Medium }
             Repeater {
                 model: ["Google Sans", "Rounded", "Bold", "Thin"]
                 Rectangle {
@@ -76,7 +76,7 @@ Rectangle {
                     color: selected ? Theme.accent : Theme.surfaceHigh
                     FText {
                         anchors.centerIn: parent
-                        text: choice.modelData
+                        text: choice.modelData === "Rounded" ? I18n.tr("Rounded") : choice.modelData === "Bold" ? I18n.tr("Bold") : choice.modelData === "Thin" ? I18n.tr("Thin") : choice.modelData
                         color: choice.selected ? Theme.onAccent : Theme.text
                     }
                     StateLayer { onClicked: LoginLayout.styleClock(choice.modelData) }
@@ -84,7 +84,7 @@ Rectangle {
             }
             Item { Layout.fillWidth: true }
             FButton {
-                text: "Reset position"
+                text: I18n.tr("Reset position")
                 icon: "restart_alt"
                 onClicked: LoginLayout.moveClock(0.5, -1)
             }
@@ -93,7 +93,7 @@ Rectangle {
         RowLayout {
             visible: root.expanded
             spacing: Theme.sp2
-            FText { text: "Widget size"; font.weight: Font.Medium }
+            FText { text: I18n.tr("Widget size"); font.weight: Font.Medium }
             Repeater {
                 model: LoginLayout.sizes
                 Rectangle {

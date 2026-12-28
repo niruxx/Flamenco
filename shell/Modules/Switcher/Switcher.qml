@@ -209,7 +209,7 @@ Variants {
                 ColumnLayout {
                     spacing: 0
                     FText { text: I18n.tr("Switch windows"); font.pixelSize: Theme.fsLg; font.weight: Font.Bold }
-                    FText { text: win.n + (win.n === 1 ? " window open" : " windows open"); dim: true; font.pixelSize: Theme.fsXs }
+                    FText { text: win.n + (win.n === 1 ? I18n.tr(" window open") : I18n.tr(" windows open")); dim: true; font.pixelSize: Theme.fsXs }
                 }
                 Item { Layout.fillWidth: true }
                 Repeater {
@@ -461,7 +461,7 @@ Variants {
                             implicitHeight: 24
                             radius: 12
                             color: win.look === "filled" && lrow.sel ? Theme.alpha(Theme.onAccent, 0.2) : Theme.alpha(Theme.text, 0.08)
-                            FText { id: lws; anchors.centerIn: parent; text: lrow.ws ? (lrow.ws.name || "Workspace " + lrow.ws.idx) : ""; font.pixelSize: Theme.fsXs; color: win.itemFg(lrow.sel) }
+                            FText { id: lws; anchors.centerIn: parent; text: lrow.ws ? (lrow.ws.name || I18n.tr("Workspace ") + lrow.ws.idx) : ""; font.pixelSize: Theme.fsXs; color: win.itemFg(lrow.sel) }
                         }
                     }
                     TapHandler { onTapped: win.pick(lrow.index) }

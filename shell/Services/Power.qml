@@ -28,7 +28,7 @@ Singleton {
         if (!s)
             return "";
         const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-        return (h > 0 ? h + "h " : "") + m + "m" + (charging ? " until full" : " left");
+        return (h > 0 ? h + "h " : "") + m + "m" + (charging ? I18n.tr(" until full") : I18n.tr(" left"));
     }
 
     readonly property bool onBattery: hasBattery && device?.state === UPowerDeviceState.Discharging
@@ -47,8 +47,8 @@ Singleton {
     readonly property string profileId: nativeTuned ? profileState.current
         : PowerProfiles.profile === PowerProfile.Performance ? "performance"
         : PowerProfiles.profile === PowerProfile.PowerSaver ? "power-saver" : "balanced"
-    readonly property string profileName: profileId === "performance" ? "Performance"
-        : profileId === "power-saver" ? "Power saver" : profileId === "balanced" ? "Balanced"
+    readonly property string profileName: profileId === "performance" ? I18n.tr("Performance")
+        : profileId === "power-saver" ? I18n.tr("Power saver") : profileId === "balanced" ? I18n.tr("Balanced")
         : (profileState.name || "TuneD")
     readonly property string profileIcon: profileId === "performance" ? "rocket_launch" : profileId === "power-saver" ? "eco" : "balance"
     readonly property bool hasPerformance: nativeTuned ? profileState.choices.includes("performance") : PowerProfiles.hasPerformanceProfile

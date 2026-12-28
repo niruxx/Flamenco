@@ -10,6 +10,7 @@ ColumnLayout {
     property real k: 1
     property var spec
     property bool editing: false
+    readonly property StatsUse temps: StatsUse { what: "tempUsers" }
     spacing: Math.round(Theme.sp3 * k)
     width: Math.round(250 * k)
 

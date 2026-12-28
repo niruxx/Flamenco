@@ -44,7 +44,7 @@ CompactPage {
         { value: "fonts", label: I18n.tr("Fonts"), icon: "font_download" },
         { value: "palettes", label: I18n.tr("Palettes"), icon: "palette" }
     ]
-    readonly property string source: fonts ? "Fontsource (fontsource.org)" : kind === "palettes" ? "the DMS theme registry" : "the KDE Store (store.kde.org)"
+    readonly property string source: fonts ? I18n.tr("Fontsource (fontsource.org)") : kind === "palettes" ? I18n.tr("the DMS theme registry") : I18n.tr("the KDE Store (store.kde.org)")
 
     function search(again) {
         pageNo = again ? pageNo + 1 : 1;
@@ -140,8 +140,8 @@ CompactPage {
         case "wallpapers": Wallpapers.set(r.paths[0], ""); break;
         case "palettes": Settings.data.appearance.palette = n[0]; break;
         }
-        status = kind === "fonts" ? r.name + " is now the shell's " + (r.category === "monospace" ? "monospace font" : "font")
-            : kind === "wallpapers" ? "Wallpaper set" : kind === "palettes" ? r.name + " is the palette now (Appearance has it too)" : "Applied to apps (Settings → App Theming)";
+        status = kind === "fonts" ? (r.category === "monospace" ? I18n.tr("%1 is now the shell's monospace font") : I18n.tr("%1 is now the shell's font")).arg(r.name)
+            : kind === "wallpapers" ? I18n.tr("Wallpaper set") : kind === "palettes" ? r.name + I18n.tr(" is the palette now (Appearance has it too)") : I18n.tr("Applied to apps (Settings → App Theming)");
     }
     function fmtCount(v) {
         return v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? Math.round(v / 1e3) + "k" : String(v);
@@ -161,7 +161,7 @@ CompactPage {
             id: field
             Layout.fillWidth: true
             icon: "search"
-            placeholder: I18n.tr("Search ") + (page.kinds.find(k => k.value === page.kind)?.label ?? "").toLowerCase() + " on " + page.source
+            placeholder: I18n.tr("Search ") + (page.kinds.find(k => k.value === page.kind)?.label ?? "").toLowerCase() + I18n.tr(" on ") + page.source
             onAccepted: {
                 page.query = text.trim();
                 page.search(false);
@@ -186,7 +186,7 @@ CompactPage {
         Layout.fillWidth: true
         visible: text !== ""
         text: page.error !== "" ? page.error : page.status !== "" ? page.status
-            : page.total > 0 ? page.total.toLocaleString(Qt.locale(), "f", 0) + " found on " + page.source : ""
+            : page.total > 0 ? page.total.toLocaleString(Qt.locale(), "f", 0) + I18n.tr(" found on ") + page.source : ""
         color: page.error !== "" ? Theme.error : Theme.textDim
         font.pixelSize: Theme.fsSm
         wrapMode: Text.Wrap
@@ -339,9 +339,9 @@ CompactPage {
                         }
                         FText {
                             Layout.fillWidth: true
-                            text: page.fonts ? [card.r.category, (card.r.weights || []).length + " weights" + (card.r.italic ? " + italics" : ""), card.r.author].filter(s => s).join(" · ")
-                                : page.kind === "palettes" ? (card.r.author ? "by " + card.r.author : "")
-                                : ["by " + card.r.author, "★ " + card.r.score, page.fmtCount(card.r.downloads) + " downloads"].join(" · ")
+                            text: page.fonts ? [card.r.category, (card.r.weights || []).length + I18n.tr(" weights") + (card.r.italic ? I18n.tr(" + italics") : ""), card.r.author].filter(s => s).join(" · ")
+                                : page.kind === "palettes" ? (card.r.author ? I18n.tr("by ") + card.r.author : "")
+                                : [I18n.tr("by ") + card.r.author, "★ " + card.r.score, page.fmtCount(card.r.downloads) + I18n.tr(" downloads")].join(" · ")
                             dim: true
                             font.pixelSize: Theme.fsXs
                             elide: Text.ElideRight
@@ -474,7 +474,7 @@ CompactPage {
                         page.total = d.total || 0;
                         page.error = d.error || "";
                     } catch (e) {
-                        page.error = "The search failed";
+                        page.error = I18n.tr("The search failed");
                     }
                 }
             }
@@ -498,7 +498,7 @@ CompactPage {
             onExited: code => {
                 const r = rp.item || {};
                 const output = rout.text.trim();
-                const errorText = (rerr.text.trim().split("\n").pop() || output.split("\n").pop() || "It didn't work").replace(/^flamenco: /, "");
+                const errorText = (rerr.text.trim().split("\n").pop() || output.split("\n").pop() || I18n.tr("It didn't work")).replace(/^flamenco: /, "");
                 if (r.id)
                     page.setBusy(r.id, "");
                 if (code === 0) {
@@ -520,7 +520,7 @@ CompactPage {
                     } else if (rp.action === "remove") {
                         page.setBusy(r.id, "");
                         page.update(r.id, { installed: false, ours: false, names: [], paths: [] });
-                        page.status = r.name + " removed";
+                        page.status = r.name + I18n.tr(" removed");
                     } else if (rp.action === "commit" && (!d || d.installed !== true)) {
                         page.setBusy(r.id, "");
                         page.error = I18n.tr("The installer didn't confirm success.");
@@ -528,7 +528,7 @@ CompactPage {
                         page.pending = null;
                         page.setBusy(r.id, "");
                         page.update(r.id, { installed: true, ours: true, names: d.names || [], paths: d.paths || [] });
-                        page.status = r.name + " installed" + ((d.skipped || []).length ? " (left alone, already there: " + d.skipped.join(", ") + ")" : "");
+                        page.status = r.name + I18n.tr(" installed") + ((d.skipped || []).length ? I18n.tr(" (left alone, already there: ") + d.skipped.join(", ") + ")" : "");
                     }
                     if (rp.action === "commit" || rp.action === "remove") {
                         AppTheming.refreshInstalled();

@@ -46,7 +46,7 @@ LoginWidgetCard {
         FText {
             anchors.left: edit.left
             visible: edit.text === ""
-            text: root.editing ? "Write a note…" : "Empty note"
+            text: root.editing ? I18n.tr("Write a note…") : I18n.tr("Empty note")
             dim: true
             font.pixelSize: Theme.fsLg
         }

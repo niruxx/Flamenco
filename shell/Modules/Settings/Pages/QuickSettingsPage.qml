@@ -20,7 +20,7 @@ CompactPage {
         { id: "caffeine", label: I18n.tr("Caffeine"), icon: "coffee" }, { id: "power", label: I18n.tr("Power profile"), icon: "bolt" },
         { id: "vpn", label: I18n.tr("VPN"), icon: "vpn_key" }, { id: "dark", label: I18n.tr("Dark mode"), icon: "dark_mode" },
         { id: "record", label: I18n.tr("Record screen"), icon: "screen_record" }, { id: "widgets", label: I18n.tr("Desktop widgets"), icon: "widgets" }
-    ]
+    ].concat(Power.hasBattery || (q.tiles || []).includes("airplane") ? [{ id: "airplane", label: I18n.tr("Airplane mode"), icon: "airplanemode_active" }] : [])
     // shown tiles in order ([] means all, default order)
     readonly property var shown: q.tiles && q.tiles.length ? q.tiles.filter(t => all.some(a => a.id === t)) : all.map(a => a.id)
     readonly property var rows: shown.concat(all.map(a => a.id).filter(t => !shown.includes(t)))
@@ -40,7 +40,7 @@ CompactPage {
             target: page.q
             key: "style"
             segWidth: 120
-            options: [{ value: "pills", label: I18n.tr("Pills"), icon: "view_agenda" }, { value: "grid", label: I18n.tr("Grid"), icon: "dashboard_customize" }, { value: "cards", label: I18n.tr("Cards"), icon: "grid_view" }, { value: "classic", label: I18n.tr("Classic"), icon: "view_list" }]
+            options: [{ value: "pills", label: I18n.tr("Pills"), icon: "view_agenda" }, { value: "grid", label: I18n.tr("Grid"), icon: "dashboard_customize" }, { value: "cards", label: I18n.tr("Cards"), icon: "grid_view", advanced: true }, { value: "classic", label: I18n.tr("Classic"), icon: "view_list", advanced: true }]
         }
         SettingRow {
             visible: page.q.style === "grid"
@@ -58,6 +58,7 @@ CompactPage {
 
     Group {
         pane: "layout"
+        advanced: true
         title: I18n.tr("System monitor")
         ChoiceRow {
             title: I18n.tr("Hardware")
@@ -85,9 +86,18 @@ CompactPage {
             icon: "align_horizontal_center"
             target: page.q
             key: "placement"
-            options: [{ value: "bar", label: I18n.tr("By the bar button") }, { value: "center", label: I18n.tr("Screen center") }, { value: "top", label: I18n.tr("Top center") }, { value: "bottom", label: I18n.tr("Bottom center") }, { value: "top-left", label: I18n.tr("Top left") }, { value: "top-right", label: I18n.tr("Top right") }, { value: "bottom-left", label: I18n.tr("Bottom left") }, { value: "bottom-right", label: I18n.tr("Bottom right") }]
+            options: [{ value: "bar", label: I18n.tr("By the bar button") }, { value: "center", label: I18n.tr("Screen center") }, { value: "top", label: I18n.tr("Top center") }, { value: "bottom", label: I18n.tr("Bottom center") }, { value: "top-left", label: I18n.tr("Top left") }, { value: "top-right", label: I18n.tr("Top right") }, { value: "bottom-left", label: I18n.tr("Bottom left") }, { value: "bottom-right", label: I18n.tr("Bottom right") }, { value: "center-left", label: I18n.tr("Middle left") }, { value: "center-right", label: I18n.tr("Middle right") }]
         }
-        SliderRow { title: I18n.tr("Button spacing"); subtitle: I18n.tr("Space between tiles and around the panel"); icon: "space_bar"; target: page.q; key: "panelSpacing"; from: 1; to: 1.6; stepSize: 0.05; factor: 100; suffix: "%" }
+        DropdownRow {
+            advanced: true
+            title: I18n.tr("Activity panel")
+            subtitle: I18n.tr("Media, timers and the calendar, from the bar")
+            icon: "dynamic_feed"
+            target: page.q
+            key: "activityPlacement"
+            options: [{ value: "bar", label: I18n.tr("By the bar button") }, { value: "center-left", label: I18n.tr("Middle left") }, { value: "center-right", label: I18n.tr("Middle right") }]
+        }
+        SliderRow { advanced: true; title: I18n.tr("Button spacing"); subtitle: I18n.tr("Space between tiles and around the panel"); icon: "space_bar"; target: page.q; key: "panelSpacing"; from: 1; to: 1.6; stepSize: 0.05; factor: 100; suffix: "%" }
 
     }
 
@@ -106,6 +116,7 @@ CompactPage {
         SliderRow { title: I18n.tr("Width"); icon: "width"; target: page.q; key: "width"; from: 340; to: 640; stepSize: 10; suffix: " px" }
         ChoiceRow {
             visible: page.q.style !== "grid"
+            advanced: true
             title: I18n.tr("Tile columns")
             icon: "grid_view"
             target: page.q

@@ -178,7 +178,7 @@ Singleton {
         if (revertSpec)
             apply(revertSpec);
         pendingSpec = null;
-        status = "Reverted to the previous display settings";
+        status = I18n.tr("Reverted to the previous display settings");
     }
 
     Timer {
@@ -240,7 +240,7 @@ Singleton {
                 try {
                     root.outputs = JSON.parse(text);
                 } catch (e) {
-                    root.status = "Couldn't read displays from niri";
+                    root.status = I18n.tr("Couldn't read displays from niri");
                 }
             }
         }

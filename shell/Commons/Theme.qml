@@ -11,9 +11,9 @@ Singleton {
     readonly property bool dark: a.mode !== "light"
     readonly property string paletteName: a.palette
     readonly property var basePalette: (paletteName === "wallpaper" && ColorGen.available) ? (dark ? ColorGen.dark : ColorGen.light) : Palettes.get(paletteName, dark)
-    readonly property var palette: withText(withAccent(basePalette, a.accentOverride), a.textColor)
+    readonly property var palette: withContrast(withText(withAccent(basePalette, a.accentOverride), a.textColor))
     // what apps get (App Theming): the same, or without the shell's own text color
-    readonly property var appPalette: (a.textColorApps ?? true) ? palette : withAccent(basePalette, a.accentOverride)
+    readonly property var appPalette: (a.textColorApps ?? true) ? palette : withContrast(withAccent(basePalette, a.accentOverride))
 
     // Appearance → Accent color: swap the palette's accent (and pick readable text on it)
     function withAccent(p, c) {
@@ -34,6 +34,16 @@ Singleton {
         const o = Object.assign({}, p);
         o.text = col;
         o.textDim = String(mix(Qt.color(col), Qt.color(p.bg), 0.38));
+        return o;
+    }
+    // Accessibility → High contrast: text all the way to white or black, and lines you can see
+    function withContrast(p) {
+        if (!a.highContrast)
+            return p;
+        const o = Object.assign({}, p), ink = dark ? "#ffffff" : "#000000";
+        o.text = ink;
+        o.textDim = String(mix(Qt.color(ink), Qt.color(p.bg), 0.18));
+        o.border = String(mix(Qt.color(ink), Qt.color(p.bg), 0.45));
         return o;
     }
     // how far apart two colors' lightness is (WCAG contrast, 1–21)
@@ -113,13 +123,15 @@ Singleton {
     }
 
     // Material 3 surface roles. Surface finishes are flat throughout the shell.
-    readonly property color surfaceStroke: alpha(border, 0.7)
+    readonly property color surfaceStroke: a.highContrast ? border : alpha(border, 0.7)
     readonly property color cardSurface: surfaceHigh
     readonly property color controlSurface: surfaceHigh
 
     // ── transparency (Appearance → Transparency) ──
     // each part's opacity (-1: the panels'), all scaled by the whole-UI slider
     function opacityOf(v) {
+        if (a.highContrast)
+            return 1;
         const own = v === undefined || v < 0 ? a.panelOpacity : v;
         return Math.max(0, Math.min(1, own * (a.uiOpacity ?? 1)));
     }
@@ -184,6 +196,7 @@ Singleton {
 
     // ── Type ──
     readonly property real scale: a.uiScale > 0 ? a.uiScale : 1
+    readonly property real textScale: scale * Math.max(1, Math.min(1.3, a.textScale || 1))
     readonly property string fontFamily: a.fontFamily
     readonly property string monoFamily: a.monoFamily
     // Icons come from the bundled Material Symbols font (assets/fonts), so no
@@ -206,13 +219,12 @@ Singleton {
     // like Material 3 Expressive
     readonly property real iconFill: a.iconStyle === "outlined" ? 0 : 1
     readonly property int iconWeight: a.iconWeight > 0 ? a.iconWeight : 500
-    readonly property int fsXs: Math.round(11 * scale)
-    readonly property int fsSm: Math.round(12 * scale)
-    readonly property int fsMd: Math.round(14 * scale)
-    readonly property int fsLg: Math.round(16 * scale)
-    readonly property int fsXl: Math.round(20 * scale)
-    readonly property int fsXxl: Math.round(28 * scale)
-    readonly property int fsHuge: Math.round(96 * scale)
+    readonly property int fsXs: Math.round(11 * textScale)
+    readonly property int fsSm: Math.round(12 * textScale)
+    readonly property int fsMd: Math.round(14 * textScale)
+    readonly property int fsLg: Math.round(16 * textScale)
+    readonly property int fsXl: Math.round(20 * textScale)
+    readonly property int fsXxl: Math.round(28 * textScale)
     readonly property int iconSize: Math.round(20 * scale)
 
     // ── Bar ──
@@ -235,7 +247,17 @@ Singleton {
     readonly property int barHeight: Math.round(barCfg.height * scale)
     readonly property string barStyle: barCfg.style || "islands"
     // styles that sit flush on the screen's edge
-    readonly property bool barFlush: barStyle === "attached" || barStyle === "framed"
+    readonly property bool barFlush: barStyle === "attached" || barStyle === "framed" || barNotch
+    // notch: each section is a tab growing out of the screen frame (or the bare edge)
+    readonly property bool barNotch: barStyle === "notch" && barCfg.position !== "free"
+    // one notch along the whole edge, this far from the screen's corners (0: a notch per section)
+    readonly property int barEnds: barNotch && !barFit ? Math.max(0, Math.round((barCfg.endMargin ?? 0) * scale)) : 0
+    // the screen frame's band, 0 without it (Modules/Frame)
+    readonly property int frameInset: a.screenFrame ? Math.max(0, Math.min(24, a.frameWidth ?? 6)) : 0
+    readonly property int notchRadius: Math.max(0, Math.min(barRadiusSetting >= 0 ? Math.round(barRadiusSetting * scale) : rLg, Math.floor((barHeight - frameInset) / 2)))
+    readonly property int notchPad: barInset + sp1       // from a notch's side to its first / last widget
+    // panels growing out of a notch or the frame curve like the desktop's own corners
+    readonly property int panelCurve: Math.max(rXl, a.screenFrame ? Math.min(48, a.frameRadius ?? 18) : 0)
     // the bar's distance from the screen edge: its own setting, else the windows' gap
     readonly property int barMargin: barFlush ? 0 : (barCfg.margin ?? -1) >= 0 ? Math.round(barCfg.margin * scale) : edge
 

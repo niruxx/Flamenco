@@ -9,7 +9,7 @@ import qs.Widgets
 
 // Fullscreen session menu with staggered button entrance + keyboard nav.
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("power")
 
     PanelWindow {
         id: win
@@ -36,12 +36,12 @@ Variants {
         readonly property string hint: {
             const held = actions.filter(a => holdFor(a) > 0);
             if (held.length === 0)
-                return "Click an action";
-            const secs = s => (s % 1000 === 0 ? s / 1000 : (s / 1000).toFixed(1)) + (s === 1000 ? " second" : " seconds");
+                return I18n.tr("Click an action");
+            const secs = s => (s % 1000 === 0 ? s / 1000 : (s / 1000).toFixed(1)) + (s === 1000 ? I18n.tr(" second") : I18n.tr(" seconds"));
             const same = held.every(a => holdFor(a) === holdFor(held[0]));
             const names = held.map(a => a.label);
-            const list = names.length > 1 ? names.slice(0, -1).join(", ") + " or " + names[names.length - 1] : names[0];
-            return same ? "Hold " + list + " for " + secs(holdFor(held[0])) : "Hold " + held.map(a => a.label + " (" + secs(holdFor(a)) + ")").join(", ");
+            const list = names.length > 1 ? names.slice(0, -1).join(", ") + I18n.tr(" or ") + names[names.length - 1] : names[0];
+            return same ? I18n.tr("Hold ") + list + I18n.tr(" for ") + secs(holdFor(held[0])) : I18n.tr("Hold ") + held.map(a => a.label + " (" + secs(holdFor(a)) + ")").join(", ");
         }
         readonly property var pendingAction: actions.find(a => a.id === pending) ?? null
 
@@ -224,7 +224,7 @@ Variants {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: win.pendingAction && win.showSeconds ? win.pendingAction.verb + " in " + win.remaining + "…" : I18n.tr("Goodbye, ") + Paths.user
+                    text: win.pendingAction && win.showSeconds ? win.pendingAction.verb + I18n.tr(" in ") + win.remaining + "…" : I18n.tr("Goodbye, ") + Paths.user
                     font.pixelSize: Theme.fsXxl
                     font.weight: Font.Bold
                 }
@@ -289,7 +289,7 @@ Variants {
                                         height: 3
                                         color: Theme.onAccent
                                         SequentialAnimation on opacity {
-                                            running: btn.danger
+                                            running: btn.danger && Theme.ambientMotion
                                             loops: Animation.Infinite
                                             NumberAnimation { to: 0.2; duration: 400 }
                                             NumberAnimation { to: 0.8; duration: 400 }

@@ -37,6 +37,15 @@ Rectangle {
     }
     readonly property bool vertical: Theme.barVertical
 
+    // what fits a square: a short name, the number in "workspace-4", otherwise the position
+    function tileLabel(ws) {
+        const name = String(ws.name || "");
+        if (name && name.length <= 2)
+            return name;
+        const n = name.match(/^workspace[-_ ]?(\d{1,2})$/i);
+        return n ? n[1] : String(ws.idx || "");
+    }
+
     readonly property real countSize: showCount ? (vertical ? count.implicitHeight : count.implicitWidth) + gap + 2 : 0
     implicitWidth: apps ? appsRow.implicitWidth + 8 : vertical ? capsuleH : row.implicitWidth + pad * 2 + countSize
     implicitHeight: vertical ? row.implicitHeight + pad * 2 + countSize : capsuleH
@@ -107,7 +116,7 @@ Rectangle {
                 FText {
                     anchors.centerIn: parent
                     visible: root.numbers
-                    text: ws.info.name || ws.info.idx || ""
+                    text: root.tileLabel(ws.info)
                     font.pixelSize: Theme.fsXs
                     font.weight: Font.Bold
                     color: ws.active ? Theme.onAccent : ws.occupied ? Theme.text : Theme.textDim

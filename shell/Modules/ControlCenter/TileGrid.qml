@@ -40,10 +40,12 @@ Item {
             record: { label: I18n.tr("Screen recording"), icon: "screen_record", w: 1 },
             widgets: { label: I18n.tr("Desktop widgets"), icon: "widgets", w: 1 },
             mixer: { label: I18n.tr("App mixer"), icon: "tune", w: 1 },
-            wellbeing: { label: I18n.tr("Screen time"), icon: "hourglass_bottom", w: 1 }
+            wellbeing: { label: I18n.tr("Screen time"), icon: "hourglass_bottom", w: 1 },
+            airplane: { label: I18n.tr("Airplane mode"), icon: "airplanemode_active", w: 1 },
+            text: { label: I18n.tr("Copy text"), icon: "text_select_start", w: 1 }
         })
     readonly property var defaults: ["profile", "actions", "volume", "brightness", "wifi", "bluetooth", "output", "input", "vpn", "disk",
-        "picker", "caffeine", "capture", "dnd", "power", "night", "dark"].map(id => ({ id, w: catalog[id].w }))
+        "picker", "caffeine", "capture", "dnd", "power", "night", "dark"].concat(Power.hasBattery ? ["airplane"] : []).map(id => ({ id, w: catalog[id].w }))
     readonly property var saved: (qs.grid || []).filter(t => catalog[t.id])
     readonly property var layoutList: saved.length ? saved : defaults
 
@@ -155,7 +157,7 @@ Item {
                         profile: profileC, actions: actionsC, volume: volumeC, brightness: brightnessC, miclevel: micLevelC, wifi: wifiC,
                         bluetooth: btC, output: outputC, input: inputC, vpn: vpnC, disk: diskC, picker: pickerC, caffeine: caffeineC,
                         capture: captureC, dnd: dndC, power: powerC, night: nightC, dark: darkC, record: recordC, widgets: widgetsC,
-                        mixer: mixerC, wellbeing: wellbeingC
+                        mixer: mixerC, wellbeing: wellbeingC, airplane: airplaneC, text: textC
                     })[cell.modelData.id] ?? null
                 // nothing works while arranging
                 enabled: !root.editing
@@ -350,7 +352,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 0
                     FText { Layout.fillWidth: true; text: Users.me + (SystemStats.hostname ? " @ " + SystemStats.hostname : ""); font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    FText { Layout.fillWidth: true; text: Niri.label + "  ·  up " + SystemStats.uptimeText; dim: true; font.pixelSize: Theme.fsXs; elide: Text.ElideRight }
+                    FText { Layout.fillWidth: true; text: Niri.label + I18n.tr("  ·  up ") + SystemStats.uptimeText; dim: true; font.pixelSize: Theme.fsXs; elide: Text.ElideRight }
                 }
             }
             StateLayer { radius: parent.radius; onClicked: Panels.openSettings("users"); onPressAndHold: root.startEdit() }
@@ -546,14 +548,40 @@ Item {
         }
     }
     Component {
+        id: airplaneC
+        Pill {
+            host: root
+            icon: Airplane.on ? "airplanemode_active" : "airplanemode_inactive"
+            title: I18n.tr("Airplane mode")
+            subtitle: Airplane.on ? I18n.tr("On") : I18n.tr("Off")
+            on: Airplane.on
+            onClicked: Airplane.set(!Airplane.on)
+        }
+    }
+    Component {
+        id: textC
+        Pill {
+            host: root
+            icon: "text_select_start"
+            title: I18n.tr("Copy text")
+            subtitle: I18n.tr("From anything on screen")
+            onClicked: {
+                Panels.close();
+                Screenshot.fromSettings("text");
+            }
+        }
+    }
+    Component {
         id: dndC
         Pill {
             host: root
             icon: "do_not_disturb_on"
             title: I18n.tr("Do not disturb")
-            subtitle: Notifs.dnd ? I18n.tr("On") : I18n.tr("Off")
+            subtitle: Notifs.dndStatus
             on: Notifs.dnd
+            hasDetail: true
             onClicked: Notifs.setDnd(!Notifs.dnd)
+            onDetail: root.openDetail("dnd")
         }
     }
     Component {
@@ -613,7 +641,7 @@ Item {
             host: root
             icon: "widgets"
             title: I18n.tr("Desktop widgets")
-            subtitle: Settings.data.desktop.enabled ? (Settings.data.desktop.widgets.length ? Settings.data.desktop.widgets.length + " on the desktop" : I18n.tr("Add some")) : I18n.tr("Off")
+            subtitle: Settings.data.desktop.enabled ? (Settings.data.desktop.widgets.length ? Settings.data.desktop.widgets.length + I18n.tr(" on the desktop") : I18n.tr("Add some")) : I18n.tr("Off")
             on: Settings.data.desktop.enabled && Settings.data.desktop.widgets.length > 0
             onClicked: {
                 Settings.data.desktop.enabled = true;
@@ -627,7 +655,7 @@ Item {
             host: root
             icon: "tune"
             title: I18n.tr("App mixer")
-            subtitle: Audio.streamGroups.length ? Audio.streamGroups.length + " playing" : I18n.tr("Nothing playing")
+            subtitle: Audio.streamGroups.length ? Audio.streamGroups.length + I18n.tr(" playing") : I18n.tr("Nothing playing")
             on: Audio.streamGroups.length > 0
             onClicked: root.openDetail("mixer")
         }
@@ -638,7 +666,7 @@ Item {
             host: root
             icon: "hourglass_bottom"
             title: I18n.tr("Screen time")
-            subtitle: Wellbeing.enabled ? Wellbeing.fmt(Wellbeing.todayTotal) + " today" : I18n.tr("Off")
+            subtitle: Wellbeing.enabled ? Wellbeing.fmt(Wellbeing.todayTotal) + I18n.tr(" today") : I18n.tr("Off")
             on: Wellbeing.enabled
             onClicked: Wellbeing.enabled ? root.openDetail("wellbeing") : Panels.openSettings("wellbeing")
         }

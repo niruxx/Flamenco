@@ -10,6 +10,8 @@ Singleton {
     id: root
 
     property bool available: false
+    property string device: ""
+    property int max: 0
     property real value: 0
     property real pending: -1
 
@@ -141,7 +143,7 @@ Singleton {
     // inactive. Keep checking while ddcutil is absent so installing it during
     // the session makes external-monitor controls appear without a manual refresh.
     Timer {
-        interval: 15000
+        interval: 60000
         running: !root.ddcInstalled
         repeat: true
         onTriggered: root.refreshDdc()
@@ -157,13 +159,6 @@ Singleton {
         onTriggered: root.refreshDdc()
     }
 
-    function refresh() {
-        if (!reader.running)
-            reader.running = true;
-        if (!kbdReader.running)
-            kbdReader.running = true;
-        refreshDdc();
-    }
 
     Process {
         id: reader
@@ -174,6 +169,8 @@ Singleton {
                 // name,class,current,percent,max
                 const parts = text.trim().split(",");
                 if (parts.length >= 5) {
+                    root.device = parts[0];
+                    root.max = parseInt(parts[4]);
                     root.available = true;
                     if (root.pending < 0)
                         root.value = parseInt(parts[2]) / parseInt(parts[4]);
@@ -217,6 +214,33 @@ Singleton {
         interval: 5000
         running: root.available || root.kbdAvailable
         repeat: true
-        onTriggered: root.refresh()
+        onTriggered: {
+            screenFile.reload();
+            kbdFile.reload();
+        }
+    }
+    // changed by the keyboard's own keys or another program: the levels, read directly
+    FileView {
+        id: screenFile
+        path: root.device ? "/sys/class/backlight/" + root.device + "/brightness" : ""
+        printErrors: false
+        onLoaded: {
+            const v = parseInt(text());
+            if (root.pending < 0 && root.max > 0 && !isNaN(v))
+                root.value = v / root.max;
+        }
+    }
+    FileView {
+        id: kbdFile
+        path: root.kbdDevice ? "/sys/class/leds/" + root.kbdDevice + "/brightness" : ""
+        printErrors: false
+        onLoaded: {
+            const v = parseInt(text());
+            if (isNaN(v))
+                return;
+            root.kbdLevel = v;
+            if (v > 0)
+                root.kbdLastOn = v;
+        }
     }
 }

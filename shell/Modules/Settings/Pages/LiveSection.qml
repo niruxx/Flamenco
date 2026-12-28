@@ -24,15 +24,15 @@ Group {
     SwitchRow {
         title: I18n.tr("Play live wallpapers")
         subtitle: !Wallpapers.canPlay ? I18n.tr("Qt Multimedia isn't installed, so they show a still (Settings → System check)")
-            : Wallpapers.liveCount > 0 ? Wallpapers.liveCount + " in your folder (videos: mp4, webm, mkv, mov; and GIFs). Off: they show a still"
-            : "Put videos (mp4, webm, mkv, mov) or GIFs in your folder, or find some online below"
+            : Wallpapers.liveCount > 0 ? Wallpapers.liveCount + I18n.tr(" in your folder (videos: mp4, webm, mkv, mov; and GIFs). Off: they show a still")
+            : I18n.tr("Put videos (mp4, webm, mkv, mov) or GIFs in your folder, or find some online below")
         icon: "animated_images"
         target: root.w
         key: "live"
     }
     SettingRow {
         visible: !Wallpapers.canPoster
-        title: "ffmpeg isn't installed"
+        title: I18n.tr("ffmpeg isn't installed")
         subtitle: I18n.tr("It makes the stills of videos: their thumbnails, the transitions, colors from wallpaper and the lock screen")
         icon: "warning"
         FButton {
@@ -41,9 +41,9 @@ Group {
             onClicked: Panels.openSettings("system")
         }
     }
-    SwitchRow { visible: root.w.live; title: I18n.tr("Pause in power saver"); subtitle: Power.profileId === "power-saver" ? I18n.tr("Paused now: the power profile is Power saver. They play on battery otherwise") : I18n.tr("While the power profile is Power saver; they play on battery otherwise. The picture stays, it just stops moving"); icon: "battery_saver"; target: root.w; key: "livePauseSaver" }
+    SwitchRow { advanced: true; visible: root.w.live; title: I18n.tr("Pause in power saver"); subtitle: Power.profileId === "power-saver" ? I18n.tr("Paused now: the power profile is Power saver. They play on battery otherwise") : I18n.tr("While the power profile is Power saver; they play on battery otherwise. The picture stays, it just stops moving"); icon: "battery_saver"; target: root.w; key: "livePauseSaver" }
     SwitchRow { visible: root.w.live; title: I18n.tr("Pause behind windows"); subtitle: I18n.tr("While a tiled window is on the screen's workspace"); icon: "select_window"; target: root.w; key: "livePauseWindows" }
-    SliderRow { visible: root.w.live; title: I18n.tr("Speed"); icon: "speed"; target: root.w; key: "liveSpeed"; from: 0.25; to: 2; stepSize: 0.05; decimals: 2; suffix: "×" }
+    SliderRow { advanced: true; visible: root.w.live; title: I18n.tr("Speed"); icon: "speed"; target: root.w; key: "liveSpeed"; from: 0.25; to: 2; stepSize: 0.05; decimals: 2; suffix: "×" }
     SwitchRow { visible: root.w.live; title: I18n.tr("Sound"); subtitle: I18n.tr("Videos are silent unless this is on"); icon: "volume_up"; target: root.w; key: "liveSound" }
 
     SettingRow {
@@ -66,7 +66,7 @@ Group {
             id: krow
             required property var modelData
             readonly property bool has: !!root.keys[modelData.id]
-            title: modelData.name + " API key"
+            title: modelData.name + I18n.tr(" API key")
             subtitle: has ? I18n.tr("Saved (in your keyring, or a file only you can read)") : I18n.tr("Free: sign up, then paste your key here")
             icon: "key"
             Row {

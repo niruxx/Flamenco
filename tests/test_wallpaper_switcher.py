@@ -27,9 +27,15 @@ class WallpaperPickerTest(unittest.TestCase):
                 "configVersion": 25, "wallpaper": {"dir": str(folder), "current": str(folder / "0.png"),
                 "picker": "cardpaper", "duration": 500, "perScreen": True}}))
             (shell / "shell.qml").write_text("""
+import QtQuick
 import Quickshell
 import qs.Modules.WallpaperPicker
-ShellRoot { WallpaperCarousel {} }
+import qs.Services
+ShellRoot {
+    WallpaperCarousel {}
+    // panels are built when first opened
+    Component.onCompleted: Panels.build("wallpaper", Quickshell.screens[0].name)
+}
 """)
             picker = shell / "Modules/WallpaperPicker/WallpaperCarousel.qml"
             # Keep input inside the test shell without grabbing the desktop keyboard.

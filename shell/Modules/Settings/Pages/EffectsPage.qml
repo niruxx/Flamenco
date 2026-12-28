@@ -9,8 +9,8 @@ CompactPage {
     FButton { visible: Biri.profile; text: I18n.tr("Biri screen and window effects"); variant: "tonal"; onClicked: Biri.open("effects") }
     panes: [
         { value: "motion", label: I18n.tr("Motion") },
-        { value: "timing", label: I18n.tr("Timing") },
-        { value: "panels", label: I18n.tr("Panels") },
+        { value: "timing", label: I18n.tr("Timing"), advanced: true },
+        { value: "panels", label: I18n.tr("Panels"), advanced: true },
         { value: "surfaces", label: I18n.tr("Surfaces") },
         { value: "visualizer", label: I18n.tr("Visualizer") }
     ]
@@ -78,16 +78,18 @@ CompactPage {
             options: [{ value: "bloom", label: I18n.tr("Bloom") }, { value: "rise", label: I18n.tr("Rise") }, { value: "fade", label: I18n.tr("Fade") }, { value: "slide", label: I18n.tr("Slide") }, { value: "zoom", label: I18n.tr("Zoom") }, { value: "none", label: I18n.tr("None") }]
         }
         ChoiceRow {
+            advanced: true
             title: I18n.tr("Notifications arrive with")
             icon: "notifications"
             target: page.a
             key: "notifEffect"
             options: [{ value: "slide", label: I18n.tr("Slide") }, { value: "fade", label: I18n.tr("Fade") }, { value: "pop", label: I18n.tr("Pop") }]
         }
-        SwitchRow { title: I18n.tr("Ripple where you click"); icon: "touch_app"; target: page.a; key: "ripple" }
-        SwitchRow { title: I18n.tr("Grow under the pointer"); subtitle: I18n.tr("Workspace dots, launcher icons…"); icon: "zoom_in"; target: page.a; key: "hoverZoom" }
+        SwitchRow { advanced: true; title: I18n.tr("Ripple where you click"); icon: "touch_app"; target: page.a; key: "ripple" }
+        SwitchRow { advanced: true; title: I18n.tr("Grow under the pointer"); subtitle: I18n.tr("Workspace dots, launcher icons…"); icon: "zoom_in"; target: page.a; key: "hoverZoom" }
         SwitchRow { title: I18n.tr("Smooth scrolling"); subtitle: page.a.smoothScroll ? I18n.tr("Lists glide and keep a little momentum (Flamenco's own scrolling)") : I18n.tr("Off: lists scroll the standard way, with niri's scroll speed and direction (Mouse & Touchpad)"); icon: "swap_vert"; target: page.a; key: "smoothScroll" }
         SettingRow {
+            advanced: true
             title: I18n.tr("Speed of each part")
             subtitle: I18n.tr("On top of the overall speed. Off removes that part's animations.")
             icon: "speed"
@@ -135,6 +137,7 @@ CompactPage {
 
     Group {
         pane: "motion"
+        advanced: true
         title: I18n.tr("Personality")
         ChoiceRow { title: I18n.tr("Page changes"); icon: "view_carousel"; target: page.a; key: "pageEffect"; options: [{ value: "slide", label: I18n.tr("Slide & fade") }, { value: "fade", label: I18n.tr("Crossfade") }, { value: "none", label: I18n.tr("Instant") }] }
         SliderRow { title: I18n.tr("Motion distance"); subtitle: I18n.tr("Travel distance for surface and page transitions"); icon: "open_in_full"; target: page.a; key: "effectDistance"; from: 0; to: 2; stepSize: 0.05; factor: 100; suffix: "%" }

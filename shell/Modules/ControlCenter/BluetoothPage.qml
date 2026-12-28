@@ -92,7 +92,7 @@ DetailPage {
             required property var modelData
             icon: BluetoothState.kindIcon(modelData)
             title: modelData.name || modelData.address
-            subtitle: BluetoothState.pairing === modelData.address ? I18n.tr("Pairing…") : I18n.tr("Click to pair") + (BluetoothState.bars(modelData) > 0 ? " · " + ["", "weak", "fair", "good", "strong"][BluetoothState.bars(modelData)] + " signal" : "")
+            subtitle: BluetoothState.pairing === modelData.address ? I18n.tr("Pairing…") : I18n.tr("Click to pair") + (BluetoothState.bars(modelData) > 0 ? " · " + ["", I18n.tr("weak signal"), I18n.tr("fair signal"), I18n.tr("good signal"), I18n.tr("strong signal")][BluetoothState.bars(modelData)] : "")
             busy: BluetoothState.pairing === modelData.address
             onClicked: BluetoothState.pair(modelData)
         }

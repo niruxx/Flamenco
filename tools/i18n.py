@@ -25,7 +25,7 @@ WRAPPED = re.compile(r'I18n\.tr\("((?:[^"\\]|\\.)*)"\)')
 def files():
     for f in sorted(ROOT.rglob("*.qml")):
         rel = str(f.relative_to(ROOT))
-        if "Compat/" in rel or rel in SKIP:
+        if rel in SKIP:
             continue
         yield f
 

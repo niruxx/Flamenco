@@ -55,7 +55,9 @@ Variants {
             anchors.verticalCenter: win.pos === "center" ? parent.verticalCenter : undefined
             anchors.bottom: win.pos === "bottom" ? parent.bottom : undefined
             anchors.top: win.pos === "top" ? parent.top : undefined
-            width: win.round ? h : parent.width - Theme.edge * 2
+            // under a bar that is one notch: as wide as that notch
+            readonly property var notch: Theme.barEnds > 0 && win.pos === Theme.barPos ? (Panels.notches[win.modelData.name] ?? [])[0] ?? null : null
+            width: win.round ? h : notch ? notch.to - notch.from - Theme.notchRadius * 2 : parent.width - Theme.edge * 2
             height: h
             count: win.round ? 72 : Math.max(24, Math.min(128, Math.floor(width / 18)))
             gap: 0.3

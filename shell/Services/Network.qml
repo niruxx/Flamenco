@@ -23,7 +23,7 @@ Singleton {
     readonly property bool vpnActive: activeVpns.length > 0
 
     readonly property bool connected: ethernet || ssid !== ""
-    readonly property string icon: ethernet ? "lan" : !wifiEnabled ? "wifi_off" : ssid === "" ? "signal_wifi_statusbar_not_connected" : signal > 75 ? "signal_wifi_4_bar" : signal > 50 ? "network_wifi_3_bar" : signal > 25 ? "network_wifi_2_bar" : "network_wifi_1_bar"
+    readonly property string icon: ethernet ? "lan" : Airplane.on ? "airplanemode_active" : !wifiEnabled ? "wifi_off" : ssid === "" ? "signal_wifi_statusbar_not_connected" : signal > 75 ? "signal_wifi_4_bar" : signal > 50 ? "network_wifi_3_bar" : signal > 25 ? "network_wifi_2_bar" : "network_wifi_1_bar"
     readonly property string label: ethernet ? I18n.tr("Ethernet") : ssid !== "" ? ssid : wifiEnabled ? I18n.tr("Not connected") : I18n.tr("Off")
 
     // nmcli -t escapes ':' as '\:'

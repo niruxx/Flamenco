@@ -36,19 +36,19 @@ Group {
 
     function retryHint(result) {
         switch (result) {
-        case "enroll-swipe-too-short": return "Too short. Swipe again more slowly";
-        case "enroll-finger-not-centered": return "Not centered. Move your finger a little and touch again";
-        case "enroll-remove-and-retry": return "Lift your finger, then touch again";
-        default: return "Didn't catch that. Touch again";
+        case "enroll-swipe-too-short": return I18n.tr("Too short. Swipe again more slowly");
+        case "enroll-finger-not-centered": return I18n.tr("Not centered. Move your finger a little and touch again");
+        case "enroll-remove-and-retry": return I18n.tr("Lift your finger, then touch again");
+        default: return I18n.tr("Didn't catch that. Touch again");
         }
     }
 
     function failHint(result) {
         switch (result) {
-        case "enroll-duplicate": return "That finger is already enrolled, maybe as another finger or user.";
-        case "enroll-data-full": return "The reader has no room for more fingerprints.";
-        case "enroll-disconnected": return "The reader was disconnected.";
-        default: return "Enrolling didn't finish. Try again.";
+        case "enroll-duplicate": return I18n.tr("That finger is already enrolled, maybe as another finger or user.");
+        case "enroll-data-full": return I18n.tr("The reader has no room for more fingerprints.");
+        case "enroll-disconnected": return I18n.tr("The reader was disconnected.");
+        default: return I18n.tr("Enrolling didn't finish. Try again.");
         }
     }
 
@@ -86,14 +86,14 @@ Group {
 
     SettingRow {
         title: !Fingerprint.loaded ? I18n.tr("Checking for a fingerprint reader…")
-            : !Fingerprint.installed ? "fprintd isn't installed"
-            : !Fingerprint.reader ? "No fingerprint reader found"
+            : !Fingerprint.installed ? I18n.tr("fprintd isn't installed")
+            : !Fingerprint.reader ? I18n.tr("No fingerprint reader found")
             : root.st.device
         subtitle: !Fingerprint.loaded ? ""
-            : !Fingerprint.installed ? "fprintd talks to the reader. Install it, then come back here."
-            : !Fingerprint.reader ? (root.st.error && root.st.error !== "no reader" ? root.st.error : "fprintd doesn't see a supported reader.")
-            : Fingerprint.fingers.length === 0 ? "No fingers enrolled yet"
-            : Fingerprint.fingers.length === 1 ? "1 finger enrolled" : Fingerprint.fingers.length + " fingers enrolled"
+            : !Fingerprint.installed ? I18n.tr("fprintd talks to the reader. Install it, then come back here.")
+            : !Fingerprint.reader ? (root.st.error && root.st.error !== "no reader" ? root.st.error : I18n.tr("fprintd doesn't see a supported reader."))
+            : Fingerprint.fingers.length === 0 ? I18n.tr("No fingers enrolled yet")
+            : Fingerprint.fingers.length === 1 ? I18n.tr("1 finger enrolled") : Fingerprint.fingers.length + I18n.tr(" fingers enrolled")
         icon: Fingerprint.reader ? "fingerprint" : "fingerprint_off"
         Row {
             spacing: 8
@@ -101,7 +101,7 @@ Group {
                 visible: Fingerprint.loaded && !Fingerprint.installed
                 text: I18n.tr("Install fprintd")
                 variant: "tonal"
-                onClicked: Quickshell.execDetached(Paths.termHold("sudo pacman -S --needed fprintd"))
+                onClicked: Paths.start(Paths.termHold("sudo pacman -S --needed fprintd"))
             }
             FIconButton {
                 icon: "refresh"
@@ -154,10 +154,10 @@ Group {
     // enrolling: progress, hints, cancel
     SettingRow {
         visible: root.phase !== "idle"
-        title: root.phase === "done" ? Fingerprint.label(root.finger) + " added"
-            : root.phase === "failed" ? "Couldn't add " + Fingerprint.label(root.finger).toLowerCase()
-            : root.scans === 0 ? "Touch the reader with your " + Fingerprint.label(root.finger).toLowerCase()
-            : "Lift and touch again" + (root.stages > 0 ? " (" + root.scans + " of " + root.stages + ")" : " (" + root.scans + " so far)")
+        title: root.phase === "done" ? Fingerprint.label(root.finger) + I18n.tr(" added")
+            : root.phase === "failed" ? I18n.tr("Couldn't add ") + Fingerprint.label(root.finger).toLowerCase()
+            : root.scans === 0 ? I18n.tr("Touch the reader with your ") + Fingerprint.label(root.finger).toLowerCase()
+            : I18n.tr("Lift and touch again") + (root.stages > 0 ? " (" + root.scans + I18n.tr(" of ") + root.stages + ")" : " (" + root.scans + I18n.tr(" so far)"))
         subtitle: root.hint || (root.phase === "scanning" ? (root.st.scanType === "swipe" ? I18n.tr("Swipe your finger across the reader each time") : I18n.tr("Press, lift, and press again, moving your finger a little each time")) : "")
         icon: root.phase === "done" ? "check_circle" : root.phase === "failed" ? "error" : "fingerprint"
         Row {
@@ -207,7 +207,7 @@ Group {
     SettingRow {
         visible: Fingerprint.enrolled && !!root.st.pam?.login
         title: I18n.tr("Your login PAM setup also asks for a fingerprint")
-        subtitle: "/etc/pam.d/login (or a file it includes) loads pam_fprintd, so typing a password on the lock screen may wait for the reader first. Remove it there if unlocking with a password gets slow."
+        subtitle: I18n.tr("/etc/pam.d/login (or a file it includes) loads pam_fprintd, so typing a password on the lock screen may wait for the reader first. Remove it there if unlocking with a password gets slow.")
         icon: "warning"
     }
 }

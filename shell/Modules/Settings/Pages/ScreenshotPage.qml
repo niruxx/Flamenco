@@ -28,7 +28,7 @@ CompactPage {
         title: I18n.tr("Take a screenshot")
         SettingRow {
             title: I18n.tr("Take one now")
-            subtitle: I18n.tr("Settings steps aside") + (page.s.delay > 0 ? ", waits " + page.s.delay + " s," : "") + " and comes back when it's taken"
+            subtitle: I18n.tr("Settings steps aside") + (page.s.delay > 0 ? I18n.tr(", waits ") + page.s.delay + " s," : "") + I18n.tr(" and comes back when it's taken")
             icon: "screenshot_monitor"
             RowLayout {
                 spacing: 8
@@ -36,6 +36,12 @@ CompactPage {
                 FButton { text: I18n.tr("Capture the screen"); icon: "desktop_windows"; variant: "tonal"; onClicked: page.take("screen") }
                 FButton { text: I18n.tr("Capture a window"); icon: "web_asset"; variant: "tonal"; onClicked: page.take("window") }
             }
+        }
+        SettingRow {
+            title: I18n.tr("Copy text from the screen")
+            subtitle: I18n.tr("Select an area and the words in it go to the clipboard: from pictures, videos or anything you can't select. Needs grim, slurp and tesseract.")
+            icon: "text_select_start"
+            FButton { text: I18n.tr("Copy text"); variant: "tonal"; onClicked: page.take("text") }
         }
     }
 
@@ -46,7 +52,7 @@ CompactPage {
         SwitchRow { title: I18n.tr("Save to a file"); subtitle: I18n.tr("Otherwise screenshots only go to the clipboard"); icon: "save"; target: page.s; key: "saveToDisk" }
         TextRow {
             title: I18n.tr("Save as")
-            subtitle: "strftime codes like %Y-%m-%d work in the name"
+            subtitle: I18n.tr("strftime codes like %Y-%m-%d work in the name")
             icon: "folder"
             visible: page.s.saveToDisk
             target: page.s
@@ -72,7 +78,7 @@ CompactPage {
         }
         SettingRow {
             title: I18n.tr("From a terminal or script")
-            subtitle: "flamenco screenshot [region|screen|window] [--delay N] [--no-save]"
+            subtitle: "flamenco screenshot [region|screen|window|text] [--delay N] [--no-save]"
             icon: "terminal"
         }
     }
@@ -116,7 +122,7 @@ CompactPage {
         }
         DropdownRow {
             title: I18n.tr("Recorder")
-            subtitle: "wf-recorder works on niri and Hyprland without prompts; gpu-screen-recorder is lighter on the CPU"
+            subtitle: I18n.tr("wf-recorder works on niri and Hyprland without prompts; gpu-screen-recorder is lighter on the CPU")
             icon: "videocam"
             target: Settings.data.record
             key: "backend"

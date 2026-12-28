@@ -48,8 +48,8 @@ CompactPage {
                 spacing: 6
                 Repeater {
                     model: [
-                        { icon: "public", text: page.st.timezone || "Time zone unknown", on: true },
-                        { icon: page.st.synced ? "sync" : "sync_disabled", text: page.st.ntp ? (page.st.synced ? I18n.tr("Synced") + (page.st.server ? " with " + page.st.server : "") : I18n.tr("Syncing…")) : I18n.tr("Not syncing"), on: !!page.st.synced }
+                        { icon: "public", text: page.st.timezone || I18n.tr("Time zone unknown"), on: true },
+                        { icon: page.st.synced ? "sync" : "sync_disabled", text: page.st.ntp ? (page.st.synced ? I18n.tr("Synced") + (page.st.server ? I18n.tr(" with ") + page.st.server : "") : I18n.tr("Syncing…")) : I18n.tr("Not syncing"), on: !!page.st.synced }
                     ]
                     Rectangle {
                         required property var modelData
@@ -72,7 +72,7 @@ CompactPage {
 
     SettingRow {
         visible: DateTime.st.available === false
-        title: "timedatectl isn't available"
+        title: I18n.tr("timedatectl isn't available")
         subtitle: I18n.tr("Date & Time works with systemd (timedatectl and systemd-timesyncd)")
         icon: "warning"
     }
@@ -83,8 +83,8 @@ CompactPage {
         SettingRow {
             title: I18n.tr("Automatic time zone")
             subtitle: (Settings.data.datetime.autoTimezone
-                ? "Follows where you are (by your connection), checked at start and every few hours" + (DateTime.detected ? ": " + DateTime.detected : "")
-                : "Set it below") + (Settings.data.datetime.autoTimezone && !page.st.autoRule ? ". Needs a one-time password to let it change the time zone by itself" : "")
+                ? I18n.tr("Follows where you are (by your connection), checked at start and every few hours") + (DateTime.detected ? ": " + DateTime.detected : "")
+                : I18n.tr("Set it below")) + (Settings.data.datetime.autoTimezone && !page.st.autoRule ? I18n.tr(". Needs a one-time password to let it change the time zone by itself") : "")
             icon: "travel_explore"
             FSwitch {
                 checked: Settings.data.datetime.autoTimezone
@@ -103,7 +103,7 @@ CompactPage {
                     id: zoneSearch
                     implicitWidth: 180
                     icon: "search"
-                    placeholder: page.st.timezone || "Search"
+                    placeholder: page.st.timezone || I18n.tr("Search")
                 }
                 FDropdown {
                     implicitWidth: 230
@@ -136,7 +136,7 @@ CompactPage {
         title: I18n.tr("Clock")
         SettingRow {
             title: I18n.tr("Set the time automatically")
-            subtitle: page.st.chrony ? "chrony keeps the time here (its own settings in /etc/chrony.conf)" : I18n.tr("Keeps the clock right over the network (systemd-timesyncd)")
+            subtitle: page.st.chrony ? I18n.tr("chrony keeps the time here (its own settings in /etc/chrony.conf)") : I18n.tr("Keeps the clock right over the network (systemd-timesyncd)")
             icon: "sync"
             FSwitch {
                 checked: !!page.st.ntp
@@ -147,7 +147,7 @@ CompactPage {
         SettingRow {
             visible: !page.st.chrony
             title: I18n.tr("Time servers")
-            subtitle: page.st.customServers ? I18n.tr("Using yours: ") + page.st.customServers : I18n.tr("Your distribution's (") + (page.st.server || "default") + "). Or your own: host names or IPs, space-separated"
+            subtitle: page.st.customServers ? I18n.tr("Using yours: ") + page.st.customServers : I18n.tr("Your distribution's (") + (page.st.server || "default") + I18n.tr("). Or your own: host names or IPs, space-separated")
             icon: "dns"
             Row {
                 spacing: 8

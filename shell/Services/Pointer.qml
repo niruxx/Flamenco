@@ -17,7 +17,6 @@ Singleton {
     property bool tabletWindowSupported: false
     property bool loaded: false
     property string status: ""
-    property bool busy: applier.running
 
     // first visit: start from what the compositor config already says
     function load() {

@@ -47,7 +47,7 @@ ColumnLayout {
     }
     FText {
         visible: root.on && Weather.place !== ""
-        text: Weather.place + " · feels like " + Math.round(Weather.feelsLike) + "°"
+        text: Weather.place + I18n.tr(" · feels like ") + Math.round(Weather.feelsLike) + "°"
         dim: true
         font.pixelSize: Math.round(Theme.fsSm * root.k)
     }

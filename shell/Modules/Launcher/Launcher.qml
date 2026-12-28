@@ -10,20 +10,23 @@ import qs.Widgets
 // App launcher. Prefixes:  =  calculator   >  run command   ;  clipboard (cliphist)
 //                          :  emoji        #  colors (and the screen color picker)   /  files
 // Searching apps also finds open windows, Flamenco's settings, session actions (lock,
-// log out…) and offers a web search (Settings → Launcher). Alt+P (or a right-click) pins
+// log out…) and offers a web search (Settings → Launcher). Alt+P pins
 // the app under the cursor; pinned apps come first. The grid view shows apps by category until you type.
 Variants {
     id: launchers
     property var dockWindows: []
-    model: Quickshell.screens
+    model: Panels.screensFor("launcher")
 
     OverlayPanel {
         id: panel
         name: "launcher"
         placement: lc.placement || "bottom"
-        bottomDrawer: placement === "bottom" || placement === "bottom-left"
+        // the start menu: a card of its own, search on top, the session below
+        readonly property bool startMenu: lc.startMenu
+        readonly property bool searchTop: topLeftDrawer || startMenu
+        bottomDrawer: !startMenu && (placement === "bottom" || placement === "bottom-left")
 
-        topLeftDrawer: placement === "top-left" && Settings.data.appearance.layoutPreset === "unity"
+        topLeftDrawer: !startMenu && placement === "top-left" && Settings.data.dock.enabled && Settings.data.dock.style === "unity"
         drawerColor: Theme.alpha(Theme.unitySurface, Theme.panelOp)
 
         // A fixed Unity dock reserves its own column beside the drawer.
@@ -78,17 +81,8 @@ Variants {
         readonly property var tabs: [
             {value: "all", label: I18n.tr("All")},
             {value: "apps", label: I18n.tr("Apps")},
-            {value: "files", label: I18n.tr("Files")},
-            {value: "plugins", label: I18n.tr("Plugins")}
+            {value: "files", label: I18n.tr("Files")}
         ].filter(t => t.value !== "files" || lc.files)
-        readonly property var tools: [
-            {prefix: "=", title: I18n.tr("Calculator"), icon: "calculate", enabled: lc.calculator},
-            {prefix: ">", title: I18n.tr("Run command"), icon: "terminal", enabled: true},
-            {prefix: ";", title: I18n.tr("Clipboard"), icon: "content_paste", enabled: lc.clipboard},
-            {prefix: ":", title: I18n.tr("Emoji"), icon: "mood", enabled: lc.emoji},
-            {prefix: "#", title: I18n.tr("Colors"), icon: "palette", enabled: lc.colors},
-            {prefix: "@", title: I18n.tr("Terminal sessions"), icon: "terminal", enabled: true}
-        ]
         function switchTab(value) {
             actionApp = null;
             folderId = "";
@@ -147,6 +141,7 @@ Variants {
             ?? (/^https:\/\/.*%s/.test(lc.webEngine || "") ? lc.webEngine : "https://duckduckgo.com/?q=%s")
         readonly property var sessionActions: [
             { id: "lock", title: I18n.tr("Lock the screen"), keys: ["lock"], icon: "lock" },
+            { id: "text", title: I18n.tr("Copy text from the screen"), keys: ["copy text", "text", "ocr"], icon: "text_select_start" },
             { id: "tasks", title: I18n.tr("Task manager"), keys: ["task manager", "processes", "kill"], icon: "monitoring" },
             { id: "suspend", title: I18n.tr("Suspend"), keys: ["suspend", "sleep"], icon: "bedtime" },
             { id: "hibernate", title: I18n.tr("Hibernate"), keys: ["hibernate"], icon: "downloading" },
@@ -220,9 +215,6 @@ Variants {
                 return [{kind: "back", title: actionApp.name, icon: "arrow_back"}].concat(
                     Array.from(actionApp.actions, action => ({kind: "desktopAction", title: action.name,
                         action, icon: action.icon || actionApp.icon})));
-            if (mode === "plugins")
-                return tools.filter(t => t.enabled && (t.title.toLowerCase().includes(term.toLowerCase()) || t.prefix === term))
-                    .map(t => ({kind: "plugin", title: t.title, icon: t.icon, subtitle: t.prefix}));
             if (mode === "calc") {
                 const r = calc(term);
                 return r === null ? [] : [{ kind: "calc", title: String(r), subtitle: I18n.tr("Enter to copy · ") + term, icon: "calculate" }];
@@ -260,7 +252,7 @@ Variants {
                 const out = mux.sessions.filter(m => m.name.toLowerCase().includes(q))
                     .map(m => ({ kind: "mux", tool: m.tool, name: m.name, title: m.name, subtitle: m.tool + (m.detail ? " · " + m.detail : ""), icon: "terminal" }));
                 for (const t of mux.tools)
-                    out.push({ kind: "mux", tool: t, name: term, fresh: true, title: I18n.tr("New ") + t + " session" + (term ? " “" + term + "”" : ""), subtitle: I18n.tr("In ") + (Settings.data.general.terminal || "kitty"), icon: "add" });
+                    out.push({ kind: "mux", tool: t, name: term, fresh: true, title: I18n.tr("New %1 session").arg(t) + (term ? " “" + term + "”" : ""), subtitle: I18n.tr("In ") + (Settings.data.general.terminal || "kitty"), icon: "add" });
                 return out.length ? out : [{ kind: "hint", title: I18n.tr("No tmux or zellij"), subtitle: I18n.tr("Install one to keep terminal sessions running"), icon: "terminal" }];
             }
             if (term === "")
@@ -337,21 +329,12 @@ Variants {
                 openFolder(item.entry.id);
                 return;
             }
-            if (item.kind === "plugin") {
-                query = field.text = item.subtitle;
-                switchTab("all");
-                field.input.cursorPosition = query.length;
-                return;
-            }
             if (item.kind === "back") {
                 backToApps();
                 return;
             }
             if (item.kind === "desktopAction") {
-                if (Paths.remoteActive && item.action.command?.length)
-                    Quickshell.execDetached(Paths.sessionCommand(item.action.command));
-                else
-                    item.action.execute();
+                Paths.start(Paths.sessionCommand(item.action.command));
             } else if (item.kind === "app")
                 Apps.launch(item.entry);
             else if (item.kind === "window")
@@ -359,7 +342,7 @@ Variants {
             else if (item.kind === "mux") {
                 const args = item.tool === "tmux" ? (item.fresh ? ["tmux", "new-session"].concat(item.name ? ["-s", item.name] : []) : ["tmux", "attach-session", "-t", item.name])
                     : (item.fresh ? ["zellij"].concat(item.name ? ["--session", item.name] : []) : ["zellij", "attach", item.name]);
-                Quickshell.execDetached(Paths.term(args));
+                Paths.start(Paths.term(args));
             } else if (item.kind === "qr") {
                 Panels.qr = term.slice(3).trim();
             } else if (item.kind === "file")
@@ -379,7 +362,9 @@ Variants {
                     return;
                 }
                 if (item.action === "tasks")
-                    Panels.tasks = true;
+                    Qt.callLater(Panels.openTasks, "", null);
+                else if (item.action === "text")
+                    Screenshot.fromSettings("text");
                 else if (item.action === "lock")
                     Quickshell.execDetached([Paths.bin, "lock"]);
                 else if (item.action === "suspend")
@@ -390,9 +375,9 @@ Variants {
             else if (item.kind === "calc")
                 Quickshell.execDetached(["wl-copy", item.title]);
             else if (item.kind === "run")
-                Quickshell.execDetached(Paths.sessionCommand(["sh", "-c", item.title]));
+                Paths.start(Paths.sessionCommand(["sh", "-c", item.title]));
             else if (item.kind === "runterm")
-                Quickshell.execDetached(Paths.termHold(item.title));
+                Paths.start(Paths.termHold(item.title));
             else if (item.kind === "clip")
                 Quickshell.execDetached(["sh", "-c", 'printf "%s" "$1" | cliphist decode | wl-copy', "sh", item.line]);
             else if (item.kind === "hint")
@@ -529,6 +514,22 @@ Variants {
             }
         }
 
+        AppMenu {
+            id: appMenu
+            parent: panel.contentItem
+            config: panel.lc
+            onLaunched: e => panel.activate(panel.appItem(e))
+            onRan: a => panel.activate({ kind: "desktopAction", action: a })
+            onPinToggled: e => panel.togglePin(e)
+            onOrganized: e => editor.edit(e)
+            onFolderOpened: id => panel.openFolder(id)
+            onClosed: if (!editor.visible && panel.shouldShow) field.focusInput()
+            Connections {
+                target: panel
+                function onShouldShowChanged() { if (!panel.shouldShow) appMenu.close(); }
+            }
+        }
+
         ColumnLayout {
             id: contentColumn
             width: parent.width
@@ -536,7 +537,7 @@ Variants {
 
             Item {
                 id: topSearch
-                visible: panel.topLeftDrawer
+                visible: panel.searchTop
                 Layout.fillWidth: true
                 implicitHeight: field.implicitHeight
             }
@@ -609,7 +610,7 @@ Variants {
                 readonly property int rowHeight: Math.round(44 * Theme.scale)
                 spacing: Math.round(8 * Theme.scale)
                 // Keep the search field visible on short screens.
-                readonly property int available: Math.max(rowHeight, panel.height - 2 * (Theme.edge + panel.cardPadding) - field.implicitHeight - tabsBar.implicitHeight - Math.round(24 * Theme.scale) - (gridHeader.visible ? gridHeader.implicitHeight + 12 * Theme.scale : 0))
+                readonly property int available: Math.max(rowHeight, panel.height - 2 * (Theme.edge + panel.cardPadding) - field.implicitHeight - tabsBar.implicitHeight - Math.round((panel.startMenu ? 90 : 24) * Theme.scale) - (gridHeader.visible ? gridHeader.implicitHeight + 12 * Theme.scale : 0))
                 implicitHeight: count ? Math.min(available, Math.min(count, panel.lc.maxResults) * (rowHeight + spacing) - spacing) : 0
                 clip: true
                 model: panel.results
@@ -728,12 +729,11 @@ Variants {
                                 editor.edit(row.modelData.entry);
                             else mouse.accepted = false;
                         }
-                        // right-click pins or unpins an app
                         onClicked: mouse => {
                             if (mouse.button === Qt.RightButton) {
-                                if (row.modelData.kind === "folder") editor.edit(row.modelData.entry);
-                                else if (row.modelData.kind === "app")
-                                    panel.togglePin(row.modelData.entry);
+                                list.currentIndex = row.index;
+                                if (["app", "folder"].includes(row.modelData.kind))
+                                    appMenu.show(row.modelData.entry, listMouse.mapToItem(panel.contentItem, mouse.x, mouse.y));
                             } else if (row.hasActions && mouse.x >= width - Math.round(48 * Theme.scale)) {
                                 list.currentIndex = row.index;
                                 panel.showActions(row.modelData.entry);
@@ -776,7 +776,7 @@ Variants {
                     wrapMode: Text.Wrap
                     visible: appGrid.count === 0
                     dim: true
-                    text: panel.pinnedOnly ? I18n.tr("Right-click an app in All apps to pin it here.") : I18n.tr("No results")
+                    text: panel.pinnedOnly ? I18n.tr("Right-click an app in All to pin it here.") : I18n.tr("No results")
                 }
                 delegate: Item {
                     id: cell
@@ -796,8 +796,8 @@ Variants {
                         anchors.fill: parent
                         anchors.margins: Theme.sp1
                         radius: Theme.rLg
-                        color: cell.selected ? Theme.accentContainer : panel.insetColor
-                        border.width: 1
+                        color: cell.selected ? Theme.accentContainer : panel.startMenu ? "transparent" : panel.insetColor
+                        border.width: panel.startMenu ? 0 : 1
                         border.color: cell.selected ? Theme.accent : Theme.alpha(Theme.text, 0.05)
                         Behavior on color { CAnim { area: "launcher" } }
                         Item {
@@ -891,8 +891,8 @@ Variants {
                         }
                         onClicked: mouse => {
                             if (mouse.button === Qt.RightButton) {
-                                if (cell.group) editor.edit(cell.modelData);
-                                else panel.togglePin(cell.modelData);
+                                appGrid.currentIndex = cell.index;
+                                appMenu.show(cell.modelData, gridMouse.mapToItem(panel.contentItem, mouse.x, mouse.y));
                             } else panel.activate(panel.appItem(cell.modelData));
                         }
                     }
@@ -909,32 +909,70 @@ Variants {
 
             FSegmented {
                 id: tabsBar
-                Layout.alignment: Qt.AlignLeft
-                Layout.preferredWidth: Math.min(parent.width, panel.tabs.length * 84 * Theme.scale)
+                Layout.fillWidth: true
                 options: panel.tabs
                 current: panel.tab
                 onSelected: value => panel.switchTab(value)
             }
 
+            Rectangle {
+                visible: panel.startMenu
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Theme.alpha(Theme.text, 0.08)
+            }
+            RowLayout {
+                visible: panel.startMenu
+                Layout.fillWidth: true
+                spacing: Theme.sp1
+                Item {
+                    Layout.fillWidth: true
+                    implicitHeight: Math.round(40 * Theme.scale)
+                    Rectangle {
+                        width: Math.min(parent.width, who.implicitWidth + Theme.sp4)
+                        height: parent.height
+                        radius: Theme.rMd
+                        color: "transparent"
+                        RowLayout {
+                            id: who
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.sp1
+                            anchors.rightMargin: Theme.sp3
+                            spacing: Theme.sp2
+                            Avatar {
+                                size: Math.round(30 * Theme.scale)
+                                path: Settings.data.general.avatar ? Paths.expand(Settings.data.general.avatar) : (Users.self?.avatar ?? "")
+                                name: Users.fullName
+                            }
+                            FText { Layout.fillWidth: true; text: Users.fullName; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        }
+                        StateLayer { radius: parent.radius; onClicked: Panels.openSettings("users") }
+                    }
+                }
+                FIconButton { icon: "folder_open"; accessibleName: I18n.tr("Files"); onClicked: { Panels.close(); Paths.openUrl(Paths.home); } }
+                FIconButton { icon: "settings"; accessibleName: I18n.tr("Settings"); onClicked: Panels.openSettings("") }
+                FIconButton { icon: "lock"; accessibleName: I18n.tr("Lock the screen"); onClicked: { Panels.close(); Quickshell.execDetached([Paths.bin, "lock"]); } }
+                FIconButton { icon: "power_settings_new"; accessibleName: I18n.tr("Power menu"); onClicked: Panels.open("power", panel.modelData.name) }
+            }
+
             Item {
                 id: bottomSearch
-                visible: !panel.topLeftDrawer
+                visible: !panel.searchTop
                 Layout.fillWidth: true
                 implicitHeight: field.implicitHeight
             }
             FTextField {
                 id: field
-                parent: panel.topLeftDrawer ? topSearch : bottomSearch
+                parent: panel.searchTop ? topSearch : bottomSearch
                 anchors.fill: parent
                 implicitHeight: Math.round(40 * Theme.scale)
                 compact: true
-                color: panel.topLeftDrawer ? Theme.surface : panel.insetColor
-                border.width: panel.topLeftDrawer ? 1 : 0
+                color: panel.topLeftDrawer ? Theme.surface : panel.startMenu ? Theme.surfaceHigh : panel.insetColor
+                border.width: panel.searchTop ? 1 : 0
                 radius: Theme.rLg
                 icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : "search"
                 placeholder: panel.tab === "apps" ? I18n.tr("Search apps…")
                     : panel.tab === "files" ? I18n.tr("Search files…")
-                    : panel.tab === "plugins" ? I18n.tr("Search plugins…")
                     : I18n.tr("Search apps, > commands or math...")
                 fontSize: panel.labelSize
                 onEdited: t => {
@@ -958,6 +996,17 @@ Variants {
                     if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
                         const step = event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1;
                         tabsBar.selectAt(tabsBar.index + step);
+                        event.accepted = true;
+                        return;
+                    }
+                    if (event.key === Qt.Key_Menu || event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier) {
+                        const view = panel.grid ? appGrid : list, item = view.currentItem;
+                        const entry = panel.grid ? panel.gridApps[appGrid.currentIndex]
+                            : ["app", "folder"].includes(selected?.kind) ? selected.entry : null;
+                        if (entry && item) {
+                            appMenu.show(entry, item.mapToItem(panel.contentItem, item.width / 2, item.height / 2));
+                            appMenu.step(1);
+                        }
                         event.accepted = true;
                         return;
                     }
@@ -1015,7 +1064,7 @@ Variants {
             view: panel.grid ? appGrid : list
             grid: panel.grid
             entries: panel.gridApps
-            enabled: panel.shouldShow && panel.browsing && !panel.folder && panel.category === "all" && !editor.visible
+            enabled: panel.shouldShow && panel.browsing && !panel.folder && panel.category === "all" && !editor.visible && !appMenu.visible
             x: contentColumn.x + view.x
             y: contentColumn.y + view.y
             onLaunch: app => panel.activate(panel.appItem(app))

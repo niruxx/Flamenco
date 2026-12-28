@@ -103,7 +103,7 @@ Rectangle {
                     font.weight: Font.Light
                 }
                 FText {
-                    text: Weather.description + "  ·  feels " + Math.round(Weather.feelsLike) + "°"
+                    text: Weather.description + I18n.tr("  ·  feels ") + Math.round(Weather.feelsLike) + "°"
                     color: root.ink_(0.85)
                     font.pixelSize: Theme.fsLg
                 }
@@ -117,12 +117,12 @@ Rectangle {
                 columnSpacing: 10
                 Repeater {
                     model: [
-                        { i: "humidity_percentage", l: "Humidity", v: Weather.humidity + "%" },
-                        { i: "air", l: "Wind", v: Math.round(Weather.wind) + " km/h" },
-                        { i: "wb_twilight", l: "Sunrise", v: root.hhmm(Weather.sunrise) },
-                        { i: "bedtime", l: "Sunset", v: root.hhmm(Weather.sunset) },
-                        { i: "umbrella", l: "Rain today", v: (Weather.daily[0]?.rain ?? 0) + "%" },
-                        { i: "thermostat", l: "Today", v: Math.round(Weather.daily[0]?.min ?? 0) + "° / " + Math.round(Weather.daily[0]?.max ?? 0) + "°" }
+                        { i: "humidity_percentage", l: I18n.tr("Humidity"), v: Weather.humidity + "%" },
+                        { i: "air", l: I18n.tr("Wind"), v: Math.round(Weather.wind) + " km/h" },
+                        { i: "wb_twilight", l: I18n.tr("Sunrise"), v: root.hhmm(Weather.sunrise) },
+                        { i: "bedtime", l: I18n.tr("Sunset"), v: root.hhmm(Weather.sunset) },
+                        { i: "umbrella", l: I18n.tr("Rain today"), v: (Weather.daily[0]?.rain ?? 0) + "%" },
+                        { i: "thermostat", l: I18n.tr("Today"), v: Math.round(Weather.daily[0]?.min ?? 0) + "° / " + Math.round(Weather.daily[0]?.max ?? 0) + "°" }
                     ]
                     Rectangle {
                         required property var modelData

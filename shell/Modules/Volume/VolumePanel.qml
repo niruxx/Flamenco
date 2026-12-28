@@ -8,7 +8,7 @@ import qs.Widgets
 // Opened from the bar's volume icon: output volume + device switcher,
 // the app mixer (AppMixer), and the microphone.
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("volume")
 
     OverlayPanel {
         id: panel
@@ -107,7 +107,7 @@ Variants {
                 }
                 FText {
                     visible: Settings.data.sound.mixerBoost
-                    text: "up to 150%"
+                    text: I18n.tr("up to 150%")
                     dim: true
                     font.pixelSize: Theme.fsXs
                 }

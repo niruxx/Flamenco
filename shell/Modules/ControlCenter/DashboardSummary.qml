@@ -17,14 +17,8 @@ ColumnLayout {
         : device === "memory" ? (thermal ? SystemStats.memTempHistory : SystemStats.memHistory)
         : (thermal ? SystemStats.tempHistory : SystemStats.cpuHistory)
 
-    Loader {
-        active: summary.visible && summary.device === "gpu"
-        visible: false
-        sourceComponent: QtObject {
-            Component.onCompleted: SystemStats.gpuUsers++
-            Component.onDestruction: SystemStats.gpuUsers--
-        }
-    }
+    readonly property StatsUse gpuUse: StatsUse { what: "gpuUsers"; active: summary.visible && summary.device === "gpu" }
+    readonly property StatsUse tempUse: StatsUse { what: "tempUsers"; active: summary.visible && summary.thermal && summary.device !== "gpu" }
 
     spacing: Theme.sp2
 
@@ -36,7 +30,7 @@ ColumnLayout {
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: I18n.tr("Calendar") + " · " + text
-            function openCalendar() { Panels.controlDetail = "calendar"; }
+            function openCalendar() { Panels.swap("calendar"); }
             Accessible.onPressAction: openCalendar()
             Keys.onReturnPressed: openCalendar()
             Keys.onSpacePressed: openCalendar()
@@ -78,6 +72,8 @@ ColumnLayout {
         function activate() {
             if (section === "wellbeing" && !Wellbeing.enabled)
                 Panels.openSettings("wellbeing");
+            else if (section === "system")
+                Panels.swap("performance");
             else
                 Panels.controlDetail = section;
         }

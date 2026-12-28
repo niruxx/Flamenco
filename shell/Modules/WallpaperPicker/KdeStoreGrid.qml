@@ -142,7 +142,7 @@ ColumnLayout {
         FText {
             anchors.centerIn: parent
             visible: grid.count === 0
-            text: root.loading ? I18n.tr("Searching…") : root.error || "Nothing found"
+            text: root.loading ? I18n.tr("Searching…") : root.error || I18n.tr("Nothing found")
             color: root.error ? Theme.error : Theme.textDim
         }
 
@@ -218,7 +218,7 @@ ColumnLayout {
 
     FText {
         Layout.fillWidth: true
-        text: I18n.tr("From store.kde.org · saved to ") + Wallpapers.dir + "/kde-store · remove them in Settings → Get themes"
+        text: I18n.tr("From store.kde.org · saved to ") + Wallpapers.dir + I18n.tr("/kde-store · remove them in Settings → Get themes")
         dim: true
         font.pixelSize: Theme.fsXs
         elide: Text.ElideRight
@@ -242,7 +242,7 @@ ColumnLayout {
                         root.more = !!d.more;
                         root.error = d.error || "";
                     } catch (e) {
-                        root.error = "Unexpected answer from the KDE Store";
+                        root.error = I18n.tr("Unexpected answer from the KDE Store");
                     }
                 }
             }
@@ -266,7 +266,7 @@ ColumnLayout {
             root.busy = "";
             const output = dlout.text.trim();
             if (code !== 0) {
-                root.error = (dlerr.text.trim().split("\n").pop() || "Download security check failed").replace(/^flamenco: /, "");
+                root.error = (dlerr.text.trim().split("\n").pop() || I18n.tr("Download security check failed")).replace(/^flamenco: /, "");
                 return;
             }
             let result;

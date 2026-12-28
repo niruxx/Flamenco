@@ -210,7 +210,7 @@ CompactPage {
                     runner.then(runOut.text.trim());
             } else {
                 page.needsRoot = code === 3;
-                page.error = (runErr.text.trim().split("\n").pop() || "nmcli failed").replace(/^flamenco: /, "");
+                page.error = (runErr.text.trim().split("\n").pop() || I18n.tr("nmcli failed")).replace(/^flamenco: /, "");
             }
             page.refresh();
             Network.refresh();
@@ -238,7 +238,7 @@ CompactPage {
         title: I18n.tr("Editing connections")
         SwitchRow {
             title: I18n.tr("Use Flamenco's editor")
-            subtitle: page.inShell ? I18n.tr("Wi-Fi and wired settings open right here") : I18n.tr("Edit opens ") + page.external + " instead"
+            subtitle: page.inShell ? I18n.tr("Wi-Fi and wired settings open right here") : I18n.tr("Edit opens ") + page.external + I18n.tr(" instead")
             icon: "tune"
             target: Settings.data.general
             key: "nativeNetworkEditor"
@@ -281,7 +281,7 @@ CompactPage {
         SettingRow {
             visible: Network.ssid !== ""
             title: I18n.tr("Share this Wi-Fi")
-            subtitle: I18n.tr("A QR code a phone can scan to join ") + Network.ssid + " (needs qrencode)"
+            subtitle: I18n.tr("A QR code a phone can scan to join ") + Network.ssid + I18n.tr(" (needs qrencode)")
             icon: "qr_code_2"
             FButton {
                 text: I18n.tr("Show QR code")
@@ -336,8 +336,8 @@ CompactPage {
             SettingRow {
                 required property var modelData
                 title: modelData.device + (modelData.speed && modelData.speed !== "unknown" ? " · " + modelData.speed : "")
-                subtitle: modelData.state === "connected" ? (modelData.connection + " · " + (modelData.ip4[0] ?? "no IPv4 address"))
-                    : modelData.state === "unavailable" ? "Cable unplugged" : modelData.state
+                subtitle: modelData.state === "connected" ? (modelData.connection + " · " + (modelData.ip4[0] ?? I18n.tr("no IPv4 address")))
+                    : modelData.state === "unavailable" ? I18n.tr("Cable unplugged") : modelData.state
                 icon: modelData.state === "connected" ? "lan" : "settings_ethernet"
                 FText { text: modelData.mac; dim: true; mono: true; font.pixelSize: Theme.fsXs }
             }
@@ -360,7 +360,7 @@ CompactPage {
                 icon: "add"
                 variant: "tonal"
                 disabled: runner.running
-                onClicked: if (!page.inShell) page.openExternal(["--create", "--type=802-3-ethernet"]); else page.run(["add-ethernet", "Wired connection " + (page.wired.length + 1)], out => {
+                onClicked: if (!page.inShell) page.openExternal(["--create", "--type=802-3-ethernet"]); else page.run(["add-ethernet", I18n.tr("Wired connection ") + (page.wired.length + 1)], out => {
                     if (/^[0-9a-f-]{36}$/i.test(out))
                         page.open(out);
                 })
@@ -441,7 +441,7 @@ CompactPage {
         title: page.ed ? (page.ed.type === "wifi" ? I18n.tr("Wi-Fi network") : I18n.tr("Wired connection")) : I18n.tr("Loading…")
         SettingRow {
             title: page.ed?.name ?? ""
-            subtitle: !page.ed ? "" : page.ed.active ? I18n.tr("Connected") + (page.ed.device ? " on " + page.ed.device : "") : I18n.tr("Not connected")
+            subtitle: !page.ed ? "" : page.ed.active ? I18n.tr("Connected") + (page.ed.device ? I18n.tr(" on ") + page.ed.device : "") : I18n.tr("Not connected")
             icon: page.ed?.type === "wifi" ? "wifi" : "lan"
             Row {
                 spacing: 8
@@ -540,7 +540,7 @@ CompactPage {
         SettingRow {
             visible: page.ed?.security === "wpa-eap"
             title: I18n.tr("Enterprise sign-in")
-            subtitle: "802.1X settings (certificates, identities) aren't edited here; the rest of this page is."
+            subtitle: I18n.tr("802.1X settings (certificates, identities) aren't edited here; the rest of this page is.")
             icon: "badge"
         }
     }
@@ -616,8 +616,8 @@ CompactPage {
         required property var modelData
         required property var pg
         title: modelData.name
-        subtitle: (modelData.active ? I18n.tr("Connected") + (modelData.device ? " on " + modelData.device : "") : I18n.tr("Saved"))
-            + (modelData.autoconnect ? "" : " · doesn't connect automatically")
+        subtitle: (modelData.active ? I18n.tr("Connected") + (modelData.device ? I18n.tr(" on ") + modelData.device : "") : I18n.tr("Saved"))
+            + (modelData.autoconnect ? "" : I18n.tr(" · doesn't connect automatically"))
         icon: modelData.type === "wifi" ? (modelData.active ? "wifi" : "wifi_lock") : (modelData.active ? "lan" : "settings_ethernet")
         Row {
             spacing: 4

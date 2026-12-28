@@ -186,9 +186,9 @@ Singleton {
                 else if (e.event === "paired")
                     root.prompt = null;
                 else if (e.event === "done")
-                    root.pairStatus = e.connected ? "Connected" : (e.message || "Paired");
+                    root.pairStatus = e.connected ? "Connected" : (e.message || I18n.tr("Paired"));
                 else if (e.event === "error")
-                    root.pairStatus = e.message || "Pairing failed";
+                    root.pairStatus = e.message || I18n.tr("Pairing failed");
             }
         }
         onExited: {

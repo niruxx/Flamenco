@@ -97,7 +97,7 @@ LoginWidgetCard {
             readonly property bool disk: root.kind === "storage"
             readonly property var used: disk ? root.stats.diskUsed : root.stats.ramUsed
             readonly property var total: disk ? root.stats.diskTotal : root.stats.ramTotal
-            label: disk ? "Root /" : "RAM"
+            label: disk ? I18n.tr("Root /") : "RAM"
             usage: total ? 100 * used / total : null
             detail: root.bytes(used) + " / " + root.bytes(total)
         }
@@ -106,7 +106,7 @@ LoginWidgetCard {
             Row {
                 required property string modelData
                 FIcon { icon: modelData; size: 20; color: Theme.accent; width: 28 }
-                FText { width: 92; height: 20; text: parent.modelData === "download" ? "Download" : "Upload" }
+                FText { width: 92; height: 20; text: parent.modelData === "download" ? I18n.tr("Download") : I18n.tr("Upload") }
                 FText {
                     width: 130
                     height: 20

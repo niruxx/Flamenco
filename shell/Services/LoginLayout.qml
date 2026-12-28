@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import qs.Commons
 import Quickshell
 import Quickshell.Io
 
@@ -106,21 +107,21 @@ Singleton {
         save();
     }
 
-    readonly property var sizes: ["Standard", "Large", "Extra large"]
+    readonly property var sizes: [I18n.tr("Standard"), I18n.tr("Large"), I18n.tr("Extra large")]
     readonly property var factors: [1, 1.3, 1.6]
     property var metrics: ({})
 
     // single: only one on screen at a time (they show the same thing)
     readonly property var catalog: [
-        { type: "clock", name: "Clock", icon: "schedule", single: true },
-        { type: "calendar", name: "Calendar", icon: "calendar_month", single: true },
-        { type: "weather", name: "Weather", icon: "partly_cloudy_day", single: true },
-        { type: "battery", name: "Battery", icon: "battery_full", single: true },
-        { type: "system", name: "System", icon: "computer", single: true },
-        { type: "resources", name: "Resources", icon: "memory", single: true },
-        { type: "network", name: "Network", icon: "swap_vert", single: true },
-        { type: "storage", name: "Storage", icon: "hard_drive", single: true },
-        { type: "note", name: "Note", icon: "sticky_note_2", single: false }
+        { type: "clock", name: I18n.tr("Clock"), icon: "schedule", single: true },
+        { type: "calendar", name: I18n.tr("Calendar"), icon: "calendar_month", single: true },
+        { type: "weather", name: I18n.tr("Weather"), icon: "partly_cloudy_day", single: true },
+        { type: "battery", name: I18n.tr("Battery"), icon: "battery_full", single: true },
+        { type: "system", name: I18n.tr("System"), icon: "computer", single: true },
+        { type: "resources", name: I18n.tr("Resources"), icon: "memory", single: true },
+        { type: "network", name: I18n.tr("Network"), icon: "swap_vert", single: true },
+        { type: "storage", name: I18n.tr("Storage"), icon: "hard_drive", single: true },
+        { type: "note", name: I18n.tr("Note"), icon: "sticky_note_2", single: false }
     ]
 
     function info(type) {
@@ -198,7 +199,7 @@ Singleton {
             property bool showStatus: true
             property bool showMedia: true
             property bool locked: false
-            property string clockStyle: "Google Sans"
+            property string clockStyle: I18n.tr("Google Sans")
             property real clockX: 0.5
             property real clockY: -1  // center above login until moved
         }

@@ -27,6 +27,8 @@ Rectangle {
             visible: mr.leadIcon !== ""
             icon: mr.leadIcon
             size: 18
+            Layout.preferredWidth: 20
+            Layout.maximumWidth: 20
             color: mr.danger ? Theme.error : Theme.text
         }
         FText {

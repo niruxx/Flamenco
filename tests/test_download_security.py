@@ -164,15 +164,11 @@ class DownloadSecurityTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             flamenco.cmd_plymouth(["get", "123"])
 
-    def test_plugin_commands_are_disabled(self):
-        with self.assertRaises(SystemExit):
-            flamenco.main(["plugins", "list"])
-        with self.assertRaises(SystemExit):
-            flamenco.main(["compat", "catalog", "noctalia"])
-        with self.assertRaises(SystemExit):
-            flamenco.compat_catalog("noctalia")
-        with self.assertRaises(SystemExit):
-            flamenco.compat_install("https://example.com/plugin.git")
+    def test_plugin_support_is_gone(self):
+        for command in ("plugins", "compat"):
+            with self.assertRaises(SystemExit):
+                flamenco.main([command, "list"])
+        self.assertFalse((ROOT / "shell/Compat").exists())
 
 
 if __name__ == "__main__":

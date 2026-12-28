@@ -26,42 +26,42 @@ CompactPage {
         { key: "features", title: I18n.tr("Features") }
     ]
     readonly property var labels: ({
-            "network": "Internet and network",
-            "ipc": "Share memory with other apps (IPC)",
-            "wayland": "Wayland display",
-            "x11": "X11 display",
-            "fallback-x11": "X11 when Wayland isn't there",
-            "pulseaudio": "Sound (PulseAudio / PipeWire)",
-            "session-bus": "Full session bus (D-Bus)",
-            "system-bus": "Full system bus (D-Bus)",
-            "ssh-auth": "SSH agent",
-            "pcsc": "Smart cards",
-            "cups": "Printing (CUPS)",
-            "gpg-agent": "GPG agent",
-            "dri": "GPU acceleration",
-            "input": "Input devices (game controllers)",
-            "usb": "USB devices",
-            "kvm": "Virtualization (KVM)",
-            "shm": "Shared memory",
-            "all": "All devices (webcams, controllers…)",
-            "bluetooth": "Bluetooth",
-            "devel": "Development syscalls (debuggers)",
-            "multiarch": "Run 32-bit programs",
-            "canbus": "CAN bus",
-            "per-app-dev-shm": "Private /dev/shm",
-            "home": "Home folder",
-            "host": "All files",
-            "host-os": "System libraries and programs",
-            "host-etc": "System configuration (/etc)",
+            "network": I18n.tr("Internet and network"),
+            "ipc": I18n.tr("Share memory with other apps (IPC)"),
+            "wayland": I18n.tr("Wayland display"),
+            "x11": I18n.tr("X11 display"),
+            "fallback-x11": I18n.tr("X11 when Wayland isn't there"),
+            "pulseaudio": I18n.tr("Sound (PulseAudio / PipeWire)"),
+            "session-bus": I18n.tr("Full session bus (D-Bus)"),
+            "system-bus": I18n.tr("Full system bus (D-Bus)"),
+            "ssh-auth": I18n.tr("SSH agent"),
+            "pcsc": I18n.tr("Smart cards"),
+            "cups": I18n.tr("Printing (CUPS)"),
+            "gpg-agent": I18n.tr("GPG agent"),
+            "dri": I18n.tr("GPU acceleration"),
+            "input": I18n.tr("Input devices (game controllers)"),
+            "usb": I18n.tr("USB devices"),
+            "kvm": I18n.tr("Virtualization (KVM)"),
+            "shm": I18n.tr("Shared memory"),
+            "all": I18n.tr("All devices (webcams, controllers…)"),
+            "bluetooth": I18n.tr("Bluetooth"),
+            "devel": I18n.tr("Development syscalls (debuggers)"),
+            "multiarch": I18n.tr("Run 32-bit programs"),
+            "canbus": I18n.tr("CAN bus"),
+            "per-app-dev-shm": I18n.tr("Private /dev/shm"),
+            "home": I18n.tr("Home folder"),
+            "host": I18n.tr("All files"),
+            "host-os": I18n.tr("System libraries and programs"),
+            "host-etc": I18n.tr("System configuration (/etc)"),
             "xdg-data/fonts": I18n.tr("User fonts (~/.local/share/fonts)"),
-            "xdg-download": "Downloads",
-            "xdg-documents": "Documents",
-            "xdg-pictures": "Pictures",
-            "xdg-music": "Music",
-            "xdg-videos": "Videos",
-            "xdg-desktop": "Desktop",
-            "xdg-config": "App configuration (~/.config)",
-            "xdg-run/pipewire-0": "PipeWire (screen and camera)"
+            "xdg-download": I18n.tr("Downloads"),
+            "xdg-documents": I18n.tr("Documents"),
+            "xdg-pictures": I18n.tr("Pictures"),
+            "xdg-music": I18n.tr("Music"),
+            "xdg-videos": I18n.tr("Videos"),
+            "xdg-desktop": I18n.tr("Desktop"),
+            "xdg-config": I18n.tr("App configuration (~/.config)"),
+            "xdg-run/pipewire-0": I18n.tr("PipeWire (screen and camera)")
         })
 
     Component.onCompleted: lister.running = true
@@ -144,7 +144,7 @@ CompactPage {
         visible: page.available
         SettingRow {
             title: page.apps.length ? I18n.tr("App") : I18n.tr("No Flatpak apps installed")
-            subtitle: page.info ? page.app + (page.info.hasOverrides ? " · has your overrides" : "") : ""
+            subtitle: page.info ? page.app + (page.info.hasOverrides ? I18n.tr(" · has your overrides") : "") : ""
             icon: "apps"
             RowLayout {
                 spacing: 8

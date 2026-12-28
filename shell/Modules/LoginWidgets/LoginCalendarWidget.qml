@@ -24,7 +24,7 @@ LoginWidgetCard {
         width: 7 * 34
 
         FText {
-            text: Qt.formatDate(root.today, "MMMM yyyy")
+            text: I18n.locale.toString(root.today, "MMMM yyyy")
             font.pixelSize: Theme.fsLg
             font.weight: Font.Bold
         }
@@ -40,7 +40,7 @@ LoginWidgetCard {
                     width: 34
                     height: 24
                     horizontalAlignment: Text.AlignHCenter
-                    text: Qt.locale().dayName((root.firstDay + index) % 7, Locale.NarrowFormat)
+                    text: I18n.locale.dayName((root.firstDay + index) % 7, Locale.NarrowFormat)
                     dim: true
                     font.pixelSize: Theme.fsSm
                 }

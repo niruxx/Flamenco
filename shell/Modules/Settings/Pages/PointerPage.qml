@@ -29,7 +29,7 @@ CompactPage {
     Group {
         pane: "touchpad"
         title: I18n.tr("Touchpad")
-        SliderRow { title: I18n.tr("Pointer speed"); subtitle: Niri.hyprland ? I18n.tr("Hyprland uses the mouse speed for touchpads too") : "0% is the default; negative is slower"; icon: "speed"; target: page.pc; key: "touchSpeed"; from: -1; to: 1; stepSize: 0.05; factor: 100; suffix: "%"; onEdited: Pointer.queue() }
+        SliderRow { title: I18n.tr("Pointer speed"); subtitle: Niri.hyprland ? I18n.tr("Hyprland uses the mouse speed for touchpads too") : I18n.tr("0% is the default; negative is slower"); icon: "speed"; target: page.pc; key: "touchSpeed"; from: -1; to: 1; stepSize: 0.05; factor: 100; suffix: "%"; onEdited: Pointer.queue() }
         ChoiceRow { title: I18n.tr("Acceleration"); icon: "trending_up"; target: page.pc; key: "touchAccel"; options: page.accel; onEdited: Pointer.queue() }
         SliderRow {
             visible: Pointer.pinchSupported

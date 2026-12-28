@@ -55,6 +55,7 @@
   flamenco display list | apply --json SPEC | save --json SPEC | create-virtual | virtual-create --json SPEC | virtual-remove NAME | fallback
   flamenco pointer get | apply --json SPEC   mouse / touchpad speed, acceleration, scrolling, tapping
   flamenco screenshot [region|screen|window] [--delay N] [--no-save]   niri's own screenshot tools
+  flamenco screenshot text             copy the words in an area of the screen (tesseract)
   flamenco compositor get | apply --json SPEC   gaps, focus ring, corners, cursor hiding, named workspaces…
   flamenco flatpak list | info APP | set APP --json CHANGES | reset APP   per-app Flatpak permissions
   flamenco app-menu list | save JSON | remove ID
@@ -71,7 +72,7 @@
   flamenco niri-config [--print | --snippet]   write a complete ~/.config/niri/config.kdl (backs up the old one)
   flamenco hyprland-config [--lua|--conf] [--print]   write a complete Hyprland config (hyprland.lua or .conf; old one backed up)
   flamenco hypr-dispatch ACTION [ARGS]   run a niri-style action on Hyprland (used by the shell)
-  flamenco umbriel-config | sway-config | mango-config [--print]   write a complete config for that compositor (old one backed up)
+  flamenco umbriel-config | sway-config | scroll-config | mango-config | labwc-config [--print]   write a complete config for that compositor (old one backed up)
   flamenco wm events | action ACTION [ARGS]   live state and niri-style actions on Umbriel, Sway and Mango (used by the shell)
   flamenco users list | name "Full Name" | avatar PICTURE | password [USER] | add USER "Name" [--admin] | remove USER | admin USER on|off
                                your account and (as an administrator) the other accounts; root steps ask for sudo
@@ -140,8 +141,23 @@ MANIFEST = STATE_DIR / "generated.json"
 
 # ─────────────────────────────── shell process ───────────────────────────────
 
+LAUNCHER = ""       # installed: the small script that runs this file's compiled copy (bin/flamenco-launcher)
+
+
 def self_path() -> str:
-    return str(Path(__file__).resolve())
+    return LAUNCHER or str(Path(__file__).resolve())
+
+
+def end_with_parent() -> None:
+    """For the commands the shell keeps running: stop when it goes, even if it crashed."""
+    import ctypes
+    parent = os.getppid()
+    try:
+        ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0)     # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        return
+    if os.getppid() != parent:
+        sys.exit(0)                 # it went while this was starting
 
 
 def shell_dir() -> Path:
@@ -210,7 +226,7 @@ def apply_sdl_wayland_environment() -> None:
 
 
 COMPOSITOR_ENV = {"hyprland": "HYPRLAND_INSTANCE_SIGNATURE", "niri": "NIRI_SOCKET", "umbriel": "UMBRIEL_SOCKET",
-                  "mango": "MANGO_INSTANCE_SIGNATURE", "sway": "SWAYSOCK"}
+                  "mango": "MANGO_INSTANCE_SIGNATURE", "scroll": "SCROLLSOCK", "sway": "SWAYSOCK", "labwc": "LABWC_PID"}
 
 
 def compositor() -> str:
@@ -252,6 +268,9 @@ def sync_launch_environment() -> bool:
     return False
 
 
+SHELL_MALLOC = "narenas:4"
+
+
 def cmd_run(args: list[str]) -> int:
     for d in (CONFIG_DIR, STATE_DIR, XDG_CACHE / "flamenco"):
         d.mkdir(parents=True, exist_ok=True)
@@ -273,6 +292,9 @@ def cmd_run(args: list[str]) -> int:
         repair_workspace_scroll()
     # the login animation plays when niri starts the shell, not on `flamenco restart`
     env = dict(os.environ, FLAMENCO_BIN=self_path(), FLAMENCO_INTRO="0" if "--no-intro" in args else "1")
+    # Quickshell's allocator (jemalloc) keeps four pools of memory per CPU thread, which a
+    # shell with a window or ten per monitor never fills: a few are plenty, and less than half the memory
+    env.setdefault("MALLOC_CONF", SHELL_MALLOC)
     if fallback_enabled():
         try:
             display_fallback(quiet=True)
@@ -2302,7 +2324,7 @@ def cmd_display(args: list[str]) -> int:
 
 # ─────────────────────────────── niri config ─────────────────────────────────
 
-TERMINALS = ["kitty", "foot", "alacritty", "ghostty", "wezterm", "konsole", "kgx", "ptyxis", "gnome-terminal", "xfce4-terminal", "xterm"]
+TERMINALS = ["vesper", "kitty", "foot", "alacritty", "ghostty", "wezterm", "konsole", "kgx", "ptyxis", "gnome-terminal", "xfce4-terminal", "xterm"]
 
 DEFAULT_INPUT = """input {
     keyboard {
@@ -2763,6 +2785,7 @@ SHELL_FUNCTIONS = {
     "wallpaper-next": ("Next wallpaper", ["wallpaper", "next"]),
     "theme-toggle": ("Toggle dark / light", ["theme", "toggle"]),
     "dnd": ("Toggle Do Not Disturb", ["ipc", "notifs", "toggleDnd"]),
+    "airplane": ("Toggle airplane mode", ["ipc", "toggles", "airplane"]),
     "caffeine": ("Toggle caffeine", ["ipc", "toggles", "caffeine"]),
     "bar-toggle": ("Show / hide the bar", ["bar", "toggle"]),
     "window-mode": ("Switch tiling / floating windows", ["ipc", "windows", "toggleMode"]),
@@ -2772,6 +2795,7 @@ SHELL_FUNCTIONS = {
     "screenshot": ("Screenshot (select an area)", ["screenshot", "region"]),
     "screenshot-screen": ("Screenshot of the screen", ["screenshot", "screen"]),
     "screenshot-window": ("Screenshot of the window", ["screenshot", "window"]),
+    "screenshot-text": ("Copy text from the screen", ["screenshot", "text"]),
     "restart-shell": ("Restart the shell", ["restart"]),
 }
 
@@ -5003,6 +5027,7 @@ def privacy_watch():
     import time
     IN_OPEN, IN_CLOSE_WRITE, IN_CLOSE_NOWRITE, IN_CREATE, IN_DELETE = 0x20, 0x08, 0x10, 0x100, 0x200
     last = None
+    end_with_parent()
 
     def emit():
         nonlocal last
@@ -5472,7 +5497,7 @@ def ics_unescape(v: str) -> str:
 
 def ics_time(value: str, params: dict):
     """(local datetime, all-day?) from a DTSTART/DTEND-style value."""
-    from datetime import datetime, date
+    from datetime import datetime
     from zoneinfo import ZoneInfo
     value = value.strip()
     if params.get("VALUE") == "DATE" or re.fullmatch(r"\d{8}", value):
@@ -5639,11 +5664,6 @@ def cal_fetch(src: dict, refresh: bool) -> tuple[list[str], str]:
 #   flamenco accounts secret ID [--clear]       store (stdin) / forget an account's password
 
 ACCOUNT_KEYS = CONFIG_DIR / "account-keys.json"
-CALDAV_PRESETS = {"icloud": "https://caldav.icloud.com/", "fastmail": "https://caldav.fastmail.com/dav/",
-                  "nextcloud": "{host}/remote.php/dav/", "yahoo": "https://caldav.calendar.yahoo.com/",
-                  "zoho": "https://calendar.zoho.com/caldav/", "mailbox": "https://dav.mailbox.org/caldav/"}
-
-
 def acct_secret_get(aid: str) -> str:
     if ai_keyring():
         r = subprocess.run(["secret-tool", "lookup", "service", "flamenco-calendar", "account", aid],
@@ -6901,12 +6921,13 @@ def cmd_lockkeys(args: list[str]) -> int:
         return 0
     last = None
     next_scan = 0
+    end_with_parent()
     try:
         while True:
             # Poll known LEDs promptly but discover new keyboards less often.
             if time.monotonic() >= next_scan:
                 leds = lock_leds()
-                next_scan = time.monotonic() + 2
+                next_scan = time.monotonic() + 5
             now = lock_keys(leds)
             if now != last:
                 print(json.dumps({**now, "initial": last is None}), flush=True)
@@ -7210,6 +7231,9 @@ class DevWatch:
                 d["label"] = str(p.get("ID_FS_LABEL")).replace("\\x20", " ")[:80]
                 d.setdefault("part", str(p.get("DEVNAME") or ""))
 
+    def settling(self) -> bool:
+        return bool(self.pending) or any(not d["said"] for d in self.drives.values())
+
     def tick(self) -> None:
         """Says what has settled: drives (after their partitions came), other devices."""
         t = self.now()
@@ -7249,11 +7273,10 @@ def dev_records(stream):
 
 
 def dev_watch(stdin: bool = False) -> int:
-    import select
     import threading
     import time
-    import time
     import queue
+    end_with_parent()
     out = lambda e: print(json.dumps(e), flush=True)
     fixed = set()
     for f in Path("/sys/bus/usb/devices").glob("*/removable"):
@@ -7270,7 +7293,7 @@ def dev_watch(stdin: bool = False) -> int:
         if not shutil.which("udevadm"):
             die("udevadm isn't installed (it comes with systemd)")
         proc = subprocess.Popen(["udevadm", "monitor", "--udev", "--property", "--subsystem-match=usb/usb_device", "--subsystem-match=block"],
-                                stdout=subprocess.PIPE, text=True, bufsize=1)
+                                stdout=subprocess.PIPE, text=True, bufsize=1, preexec_fn=end_with_parent)
         src = proc.stdout
     q: queue.Queue = queue.Queue()
 
@@ -7282,7 +7305,8 @@ def dev_watch(stdin: bool = False) -> int:
     try:
         while True:
             try:
-                rec = q.get(timeout=0.25)
+                # asleep until something is plugged in; ticking only while one settles
+                rec = q.get(timeout=0.25 if w.settling() else None)
             except queue.Empty:
                 rec = False
             if rec is None:
@@ -7431,8 +7455,39 @@ def dms_palette(theme: dict) -> dict:
             "author": str(theme.get("author", ""))[:60], "from": "dms"}
 
 
+THEME_REPOS = XDG_CACHE / "flamenco" / "repos"
+
+
+def theme_registry() -> Path:
+    """The palette registry's files, downloaded again every six hours."""
+    import hashlib
+    import time
+    url = THEME_REGISTRY
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", re.sub(r"^https?://", "", url).rstrip("/"))[:80]
+    d = THEME_REPOS / (name + "-" + hashlib.sha1(url.encode()).hexdigest()[:6])
+    if not shutil.which("git"):
+        die(f"git isn't installed (it's needed to fetch palettes): {install_hint('git')}")
+    if d.is_dir() and (d / ".git").is_dir():
+        stamp = d / ".git" / "FETCH_HEAD"
+        age = time.time() - (stamp.stat().st_mtime if stamp.exists() else (d / ".git").stat().st_mtime)
+        if age > 6 * 3600:
+            r = subprocess.run(["git", "-C", str(d), "fetch", "--depth", "1", "--", "origin", "HEAD"], capture_output=True, text=True)
+            if r.returncode == 0:
+                subprocess.run(["git", "-C", str(d), "reset", "--hard", "FETCH_HEAD"], capture_output=True)
+            else:
+                print(f"get: couldn't update {url}, using the copy from before", file=sys.stderr)
+        return d
+    THEME_REPOS.mkdir(parents=True, exist_ok=True)
+    cmd = ["git", "clone", "--depth", "1", "--", url, str(d)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        shutil.rmtree(d, ignore_errors=True)
+        die(f"couldn't download {url}: {(r.stderr.strip().splitlines() or ['git clone failed'])[-1]}")
+    return d
+
+
 def get_palettes(query: str, page: int) -> dict:
-    repo = compat_repo(THEME_REGISTRY)
+    repo = theme_registry()
     done = get_manifest().get("palettes", {})
     q = query.strip().lower()
     items = []
@@ -7816,7 +7871,7 @@ def get_prepare(kind: str, sid: str, n: int = 0) -> dict:
     if kind == "palettes":
         if not GET_NAME.match(sid):
             die("not a theme id")
-        repo = compat_repo(THEME_REGISTRY)
+        repo = theme_registry()
         theme_file = repo / "themes" / sid / "theme.json"
         try:
             theme = json.loads(theme_file.read_text())
@@ -8116,103 +8171,6 @@ def cmd_antivirus(args: list[str]) -> int:
             return privileged(["sh", "-c", script])
         return privileged(["freshclam", "--stdout", "--verbose"])
     die("usage: flamenco antivirus status [--json] | update")
-
-
-def get_install_ocs(kind: str, sid: str, n: int) -> dict:
-    import hashlib
-    import tempfile
-    import urllib.parse
-    if not sid.isdigit():
-        die("not a KDE Store id")
-    d = live_fetch_json(f"{GET_OCS}/{sid}?" + urllib.parse.urlencode({"format": "json"}))
-    items = d.get("data") or []
-    if not items:
-        die("not found in the KDE Store")
-    item = items[0] if isinstance(items, list) else items
-    files = get_files(item)
-    if not files:
-        die("it has no files to download")
-    f = next((x for x in files if x["n"] == n), None) if n else get_pick(kind, files)
-    if not f:
-        die(f"it has no file {n}")
-    with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
-        tmp = Path(tmp)
-        dl = tmp / "download"
-        name = get_download(f["url"], dl) or f["name"]
-        if f["md5"] and re.fullmatch(r"[0-9a-fA-F]{32}", f["md5"]):
-            h = hashlib.md5()
-            with open(dl, "rb") as fh:
-                for chunk in iter(lambda: fh.read(1 << 20), b""):
-                    h.update(chunk)
-            if h.hexdigest().lower() != f["md5"].lower():
-                die("the download doesn't match the store's checksum: not installed")
-        antivirus_scan(dl)
-        low = (name or f["name"]).lower()
-        files_dir = tmp / "files"
-        if kind == "colors" and low.endswith(".colors"):
-            files_dir.mkdir()
-            shutil.move(str(dl), str(files_dir / Path(name).name))
-        elif kind == "wallpapers" and low.endswith(GET_IMAGES):
-            files_dir.mkdir()
-            shutil.move(str(dl), str(files_dir / Path(name).name))
-        else:
-            get_unpack(dl, name or f["name"], files_dir)
-        get_safe_links(files_dir)
-        reject_install_scripts(files_dir)
-        antivirus_scan(files_dir)
-        found = get_find(kind, files_dir)
-        if not found:
-            die({"icons": "no icon theme (a folder with an index.theme) in that download",
-                 "cursors": "no cursor theme (a folder with cursors/) in that download",
-                 "gtk": "no GTK 3/4 theme in that download",
-                 "colors": "no .colors file in that download",
-                 "wallpapers": "no picture in that download"}[kind])
-        m = get_manifest()
-        owned = {p for e in m.get(kind, {}).values() for p in e.get("paths", [])}
-        placed, skipped = [], []
-        for src in found:
-            dest = get_place(src, get_dirs()[kind], owned)
-            (placed if dest else skipped).append(dest or src.name)
-    if not placed:
-        die("already there from somewhere else (not replaced): " + ", ".join(str(s) for s in skipped))
-    names = [p.name if kind in ("icons", "cursors", "gtk") else p.stem if kind == "colors" else p.name for p in placed]
-    m.setdefault(kind, {})[sid] = {"name": get_plain(item.get("name"), 80), "names": names, "paths": [str(p) for p in placed],
-                                   "file": f["name"], "version": str(item.get("version") or ""), "changed": str(item.get("changed") or "")}
-    get_manifest_save(m)
-    return {"installed": True, "names": names, "paths": [str(p) for p in placed], "skipped": [str(s) for s in skipped]}
-
-
-def get_install_font(fid: str) -> dict:
-    import tempfile
-    fonts = {f["id"]: f for f in get_font_list()}
-    f = fonts.get(fid)
-    if not f:
-        die(f"no font {fid!r} on Fontsource")
-    styles = ["normal"] + (["italic"] if "italic" in (f.get("styles") or []) else [])
-    weights = [int(w) for w in f.get("weights") or [400] if str(w).isdigit()][:9]
-    dest = XDG_DATA / "fonts" / "flamenco" / fid
-    with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
-        tmp = Path(tmp)
-        got = []
-        for w in weights:
-            for s in styles:
-                fn = f"{fid}-latin-{w}-{s}.ttf"
-                get_download(f"https://cdn.jsdelivr.net/fontsource/fonts/{fid}@latest/latin-{w}-{s}.ttf", tmp / fn, 20 * 1024 * 1024)
-                if (tmp / fn).read_bytes()[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
-                    die("Fontsource sent something that isn't a font")
-                got.append(fn)
-        antivirus_scan(tmp)
-        if dest.exists():
-            shutil.rmtree(dest)
-        dest.mkdir(parents=True)
-        for fn in got:
-            shutil.move(str(tmp / fn), str(dest / fn))
-    if shutil.which("fc-cache"):
-        subprocess.run(["fc-cache", "-f", str(dest)], capture_output=True, timeout=120)
-    m = get_manifest()
-    m.setdefault("fonts", {})[fid] = {"name": f.get("family", fid), "names": [f.get("family", fid)], "paths": [str(dest)], "file": f"{len(got)} files"}
-    get_manifest_save(m)
-    return {"installed": True, "names": [f.get("family", fid)], "paths": [str(dest)], "skipped": []}
 
 
 def get_remove(kind: str, sid: str) -> dict:
@@ -8559,59 +8517,6 @@ def plymouth_commit(token: str) -> int:
     return result
 
 
-def plymouth_get(sid: str, n: int) -> int:
-    import hashlib
-    import tempfile
-    import urllib.parse
-    if not sid.isdigit():
-        die("not a KDE Store id")
-    item = (live_fetch_json(f"{GET_OCS}/{sid}?" + urllib.parse.urlencode({"format": "json"})).get("data") or [None])
-    item = item[0] if isinstance(item, list) else item
-    if not item:
-        die("not found in the KDE Store")
-    files = get_files(item)
-    if not files:
-        die("it has no files to download")
-    f = next((x for x in files if x["n"] == n), None) if n else get_pick("plymouth", files)
-    if not f:
-        die(f"it has no file {n}")
-    label = get_plain(item.get("name"), 80)
-    print(f"Downloading {label} ({f['name']})…")
-    with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
-        tmp = Path(tmp)
-        dl = tmp / "download"
-        name = get_download(f["url"], dl) or f["name"]
-        if f["md5"] and re.fullmatch(r"[0-9a-fA-F]{32}", f["md5"]):
-            if hashlib.md5(dl.read_bytes()).hexdigest().lower() != f["md5"].lower():
-                die("the download doesn't match the store's checksum: not installed")
-        antivirus_scan(dl)
-        get_unpack(dl, name, tmp / "files")
-        get_safe_links(tmp / "files")
-        reject_install_scripts(tmp / "files")
-        antivirus_scan(tmp / "files")
-        found = plymouth_find(tmp / "files")
-        if not found:
-            die("no Plymouth theme (a folder with a .plymouth file) in that download")
-        return plymouth_place(found, sid, label, str(item.get("version") or ""))
-
-
-def plymouth_install_file(archive: Path) -> int:
-    import tempfile
-    if not archive.is_file():
-        die(f"no such file: {archive}")
-    with tempfile.TemporaryDirectory(dir=get_stage()) as tmp:
-        tmp = Path(tmp)
-        antivirus_scan(archive)
-        get_unpack(archive, archive.name, tmp / "files")
-        get_safe_links(tmp / "files")
-        reject_install_scripts(tmp / "files")
-        antivirus_scan(tmp / "files")
-        found = plymouth_find(tmp / "files")
-        if not found:
-            die("no Plymouth theme (a folder with a .plymouth file) in that archive")
-        return plymouth_place(found, "file:" + archive.name, archive.name)
-
-
 def plymouth_remove(name: str) -> int:
     d = plymouth_check_name(name)
     m = get_manifest()
@@ -8664,167 +8569,6 @@ def cmd_plymouth(args: list[str]) -> int:
     if sub == "remove" and len(args) == 2:
         return plymouth_remove(args[1])
     die("usage: flamenco plymouth status [--json] | set THEME | test THEME [SECONDS] | prepare STORE_ID [N] | prepare-file ARCHIVE | commit TOKEN | discard TOKEN | remove THEME")
-
-
-# ─────────────────────────────── plugins ─────────────────────────────────────
-# Third-party bar widgets and launcher extensions in ~/.config/flamenco/plugins/<id>/,
-# described by manifest.json (see docs/plugins.md). New plugins start disabled;
-# they're turned on in Settings → Plugins.
-
-PLUGIN_DIR = CONFIG_DIR / "plugins"
-PLUGIN_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
-
-
-def plugin_read(d: Path) -> dict:
-    p = {"id": d.name, "dir": str(d), "ok": False, "error": ""}
-    try:
-        m = json.loads((d / "manifest.json").read_text())
-    except (OSError, ValueError) as e:
-        p["error"] = f"manifest.json: {e}"
-        return p
-    if not PLUGIN_ID.match(d.name):
-        p["error"] = "folder name must be lowercase letters, digits, . _ -"
-        return p
-    p.update(name=str(m.get("name") or d.name), version=str(m.get("version", "")), author=str(m.get("author", "")),
-             description=str(m.get("description", "")), homepage=str(m.get("homepage", "")))
-    bar = m.get("bar")
-    if bar:
-        f = (d / str(bar)).resolve()
-        if not f.is_relative_to(d.resolve()) or not f.is_file() or f.suffix != ".qml":
-            p["error"] = f"bar widget not found: {bar}"
-            return p
-        p["bar"] = str(f)
-        p["barLabel"] = str(m.get("barLabel") or p["name"])
-    la = m.get("launcher")
-    if la:
-        f = (d / str(la.get("script", ""))).resolve()
-        prefix = str(la.get("prefix", ""))
-        if not prefix or len(prefix) > 3 or prefix in ("=", ">", ";", ":", "#"):
-            p["error"] = "launcher prefix must be 1–3 characters and not one of = > ; : #"
-            return p
-        if not f.is_relative_to(d.resolve()) or not f.is_file():
-            p["error"] = f"launcher script not found: {la.get('script')}"
-            return p
-        if not os.access(f, os.X_OK):
-            p["error"] = f"launcher script isn't executable: chmod +x {f}"
-            return p
-        p["launcher"] = {"prefix": prefix, "script": str(f), "hint": str(la.get("hint", ""))}
-    if not bar and not la:
-        p["error"] = "the manifest has neither a bar widget nor a launcher extension"
-        return p
-    p["ok"] = True
-    return p
-
-
-def plugins_list() -> list[dict]:
-    if not PLUGIN_DIR.is_dir():
-        return []
-    return [plugin_read(d) for d in sorted(PLUGIN_DIR.iterdir()) if d.is_dir() and not d.name.startswith(".")]
-
-
-PLUGIN_EXAMPLE = {
-    "manifest.json": json.dumps({
-        "name": "Hello", "version": "1.0", "author": "you", "description": "An example: a bar widget and a launcher extension",
-        "bar": "BarWidget.qml", "barLabel": "Hello (example)",
-        "launcher": {"prefix": "!", "script": "launcher.py", "hint": "! something to search"}}, indent=2) + "\n",
-    "BarWidget.qml": """import QtQuick
-
-// A Flamenco bar widget. `api` is set by Flamenco (see docs/plugins.md):
-// api.theme (colors, fonts, sizes), api.media / api.audio / api.niri / api.time…,
-// api.run([...]), api.exec([...], callback), api.notify(title, body), api.settings.
-Rectangle {
-    id: root
-    property var api
-    property string screenName
-    property int barLevel: 0
-
-    implicitWidth: label.implicitWidth + 20
-    implicitHeight: api ? api.theme.barHeight - 10 : 30
-    radius: height / 2
-    color: hover.hovered && api ? Qt.rgba(api.theme.accent.r, api.theme.accent.g, api.theme.accent.b, 0.18) : "transparent"
-
-    Text {
-        id: label
-        anchors.centerIn: parent
-        text: "👋 " + (api ? api.time.time : "")
-        color: api ? api.theme.text : "white"
-        font.family: api ? api.theme.fontFamily : ""
-        font.pixelSize: api ? api.theme.fsSm : 12
-    }
-    HoverHandler { id: hover }
-    TapHandler { onTapped: api.notify("Hello from a plugin", "Edit BarWidget.qml to make it yours") }
-}
-""",
-    "launcher.py": """#!/usr/bin/env python3
-# A Flamenco launcher extension: called with what's typed after the prefix,
-# prints one JSON result per line: title, subtitle, icon (Material Symbols name)
-# and one action: exec (a shell command), copy (text) or open (a URL or file).
-import json, sys
-q = " ".join(sys.argv[1:])
-print(json.dumps({"title": f"Search the web for “{q}”", "subtitle": "Opens your browser", "icon": "travel_explore",
-                  "open": "https://duckduckgo.com/?q=" + q.replace(" ", "+")}))
-print(json.dumps({"title": q.upper() or "Type something", "subtitle": "Copy in capitals", "icon": "text_fields", "copy": q.upper()}))
-""",
-}
-
-
-def cmd_plugins(args: list[str]) -> int:
-    die("third-party plugins are disabled")
-    sub = args[0] if args else "list"
-    if sub == "list":
-        pl = plugins_list()
-        if "--json" in args:
-            print(json.dumps({"dir": str(PLUGIN_DIR), "plugins": pl}))
-        else:
-            for p in pl:
-                print(f"{p['id']:<20} {'ok ' if p['ok'] else 'ERR'} {p.get('name', '')} {p.get('version', '')}  {p['error']}")
-            print(f"({PLUGIN_DIR})")
-        return 0
-    if sub == "new" and len(args) > 1:
-        pid = args[1].lower()
-        if not PLUGIN_ID.match(pid):
-            die("plugin id: lowercase letters, digits, . _ -")
-        d = PLUGIN_DIR / pid
-        if d.exists():
-            die(f"{d} already exists")
-        d.mkdir(parents=True)
-        for name, text in PLUGIN_EXAMPLE.items():
-            (d / name).write_text(text.replace('"Hello"', json.dumps(pid.capitalize())))
-        (d / "launcher.py").chmod(0o755)
-        print(f"plugins: created {d}. Turn it on in Settings → Plugins.")
-        return 0
-    if sub == "install" and len(args) > 1:
-        src = args[1]
-        if re.match(r"^(https://|git@)", src):
-            name = re.sub(r"\.git$", "", src.rstrip("/").rsplit("/", 1)[-1]).lower()
-            name = re.sub(r"^flamenco[-_]", "", name)
-            if not PLUGIN_ID.match(name):
-                die(f"can't make a plugin id from {src}")
-            d = PLUGIN_DIR / name
-            if d.exists():
-                die(f"{d} already exists (remove it first, or `git -C {d} pull` to update)")
-            PLUGIN_DIR.mkdir(parents=True, exist_ok=True)
-            if subprocess.run(["git", "clone", "--depth", "1", "--", src, str(d)]).returncode != 0:
-                die("git clone failed")
-        else:
-            srcp = Path(os.path.expanduser(src)).resolve()
-            if not (srcp / "manifest.json").is_file():
-                die("not a plugin folder (no manifest.json)")
-            d = PLUGIN_DIR / srcp.name.lower()
-            if d.exists():
-                die(f"{d} already exists")
-            shutil.copytree(srcp, d)
-        p = plugin_read(d)
-        print(f"plugins: installed {p['id']}" + (f" (problem: {p['error']})" if p["error"] else "") + ". It's off until you turn it on in Settings → Plugins.")
-        return 0
-    if sub == "remove" and len(args) > 1:
-        d = PLUGIN_DIR / args[1]
-        if not PLUGIN_ID.match(args[1]) or not d.is_dir():
-            die(f"no plugin {args[1]}")
-        shutil.rmtree(d)
-        print(f"plugins: removed {args[1]}")
-        return 0
-    die("usage: flamenco plugins list [--json] | new ID | install GIT_URL|FOLDER | remove ID")
 
 
 # ─────────────────────────────── Standalone Super ───────────────────────────
@@ -8954,6 +8698,7 @@ def cmd_super_watch(args: list[str]) -> int:
             max_hold = max(0.1, min(5.0, float(args[i + 1])))
         except (IndexError, ValueError):
             die("usage: flamenco super-watch [--max-hold SECONDS]")
+    end_with_parent()
     tap = SuperTap(max_hold)
     fds: dict[Path, int] = {}
     said = ""
@@ -9013,523 +8758,6 @@ def cmd_super_watch(args: list[str]) -> int:
                         print("tap", flush=True)
     except (KeyboardInterrupt, BrokenPipeError):
         return 0
-
-
-# ─────────────────────────────── 3rd-party plugins (Noctalia, DMS) ───────────
-# Plugins written for Noctalia Shell v4 (QML, manifest.json) and DankMaterialShell
-# (plugin.json). They import their own shell's modules (qs.Commons, qs.Widgets…);
-# Flamenco keeps a copy of each with those imports pointed at its compatibility
-# layer (shell/Compat/<Kind>, see tools/compat-vendor.py) and runs that copy.
-#   ~/.config/flamenco/compat/<kind>/<id>/   the plugin as installed
-#   ~/.cache/flamenco/compat/<kind>/<id>/    the copy the shell loads
-COMPAT_SRC = CONFIG_DIR / "compat"
-COMPAT_RUN = XDG_CACHE / "flamenco" / "compat"
-COMPAT_REPOS = XDG_CACHE / "flamenco" / "compat-repos"
-COMPAT_KINDS = {"noctalia": "Noctalia", "dms": "Dms"}
-COMPAT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
-NOCTALIA_REPO = "https://github.com/noctalia-dev/noctalia-plugins"
-DMS_REGISTRY = "https://github.com/AvengeMedia/dms-plugin-registry"
-# entry points the compatibility layer runs, and the ones it doesn't (yet)
-NOCTALIA_ENTRIES = {"main": "background service", "barWidget": "bar widget", "panel": "panel", "settings": "settings"}
-NOCTALIA_UNSUPPORTED = {"desktopWidget": "desktop widget", "desktopWidgetSettings": "desktop widget settings",
-                        "controlCenterWidget": "control center button", "launcherProvider": "launcher provider"}
-DMS_SUPPORTED_TYPES = {"widget": "bar widget", "daemon": "background service"}
-DMS_UNSUPPORTED_TYPES = {"launcher": "launcher extension", "desktop": "desktop widget", "dash": "dashboard tab", "dashCard": "dashboard card"}
-# Qt and Quickshell types a plugin may use without the compatibility layer providing them
-QT_TYPES = set("""
-Item Rectangle Text TextInput TextEdit Image AnimatedImage BorderImage Row Column Flow Grid Repeater Loader MouseArea Timer
-Behavior NumberAnimation ColorAnimation SequentialAnimation ParallelAnimation PauseAnimation PropertyAction RotationAnimation
-SmoothedAnimation SpringAnimation ScriptAction PropertyAnimation AnchorAnimation FrameAnimation Canvas Transition Connections
-Component QtObject Binding Gradient GradientStop Translate Scale Rotation ListView GridView PathView Flickable ListModel
-ListElement HoverHandler DragHandler WheelHandler TapHandler PointHandler PinchHandler FontLoader FontMetrics TextMetrics
-MultiEffect ShaderEffect ShaderEffectSource RowLayout ColumnLayout GridLayout StackLayout State PropertyChanges AnchorChanges
-StateGroup Instantiator DelegateModel ObjectModel FocusScope DropArea Shortcut Window IntValidator DoubleValidator
-RegularExpressionValidator Path PathLine PathArc PathQuad PathCubic PathMove PathSvg PathAngleArc Shape ShapePath
-LinearGradient RadialGradient ConicalGradient FolderListModel SystemPalette Popup ScrollView ScrollBar Slider RangeSlider
-ComboBox TextField TextArea Button RoundButton ToolButton Switch CheckBox RadioButton SpinBox Menu MenuItem MenuSeparator
-ToolTip Label Control AbstractButton ItemDelegate Pane Frame BusyIndicator ProgressBar StackView SwipeView TabBar TabButton
-Dialog Drawer SplitView ButtonGroup Action Page ToolBar Scope Variants PanelWindow FloatingWindow PopupWindow LazyLoader
-Singleton SystemClock Process StdioCollector SplitParser FileView JsonAdapter JsonObject IpcHandler Region
-PwObjectTracker ClippingRectangle ClippingWrapperRectangle WrapperRectangle WrapperItem WrapperMouseArea IconImage
-QsMenuOpener QsMenuAnchor ScriptModel PersistentProperties Socket ScreencopyView HyprlandFocusGrab ElapsedTimer
-Retainable PopupAnchor ColorQuantizer SoundEffect MediaPlayer AudioOutput VideoOutput Video Settings Keys
-Camera CaptureSession MediaDevices ImageCapture FolderDialog FileDialog ColorDialog MessageDialog FontDialog
-""".split())
-
-
-def compat_dir(kind: str) -> Path:
-    return shell_dir() / "Compat" / COMPAT_KINDS[kind]
-
-
-def compat_manifest(d: Path) -> tuple[str, dict] | None:
-    """(kind, manifest) of a plugin folder, or None."""
-    for kind, name in (("noctalia", "manifest.json"), ("dms", "plugin.json")):
-        f = d / name
-        if f.is_file():
-            try:
-                m = json.loads(f.read_text())
-            except Exception:
-                continue
-            if kind == "noctalia" and not isinstance(m.get("entryPoints"), dict):
-                continue
-            if isinstance(m, dict) and m.get("id"):
-                return kind, m
-    return None
-
-
-def compat_entries(kind: str, m: dict) -> dict:
-    """entry point → file (relative), for the parts Flamenco runs."""
-    if kind == "noctalia":
-        return {k: v for k, v in (m.get("entryPoints") or {}).items() if k in NOCTALIA_ENTRIES and isinstance(v, str)}
-    out = {}
-    comps = m.get("components") if isinstance(m.get("components"), dict) else None
-    if comps:                                   # composite plugin (DMS 1.5+)
-        for part, f in comps.items():
-            if part in DMS_SUPPORTED_TYPES and isinstance(f, str):
-                out[part] = f
-    elif (m.get("type") or "widget") in DMS_SUPPORTED_TYPES and isinstance(m.get("component"), str):
-        out[m.get("type") or "widget"] = m["component"]     # no type: a widget
-    if isinstance(m.get("settings"), str):
-        out["settings"] = m["settings"]
-    return {k: re.sub(r"^\./", "", v) for k, v in out.items()}
-
-
-def compat_rewrite(text: str, kind: str) -> str:
-    return re.sub(r"(?m)^(\s*import\s+)qs\.(?!Compat\.)", rf"\1qs.Compat.{COMPAT_KINDS[kind]}.", text)
-
-
-def compat_convert(kind: str, pid: str) -> Path:
-    """Copy the installed plugin to the folder the shell loads, imports rewritten."""
-    src, out = COMPAT_SRC / kind / pid, COMPAT_RUN / kind / pid
-    if out.exists():
-        shutil.rmtree(out)
-    shutil.copytree(src, out, ignore=shutil.ignore_patterns(".git"), symlinks=False)
-    for f in list(out.rglob("*.qml")) + list(out.rglob("*.js")):
-        try:
-            t = f.read_text()
-        except (UnicodeDecodeError, OSError):
-            continue
-        n = compat_rewrite(t, kind)
-        if n != t:
-            f.write_text(n)
-    return out
-
-
-def compat_provided(kind: str) -> tuple[set[str], set[str]]:
-    """(module paths like "Services/UI", type names) the compatibility layer has."""
-    base = compat_dir(kind)
-    mods, types = set(), set()
-    for f in base.rglob("*.qml"):
-        mods.add(f.parent.relative_to(base).as_posix())
-        types.add(f.stem)
-    return mods, types
-
-
-def compat_scan(kind: str, d: Path, m: dict) -> dict:
-    """What of this plugin Flamenco can run, and what it uses that Flamenco doesn't have."""
-    issues, notes = [], []
-    entries = compat_entries(kind, m)
-    if kind == "noctalia":
-        for k, label in NOCTALIA_UNSUPPORTED.items():
-            if (m.get("entryPoints") or {}).get(k):
-                notes.append(f"its {label} isn't supported yet")
-    else:
-        parts = list((m.get("components") or {}).keys()) if isinstance(m.get("components"), dict) else [m.get("type") or "widget"]
-        for p in parts:
-            if p in DMS_UNSUPPORTED_TYPES:
-                notes.append(f"its {DMS_UNSUPPORTED_TYPES[p]} isn't supported yet")
-            elif p not in DMS_SUPPORTED_TYPES and p:
-                notes.append(f"unknown plugin type {p!r}")
-    for k, f in entries.items():
-        if not (d / f).is_file():
-            issues.append(f"{f} is missing")
-    mods, types = compat_provided(kind) if compat_dir(kind).is_dir() else (set(), set())
-    own = {f.stem for f in d.rglob("*.qml")}
-    missing_mods, missing_types, missing_singletons = set(), set(), set()
-    for f in d.rglob("*.qml"):
-        try:
-            raw = f.read_text()
-        except (UnicodeDecodeError, OSError):
-            continue
-        text = re.sub(r"/\*.*?\*/|//[^\n]*", "", raw, flags=re.S)
-        text = re.sub(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`', '""', text, flags=re.S)
-        for mod in re.findall(r"(?m)^\s*import\s+qs\.([\w.]+)", raw):
-            if mod.startswith("Compat."):
-                continue
-            if mod.replace(".", "/") not in mods:
-                missing_mods.add("qs." + mod)
-        quals = set(re.findall(r"(?m)^\s*import\s+\S+(?:\s+[\d.]+)?\s+as\s+(\w+)", raw))
-        for t in re.findall(r"(?:^|[\s:;{(,\[])([A-Z]\w*)\s*\{", re.sub(r"(?m)^\s*(import|pragma)\b.*$", "", text)):
-            if t not in QT_TYPES and t not in types and t not in own and t not in quals \
-                    and not re.search(rf"\b(component\s+{t}\s*:|enum\s+{t}\b)", text):
-                missing_types.add(t)
-        for s in re.findall(r"(?<![\w.])([A-Z]\w*Service)\.\w+", text):
-            if s not in types and s not in own:
-                missing_singletons.add(s)
-    for x in sorted(missing_mods):
-        issues.append(f"imports {x}, which Flamenco doesn't provide")
-    for x in sorted(missing_types):
-        issues.append(f"uses {x}, which Flamenco doesn't provide")
-    for x in sorted(missing_singletons):
-        issues.append(f"uses {x}, which Flamenco doesn't provide")
-    runnable = [k for k in entries if k != "settings"]
-    if not runnable and not entries.get("settings"):
-        status = "unsupported"
-        notes.append("nothing in it that Flamenco can run")
-    elif missing_mods or missing_types:
-        status = "partial" if runnable else "unsupported"
-    elif issues or notes:
-        status = "partial"
-    else:
-        status = "ok"
-    return {"status": status, "issues": issues, "notes": notes, "entries": entries}
-
-
-def compat_list() -> list[dict]:
-    out = []
-    for kind in COMPAT_KINDS:
-        for d in sorted((COMPAT_SRC / kind).glob("*")) if (COMPAT_SRC / kind).is_dir() else []:
-            found = compat_manifest(d)
-            if not d.is_dir() or not found or found[0] != kind:
-                continue
-            m = found[1]
-            run = COMPAT_RUN / kind / d.name
-            # (re)make the copy the shell loads when the plugin changed since
-            newest = max((f.stat().st_mtime for f in d.rglob("*") if f.is_file() and ".git" not in f.parts), default=0)
-            if not run.is_dir() or newest > run.stat().st_mtime:
-                run = compat_convert(kind, d.name)
-            scan = compat_scan(kind, d, m)
-            try:
-                origin = json.loads((d / ".flamenco-origin.json").read_text())
-            except Exception:
-                origin = {}
-            key = f"{kind}/{d.name}"
-            out.append({
-                "key": key, "kind": kind, "id": d.name, "name": str(m.get("name") or d.name),
-                "version": str(m.get("version", "")), "author": str(m.get("author", "")),
-                "description": str(m.get("description", "")), "icon": str(m.get("icon", "")),
-                "dir": str(run), "source": str(d), "origin": origin.get("spec", ""),
-                "manifest": m, "status": scan["status"], "issues": scan["issues"], "notes": scan["notes"],
-                "entries": {k: str(run / v) for k, v in scan["entries"].items()},
-                "defaults": (m.get("metadata") or {}).get("defaultSettings") or {},
-                "dmsType": (m.get("type") or "widget") if kind == "dms" else "",
-                "permissions": m.get("permissions") or [],
-            })
-    return out
-
-
-def compat_repo(url: str, branch: str = "", refresh: bool = False) -> Path:
-    """Fetch the fixed palette registry; external plugin repositories are disabled."""
-    import hashlib
-    import time
-    if url != THEME_REGISTRY or branch:
-        die("third-party plugin downloads are disabled")
-    name = re.sub(r"[^A-Za-z0-9._-]", "_", re.sub(r"^https?://", "", url).rstrip("/"))[:80]
-    d = COMPAT_REPOS / (name + ("@" + branch if branch else "") + "-" + hashlib.sha1(url.encode()).hexdigest()[:6])
-    if not shutil.which("git"):
-        die(f"git isn't installed (it's needed to fetch plugins): {install_hint('git')}")
-    if d.is_dir() and (d / ".git").is_dir():
-        stamp = d / ".git" / "FETCH_HEAD"
-        age = time.time() - (stamp.stat().st_mtime if stamp.exists() else (d / ".git").stat().st_mtime)
-        if refresh or age > 6 * 3600:
-            r = subprocess.run(["git", "-C", str(d), "fetch", "--depth", "1", "--", "origin", branch or "HEAD"], capture_output=True, text=True)
-            if r.returncode == 0:
-                subprocess.run(["git", "-C", str(d), "reset", "--hard", "FETCH_HEAD"], capture_output=True)
-            else:
-                print(f"compat: couldn't update {url}, using the copy from before", file=sys.stderr)
-        return d
-    COMPAT_REPOS.mkdir(parents=True, exist_ok=True)
-    cmd = ["git", "clone", "--depth", "1", *(["--branch", branch] if branch else []), "--", url, str(d)]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        shutil.rmtree(d, ignore_errors=True)
-        die(f"couldn't download {url}: {(r.stderr.strip().splitlines() or ['git clone failed'])[-1]}")
-    return d
-
-
-def compat_catalog(kind: str, refresh: bool = False) -> list[dict]:
-    die("third-party plugins are disabled")
-    installed = {p["key"] for p in compat_list()}
-    out = []
-    if kind == "noctalia":
-        repo = compat_repo(NOCTALIA_REPO, refresh=refresh)
-        try:
-            reg = json.loads((repo / "registry.json").read_text()).get("plugins", [])
-        except Exception:
-            reg = [{"id": d.name} for d in repo.iterdir() if (d / "manifest.json").is_file()]
-        for p in reg:
-            pid = str(p.get("id", ""))
-            d = repo / pid
-            if not COMPAT_ID.match(pid) or not d.is_dir():
-                continue
-            found = compat_manifest(d)
-            scan = compat_scan("noctalia", d, found[1]) if found else {"status": "unsupported", "issues": ["no manifest"], "notes": []}
-            out.append({"spec": f"noctalia:{pid}", "kind": "noctalia", "id": pid, "name": p.get("name") or pid,
-                        "description": p.get("description", ""), "author": p.get("author", ""),
-                        "version": p.get("version", ""), "tags": p.get("tags", []), "official": bool(p.get("official")),
-                        "status": scan["status"], "issues": scan["issues"][:6], "notes": scan["notes"],
-                        "installed": f"noctalia/{pid}" in installed})
-    else:
-        repo = compat_repo(DMS_REGISTRY, refresh=refresh)
-        for f in sorted((repo / "plugins").glob("*.json")):
-            try:
-                p = json.loads(f.read_text())
-            except Exception:
-                continue
-            pid = str(p.get("id", ""))
-            if not COMPAT_ID.match(pid):
-                continue
-            caps = p.get("capabilities") or []
-            # before it's downloaded, only what the registry says can be judged
-            can = [c for c in caps if c in ("dankbar-widget", "daemon")]
-            out.append({"spec": f"dms:{pid}", "kind": "dms", "id": pid, "name": p.get("name") or pid,
-                        "description": p.get("description", ""), "author": p.get("author", ""),
-                        "repo": p.get("repo", ""), "tags": caps, "dependencies": p.get("dependencies") or [],
-                        "compositors": p.get("compositors") or [], "screenshot": p.get("screenshot", ""),
-                        "status": "unknown" if can else "unsupported",
-                        "issues": [] if can else ["only " + ", ".join(caps or ["unknown parts"]) + ": Flamenco runs bar widgets and background services"],
-                        "notes": [], "installed": f"dms/{pid}" in installed})
-    return out
-
-
-def compat_find_plugin(root: Path, want: str = "") -> Path:
-    """The plugin folder in a downloaded repository: the root, or the subfolder with the wanted id."""
-    if compat_manifest(root) and (not want or compat_manifest(root)[1].get("id") == want):
-        return root
-    found = []
-    for f in list(root.rglob("manifest.json")) + list(root.rglob("plugin.json")):
-        if ".git" in f.parts or "node_modules" in f.parts:
-            continue
-        mf = compat_manifest(f.parent)
-        if mf:
-            found.append((f.parent, mf[1].get("id")))
-    if want:
-        hit = [p for p, i in found if i == want] or [p for p, _ in found if p.name == want]
-        if hit:
-            return hit[0]
-        die(f"there's no plugin {want!r} in it" + (": it has " + ", ".join(sorted(str(i) for _, i in found)) if found else ""))
-    if len(found) == 1:
-        return found[0][0]
-    if not found:
-        die("that isn't a Noctalia or DMS plugin (no manifest.json or plugin.json)")
-    die("it has several plugins; add #ID to the address. They are: " + ", ".join(sorted(str(i) for _, i in found)))
-
-
-def compat_tree_hash(d: Path) -> str:
-    """A fingerprint of a plugin's files (not its settings or Flamenco's notes), to notice changes."""
-    import hashlib
-    h = hashlib.sha256()
-    for f in sorted(x for x in d.rglob("*") if x.is_file() and ".git" not in x.parts
-                    and x.name not in ("settings.json", ".flamenco-origin.json")):
-        h.update(str(f.relative_to(d)).encode() + b"\0")
-        h.update(f.read_bytes())
-    return h.hexdigest()[:16]
-
-
-def compat_lock_write() -> Path:
-    """~/.config/flamenco/plugins.lock.json: every 3rd-party plugin, where it came from and
-    which version, to set the same ones up elsewhere (`flamenco compat restore`)."""
-    out = []
-    for p in compat_list():
-        d = Path(p["source"])
-        try:
-            o = json.loads((d / ".flamenco-origin.json").read_text())
-        except Exception:
-            o = {}
-        out.append({"key": p["key"], "spec": o.get("spec", ""), "version": p["version"], "hash": o.get("hash", ""), "installed": o.get("installed", 0)})
-    f = CONFIG_DIR / "plugins.lock.json"
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"version": 1, "plugins": out}, indent=1) + "\n")
-    return f
-
-
-def compat_install(spec: str, refresh: bool = False) -> str:
-    die("third-party plugins are disabled")
-    src = compat_resolve(spec, refresh)
-    return compat_install_from(src, spec)
-
-
-def compat_resolve(spec: str, refresh: bool = False) -> Path:
-    """The folder of the plugin `spec` names (downloading it if needed)."""
-    want = ""
-    if spec.startswith("noctalia:"):
-        want = spec.split(":", 1)[1]
-        src = compat_find_plugin(compat_repo(NOCTALIA_REPO, refresh=refresh), want)
-    elif spec.startswith("dms:"):
-        want = spec.split(":", 1)[1]
-        entry = next((p for p in compat_catalog("dms", refresh) if p["id"] == want), None)
-        if not entry or not entry.get("repo"):
-            die(f"no DMS plugin {want!r} in the registry")
-        m = re.match(r"^(https://[^/]+/[^/]+/[^/#]+?)(?:\.git)?(?:/tree/([^/]+)(?:/(.*))?)?/?$", entry["repo"])
-        if not m:
-            die(f"can't read the address {entry['repo']}")
-        repo = compat_repo(m.group(1), m.group(2) or "", refresh)
-        sub = repo / m.group(3) if m.group(3) else repo
-        src = compat_find_plugin(sub if sub.is_dir() else repo, want)
-    elif re.match(r"^(https://|git@)", spec):
-        url, _, sub = spec.partition("#")
-        m = re.match(r"^(https://[^/]+/[^/]+/[^/#]+?)(?:\.git)?/tree/([^/]+)(?:/(.*))?/?$", url)
-        if m:                                   # a GitHub folder address
-            repo = compat_repo(m.group(1), m.group(2), refresh)
-            base = repo / m.group(3) if m.group(3) else repo
-        else:
-            base = compat_repo(url, "", refresh)
-        src = compat_find_plugin(base, sub)
-    else:
-        p = Path(os.path.expanduser(spec)).resolve()
-        if not p.is_dir():
-            die(f"{spec}: no such folder")
-        src = compat_find_plugin(p)
-    return src
-
-
-def compat_install_from(src: Path, spec: str) -> str:
-    found = compat_manifest(src)
-    if not found:
-        die("that isn't a Noctalia or DMS plugin")
-    kind, m = found
-    pid = str(m["id"])
-    if not COMPAT_ID.match(pid):
-        die(f"the plugin's id {pid!r} has characters Flamenco doesn't allow")
-    dest = COMPAT_SRC / kind / pid
-    keep = None
-    if dest.is_dir() and (dest / "settings.json").is_file():
-        keep = (dest / "settings.json").read_bytes()
-    if dest.exists():
-        shutil.rmtree(dest)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dest, ignore=shutil.ignore_patterns(".git"), symlinks=False)
-    if keep is not None:
-        (dest / "settings.json").write_bytes(keep)
-    import time
-    (dest / ".flamenco-origin.json").write_text(json.dumps({"spec": spec, "installed": int(time.time()), "hash": compat_tree_hash(dest)}) + "\n")
-    compat_convert(kind, pid)
-    compat_lock_write()
-    return f"{kind}/{pid}"
-
-
-def compat_updates() -> list[dict]:
-    """Installed plugins whose source changed since they were installed (sources are fetched again)."""
-    out, fetched = [], set()
-    for p in compat_list():
-        d = Path(p["source"])
-        try:
-            o = json.loads((d / ".flamenco-origin.json").read_text())
-        except Exception:
-            continue
-        spec = o.get("spec", "")
-        if not spec or not re.match(r"^(noctalia:|dms:|https://|git@)", spec):
-            continue                                  # a local folder: nothing to fetch
-        try:
-            src = compat_resolve(spec, refresh=spec not in fetched)
-        except SystemExit:
-            continue
-        fetched.add(spec)
-        new = compat_tree_hash(src)
-        old = o.get("hash") or compat_tree_hash(d)
-        if new != old:
-            m = compat_manifest(src)
-            out.append({"key": p["key"], "name": p["name"], "from": p["version"], "to": str((m[1] if m else {}).get("version", ""))})
-    return out
-
-
-def compat_key(arg: str) -> tuple[str, str]:
-    kind, _, pid = arg.partition("/")
-    if kind not in COMPAT_KINDS or not COMPAT_ID.match(pid) or not (COMPAT_SRC / kind / pid).is_dir():
-        die(f"no 3rd-party plugin {arg!r} (see `flamenco compat list`)")
-    return kind, pid
-
-
-def cmd_compat(args: list[str]) -> int:
-    sub = args[0] if args else "list"
-    js = "--json" in args
-    die("third-party plugins are disabled")
-    refresh = "--refresh" in args
-    rest = [a for a in args[1:] if not a.startswith("--")]
-    if sub == "list":
-        pl = compat_list()
-        if js:
-            print(json.dumps({"plugins": pl, "dir": str(COMPAT_SRC)}))
-        else:
-            for p in pl:
-                print(f"{p['key']:<34} {p['status']:<12} {p['name']} {p['version']}")
-                for i in p["issues"] + p["notes"]:
-                    print(f"{'':<36}· {i}")
-            if not pl:
-                print("no 3rd-party plugins installed (flamenco compat catalog noctalia|dms)")
-        return 0
-    if sub == "catalog" and rest and rest[0] in COMPAT_KINDS:
-        cat = compat_catalog(rest[0], refresh)
-        if js:
-            print(json.dumps(cat))
-        else:
-            for p in cat:
-                print(f"{p['spec']:<40} {p['status']:<12} {p['name']}{'  (installed)' if p['installed'] else ''}")
-        return 0
-    if sub == "install" and rest:
-        key = compat_install(rest[0], refresh)
-        p = next((x for x in compat_list() if x["key"] == key), None)
-        print(json.dumps(p) if js else f"compat: installed {key} ({p['status'] if p else '?'}). Turn it on in Settings → Plugins (3rd party).")
-        return 0
-    if sub == "update" and rest:
-        keys = [p["key"] for p in compat_list()] if rest[0] == "all" else [rest[0]]
-        for k in keys:
-            kind, pid = compat_key(k)
-            try:
-                spec = json.loads((COMPAT_SRC / kind / pid / ".flamenco-origin.json").read_text())["spec"]
-            except Exception:
-                print(f"compat: {k}: don't know where it came from, skipped", file=sys.stderr)
-                continue
-            compat_install(spec, refresh=True)
-            print(f"compat: updated {k}")
-        return 0
-    if sub == "remove" and rest:
-        kind, pid = compat_key(rest[0])
-        shutil.rmtree(COMPAT_SRC / kind / pid)
-        shutil.rmtree(COMPAT_RUN / kind / pid, ignore_errors=True)
-        compat_lock_write()
-        print(f"compat: removed {kind}/{pid}")
-        return 0
-    if sub == "updates":
-        ups = compat_updates()
-        if js:
-            print(json.dumps(ups))
-        else:
-            for u in ups:
-                print(f"{u['key']:<34} {u['from'] or '?'} → {u['to'] or 'newer'}")
-            if not ups:
-                print("compat: everything is up to date")
-        return 0
-    if sub == "lock":
-        print(compat_lock_write())
-        return 0
-    if sub == "restore":
-        f = Path(os.path.expanduser(rest[0])) if rest else CONFIG_DIR / "plugins.lock.json"
-        try:
-            locked = json.loads(f.read_text()).get("plugins", [])
-        except (OSError, ValueError):
-            die(f"can't read {f}")
-        have = {p["key"] for p in compat_list()}
-        for e in locked:
-            if e.get("key") in have or not e.get("spec"):
-                continue
-            try:
-                key = compat_install(e["spec"])
-            except SystemExit:
-                print(f"compat: {e.get('key')}: couldn't install it from {e['spec']}", file=sys.stderr)
-                continue
-            o = json.loads((COMPAT_SRC / key / ".flamenco-origin.json").read_text())
-            note = "" if not e.get("hash") or o.get("hash") == e["hash"] else " (a newer version than the lock file's)"
-            print(f"compat: installed {key}{note}")
-        return 0
-    if sub == "scan" and rest:
-        kind, pid = compat_key(rest[0])
-        d = COMPAT_SRC / kind / pid
-        r = compat_scan(kind, d, compat_manifest(d)[1])
-        print(json.dumps(r) if js else "\n".join([r["status"]] + ["· " + x for x in r["issues"] + r["notes"]]))
-        return 0
-    die("usage: flamenco compat list | catalog noctalia|dms [--refresh] | install noctalia:ID|dms:ID|GIT_URL[#ID]|FOLDER"
-        " | update KEY|all | updates | lock | restore [FILE] | remove KEY | scan KEY   (KEY: noctalia/ID or dms/ID; --json for JSON)")
 
 
 # ─────────────────────────────── fingerprints (fprintd) ──────────────────────
@@ -9676,7 +8904,8 @@ def cmd_fingerprint(args: list[str]) -> int:
 
 PORTAL_CONF = XDG_CONFIG / f"xdg-desktop-portal/{compositor()}-portals.conf"
 # the backend that can capture the screen on each compositor
-CAPTURE_PORTALS = {"niri": "gnome", "hyprland": "hyprland", "umbriel": "umbriel", "sway": "wlr", "mango": "wlr"}
+CAPTURE_PORTALS = {"niri": "gnome", "hyprland": "hyprland", "umbriel": "umbriel", "sway": "wlr", "mango": "wlr",
+                   "scroll": "wlr", "labwc": "wlr"}
 PORTAL_IFACES = {
     "ScreenCast": "org.freedesktop.impl.portal.ScreenCast",
     "Screenshot": "org.freedesktop.impl.portal.Screenshot",
@@ -9695,7 +8924,7 @@ PORTAL_NIRI = {
     "umbriel": ("no", "Umbriel only"),
     "gtk": ("n/a", "file chooser, settings and other basics; no screen capture"),
 }
-if compositor() in ("umbriel", "sway", "mango"):
+if compositor() in ("umbriel", "sway", "mango", "scroll", "labwc"):
     PORTAL_NIRI["gnome"] = ("no", "its screen capture needs niri or GNOME; its file chooser is fine")
     PORTAL_NIRI[CAPTURE_PORTALS[compositor()]] = ("works", f"screen sharing on {compositor().capitalize()}")
 if compositor() == "niri":
@@ -9767,7 +8996,7 @@ def portals_diagnose() -> int:
     for unit in ("xdg-desktop-portal", "xdg-desktop-portal-wlr", "xdg-desktop-portal-gnome",
                  "xdg-desktop-portal-hyprland", "xdg-desktop-portal-umbriel", "plasma-xdg-desktop-portal-kde"):
         print(f"== {unit}: " + run("systemctl", "--user", "is-active", unit + ".service"))
-    for b in ("niri", "Hyprland", "umbriel", "sway"):
+    for b in ("niri", "Hyprland", "umbriel", "sway", "scroll", "labwc"):
         if shutil.which(b):
             print(f"== {b}:", run(b, "--version").splitlines()[0] if run(b, "--version") else "?")
     xdpw = next((p for p in ("/usr/lib/xdg-desktop-portal-wlr", "/usr/libexec/xdg-desktop-portal-wlr") if Path(p).exists()), "")
@@ -11714,7 +10943,7 @@ def cmd_hypr_dispatch(args: list[str]) -> int:
     return 1
 
 
-# ─────────────────────────────── Umbriel, Sway, Mango ────────────────────────
+# ─────────────────────────────── Umbriel, Sway, Scroll, Mango, labwc ────────────────────────
 # Compositors beyond niri and Hyprland. Each one is a WM subclass that
 #   - reads live state and reports it in niri's shape (`flamenco wm events`),
 #   - runs niri-style actions (`flamenco wm action`, or lines on events' stdin),
@@ -11880,10 +11109,23 @@ class WM:
             self.commit(new)
         self.reload()
 
+    def text(self, st: dict) -> str:
+        """The generated file."""
+        return "\n".join([f"{self.comment} {MARKER}: managed by Flamenco Settings, regenerated on change",
+                          f"{self.comment} Your own settings belong in {self.config.name}.", *self.render(st)]) + "\n"
+
+    def main_text(self, name: str) -> str:
+        """A config of the user's own, with nothing in it but the line that loads the generated file."""
+        return (f"# {self.label} configuration for Flamenco Shell, written by `flamenco {name}-config`.\n"
+                f"# {self.file.name} is generated by Flamenco Settings; your own settings go in this file.\n"
+                f"\n{self.include}\n")
+
+    def embed(self, st: dict):
+        """Where the compositor can't load the generated file: put its settings where they're read."""
+
     def commit(self, st: dict):
         self.scripts = {}
-        text = "\n".join([f"{self.comment} {MARKER}: managed by Flamenco Settings, regenerated on change",
-                          f"{self.comment} Your own settings belong in {self.config.name}.", *self.render(st)]) + "\n"
+        text = self.text(st)
         self.dir.mkdir(parents=True, exist_ok=True)
         if self.scripts:
             self.script_dir().mkdir(exist_ok=True)
@@ -11901,6 +11143,8 @@ class WM:
         tmp = self.state_file.with_name(".flamenco-state.json")
         tmp.write_text(json.dumps(st, indent=1) + "\n")
         tmp.replace(self.state_file)
+        if self.linked():
+            self.embed(st)
         if self.script_dir().is_dir():
             for f in self.script_dir().glob("*.sh"):
                 if f.name not in self.scripts:
@@ -12571,10 +11815,11 @@ def sway_str(v) -> str:
 
 
 class Sway(WM):
-    name, label, portal = "sway", "Sway", "wlr"
+    name, label, portal, program = "sway", "Sway", "wlr", "sway"    # its message tool is program + "msg"
     main, include = "config", "include flamenco.conf"
     # `;` and `,` separate Sway commands, `$` is a variable, and quotes are Sway's own
     direct_command = re.compile(r"[A-Za-z0-9 _@%+=:./|&-]+")
+    EVENTS = ("workspace", "window", "output", "input")
     COMMAND, WORKSPACES, SUBSCRIBE, OUTPUTS, TREE, VERSION, INPUTS = 0, 1, 2, 3, 4, 7, 100
     ACTIONS = {
         "close-window": "kill", "fullscreen-window": "fullscreen toggle", "toggle-window-floating": "floating toggle",
@@ -12607,7 +11852,7 @@ class Sway(WM):
             while len(data) < n:
                 chunk = sock.recv(n - len(data))
                 if not chunk:
-                    raise WMError("Sway closed the connection")
+                    raise WMError("the compositor closed the connection")
                 data += chunk
             return data
         head = exactly(14)
@@ -12618,18 +11863,18 @@ class Sway(WM):
 
     def ask(self, kind: int, payload: str = ""):
         try:
-            with wm_connect(os.environ.get("SWAYSOCK", "")) as s:
+            with wm_connect(os.environ.get(COMPOSITOR_ENV[self.name], "")) as s:
                 self.exchange(s, kind, payload)
                 return self.receive(s)[1]
         except (OSError, ValueError) as e:
-            raise WMError(f"no answer from Sway: {e}") from None
+            raise WMError(f"no answer from {self.label}: {e}") from None
 
     def send(self, native, win=None):
         if win and not str(win).isdigit():
             raise WMError(f"not a window: {win!r}")
         for r in self.ask(self.COMMAND, (f"[con_id={win}] " if win else "") + native) or []:
             if not r.get("success"):
-                raise WMError(r.get("error") or f"Sway rejected {native!r}")
+                raise WMError(r.get("error") or f"{self.label} rejected {native!r}")
 
     def reload(self):
         try:
@@ -12638,10 +11883,10 @@ class Sway(WM):
             pass
 
     def validate(self, path):
-        return self.check(["sway", "-C", "-c", str(path)])
+        return self.check([self.program, "-C", "-c", str(path)])
 
     def version(self):
-        return re.sub(r"(?i)^sway (version )?", "", first_line(["sway", "--version"]))
+        return re.sub(rf"(?i)^{self.program} (version )?", "", first_line([self.program, "--version"]))
 
     def workspace_name(self, ref: str, st: dict) -> str:
         """Sway knows a workspace by its whole name: number 2 may be called "2: web"."""
@@ -12731,6 +11976,9 @@ class Sway(WM):
     def snapshot(self):
         return self.shape(self.ask(self.TREE), self.ask(self.WORKSPACES))
 
+    def extra_state(self) -> dict:
+        return {}
+
     def keyboard(self) -> dict:
         boards = [i for i in self.ask(self.INPUTS) if i.get("type") == "keyboard" and i.get("xkb_layout_names")]
         kb = max(boards, key=lambda i: len(i["xkb_layout_names"]), default={})
@@ -12738,8 +11986,8 @@ class Sway(WM):
 
     def watch(self, emit):
         import select
-        with wm_connect(os.environ.get("SWAYSOCK", "")) as s:
-            self.exchange(s, self.SUBSCRIBE, '["workspace","window","output","input"]')
+        with wm_connect(os.environ.get(COMPOSITOR_ENV[self.name], "")) as s:
+            self.exchange(s, self.SUBSCRIBE, json.dumps(self.EVENTS))
             self.receive(s)
             changed = {"input", "output", "window"}
             while True:
@@ -12749,7 +11997,7 @@ class Sway(WM):
                     on = [o for o in self.ask(self.OUTPUTS) if o.get("active")]
                     emit({"outputsAsleep": bool(on) and any(o.get("power", o.get("dpms")) is False for o in on)})
                 if changed - {"input"}:
-                    emit(self.snapshot())
+                    emit({**self.snapshot(), **self.extra_state()})
                 changed = set()
                 s.settimeout(None)
                 # wait for one event, then take the burst that comes with it
@@ -12819,6 +12067,7 @@ class Sway(WM):
             out.append(f"gaps horizontal {w['struts']}")
         # default_border only reaches new windows: for_window covers those already open after a reload
         out += [f"default_border pixel {ring}", f"default_floating_border pixel {ring}", "titlebar_border_thickness 0"]
+        out += self.render_look(w)
         for kind, c in (("focused", active), ("focused_inactive", inactive), ("unfocused", inactive)):
             out.append(f"client.{kind} {c} {c} #ffffff {c} {c}")
         out += [f"focus_follows_mouse {b(w['focusFollowsMouse'])}",
@@ -12846,7 +12095,7 @@ class Sway(WM):
         out.append("")
         out += [self.output_command(name, o) for name, o in sorted((st.get("outputs") or {}).items())]
         if st.get("primary"):
-            out += [f"exec swaymsg focus output {sway_str(st['primary'])}"] if re.fullmatch(r"[\w.-]+", st["primary"]) else []
+            out += [f"exec {self.program}msg focus output {sway_str(st['primary'])}"] if re.fullmatch(r"[\w.-]+", st["primary"]) else []
         for i, ws in enumerate(w["workspaces"], 1):
             if ws["output"]:
                 out.append(f"workspace {sway_str(self.workspace_name(str(i), st))} output {sway_str(ws['output'])}")
@@ -12871,6 +12120,12 @@ class Sway(WM):
                 out.append(f"bindsym --whole-window Mod4+{key} {self.ACTIONS[action]}")
         return out
 
+    def render_look(self, w: dict) -> list[str]:
+        return []
+
+    def rule_commands(self, r: dict) -> list[str]:
+        return []
+
     def window_rule(self, r: dict, st: dict) -> list[str]:
         cmds = []
         if r["floating"]:
@@ -12878,6 +12133,7 @@ class Sway(WM):
         for k in ("width", "height"):
             if r[k]:
                 cmds.append(f"resize set {k} {r[k][:-1] + ' ppt' if r[k].endswith('%') else r[k] + ' px'}")
+        cmds += self.rule_commands(r)
         if r["output"]:
             cmds.append("move container to output " + sway_str(r["output"]))
         if r["workspace"]:
@@ -12892,9 +12148,76 @@ class Sway(WM):
         return [f"for_window [{m}] {', '.join(cmds)}" for m in matches if m and cmds]
 
 
+# ── displays through wlr-randr (Mango, labwc) ──
+
+class WlrRandr:
+    def live_outputs(self) -> dict:
+        """What the compositor itself says about each output: width, height, active."""
+        raise NotImplementedError
+
+    def outputs(self):
+        # wlr-output-management has the modes, which these compositors tell no other way
+        if not shutil.which("wlr-randr"):
+            raise WMError(f"display settings on {self.label} need wlr-randr")
+        try:
+            listed = json.loads(run_out(["wlr-randr", "--json"]))
+        except ValueError:
+            raise WMError("wlr-randr couldn't list the displays") from None
+        live = self.live_outputs()
+        out = []
+        for o in listed:
+            modes = wm_mode_list(o.get("modes"), "refresh", 1000)
+            cur = next((i for i, m in enumerate(o.get("modes") or []) if m.get("current")), None)
+            on, at, m = bool(o.get("enabled")), o.get("position") or {}, live.get(o["name"], {})
+            phys = o.get("physical_size") or {}
+            if on and cur is not None and "width" not in m:     # not told: work it out
+                size = [round(modes[cur][k] / (o.get("scale") or 1)) for k in "wh"]
+                size = size[::-1] if norm_transform(o.get("transform")).endswith(("90", "270")) else size
+                m = {**m, "width": size[0], "height": size[1]}
+            out.append({"name": o["name"], "make": o.get("make") or "", "model": o.get("model") or "", "modes": modes,
+                        "current": modes[cur] if on and cur is not None else None, "enabled": on,
+                        "x": at.get("x", 0), "y": at.get("y", 0), "logicalW": m.get("width", 0), "logicalH": m.get("height", 0),
+                        "scale": o.get("scale") or 1.0, "transform": norm_transform(o.get("transform")),
+                        "vrrSupported": "adaptive_sync" in o, "vrrEnabled": bool(o.get("adaptive_sync")),
+                        "physical": [phys["width"], phys["height"]] if phys.get("width") else None,
+                        "focused": bool(m.get("active")), "hdrSupported": False})
+        return out
+
+    def randr_command(self, outputs: list[dict]) -> list[str]:
+        cmd = ["wlr-randr"]
+        for m in outputs:
+            cmd += ["--output", m["name"]]
+            if not m.get("enabled", True):
+                cmd.append("--off")
+                continue
+            cmd.append("--on")
+            if m.get("mode"):
+                cmd += ["--mode", fmt_mode(m["mode"]) + "Hz"]
+            if "x" in m:
+                cmd += ["--pos", f"{int(m['x'])},{int(m.get('y', 0))}"]
+            if m.get("scale"):
+                cmd += ["--scale", f"{float(m['scale']):g}"]
+            if m.get("transform"):
+                cmd += ["--transform", norm_transform(m["transform"])]
+            if "vrr" in m and m.get("vrrSupported", True):
+                cmd += ["--adaptive-sync", "enabled" if m["vrr"] else "disabled"]
+        return cmd
+
+    def apply_outputs(self, spec):
+        merged = self.output_spec(self.state(), spec)
+        # one call, so the layout changes as a whole
+        cmd = self.randr_command([{**merged[o["name"]], "name": o["name"], "vrrSupported": o.get("vrrSupported", True)} for o in spec])
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise WMError(f"couldn't run wlr-randr: {e}") from None
+        if r.returncode != 0:
+            raise WMError((r.stderr or r.stdout).strip() or "wlr-randr failed")
+
+
 # ── Mango (MangoWM, MangoWC) ──
 
-class Mango(WM):
+class Mango(WlrRandr, WM):
     name, label, portal = "mango", "Mango", "wlr"
     main, include = "config.conf", "source=./flamenco.conf"
     direct_command = re.compile(r"[A-Za-z0-9 _@%+=:./|&-]+")    # a comma ends an argument
@@ -13082,56 +12405,8 @@ class Mango(WM):
             for s in streams:
                 s.close()
 
-    def outputs(self):
-        # its IPC has no mode list; wlr-output-management does
-        if not shutil.which("wlr-randr"):
-            raise WMError("display settings on Mango need wlr-randr")
-        try:
-            listed = json.loads(run_out(["wlr-randr", "--json"]))
-        except ValueError:
-            raise WMError("wlr-randr couldn't list the displays") from None
-        live = {m["name"]: m for m in self.monitors()}
-        out = []
-        for o in listed:
-            modes = wm_mode_list(o.get("modes"), "refresh", 1000)
-            cur = next((i for i, m in enumerate(o.get("modes") or []) if m.get("current")), None)
-            on, at, m = bool(o.get("enabled")), o.get("position") or {}, live.get(o["name"], {})
-            phys = o.get("physical_size") or {}
-            out.append({"name": o["name"], "make": o.get("make") or "", "model": o.get("model") or "", "modes": modes,
-                        "current": modes[cur] if on and cur is not None else None, "enabled": on,
-                        "x": at.get("x", 0), "y": at.get("y", 0), "logicalW": m.get("width", 0), "logicalH": m.get("height", 0),
-                        "scale": o.get("scale") or 1.0, "transform": norm_transform(o.get("transform")),
-                        "vrrSupported": "adaptive_sync" in o, "vrrEnabled": bool(o.get("adaptive_sync")),
-                        "physical": [phys["width"], phys["height"]] if phys.get("width") else None,
-                        "focused": bool(m.get("active")), "hdrSupported": False})
-        return out
-
-    def apply_outputs(self, spec):
-        merged = self.output_spec(self.state(), spec)
-        cmd = ["wlr-randr"]             # one call, so the layout changes as a whole
-        for o in spec:
-            m = merged[o["name"]]
-            cmd += ["--output", o["name"]]
-            if not m["enabled"]:
-                cmd.append("--off")
-                continue
-            cmd.append("--on")
-            if m.get("mode"):
-                cmd += ["--mode", fmt_mode(m["mode"]) + "Hz"]
-            if "x" in m:
-                cmd += ["--pos", f"{int(m['x'])},{int(m.get('y', 0))}"]
-            if m.get("scale"):
-                cmd += ["--scale", f"{float(m['scale']):g}"]
-            if m.get("transform"):
-                cmd += ["--transform", norm_transform(m["transform"])]
-            if "vrr" in m and o.get("vrrSupported", True):
-                cmd += ["--adaptive-sync", "enabled" if m["vrr"] else "disabled"]
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
-        except (OSError, subprocess.TimeoutExpired) as e:
-            raise WMError(f"couldn't run wlr-randr: {e}") from None
-        if r.returncode != 0:
-            raise WMError((r.stderr or r.stdout).strip() or "wlr-randr failed")
+    def live_outputs(self):
+        return {m["name"]: m for m in self.monitors()}
 
     def key(self, key: str) -> tuple[str, str]:
         mods, k = hypr_combo(key)
@@ -13247,7 +12522,611 @@ class Mango(WM):
         return "window_rule=" + ",".join(f + match) if f and match else ""
 
 
-WMS = {c.name: c for c in (Umbriel, Sway, Mango)}
+# ── Scroll (a Sway fork with niri-like columns) ──
+
+class Scroll(Sway):
+    name, label, program = "scroll", "Scroll", "scroll"
+    SCROLLER = 120
+    EVENTS = (*Sway.EVENTS, "scroller")
+    ACTIONS = {
+        **{k: v for k, v in Sway.ACTIONS.items() if k != "toggle-column-tabbed-display"},   # it has no `layout` command
+        "toggle-overview": "scale_workspaces toggle",
+        "focus-column-first": "focus beginning", "focus-column-last": "focus end",
+        "move-column-to-first": "move beginning", "move-column-to-last": "move end",
+        # nomode moves the window alone: out of its column, or into the next one
+        "consume-or-expel-window-left": "move left nomode", "consume-or-expel-window-right": "move right nomode",
+        "switch-preset-column-width": "cycle_size h next", "switch-preset-window-height": "cycle_size v next",
+        "maximize-column": "toggle_size this 1.0 1.0", "center-column": "align center",
+    }
+
+    def native(self, name, pos, st):
+        if name in ("set-column-width", "set-window-height") and pos and re.fullmatch(r"\d+%", pos[0]):
+            return f"set_size {'h' if name == 'set-column-width' else 'v'} {max(5, min(100, int(pos[0][:-1]))) / 100:g}"
+        return super().native(name, pos, st)
+
+    def extra_state(self) -> dict:
+        try:
+            return {"overviewOpen": bool((self.ask(self.SCROLLER) or {}).get("scroller", {}).get("overview"))}
+        except WMError:
+            return {}
+
+    def render_look(self, w):
+        b = lambda v: "true" if v else "false"
+        out = [f"default_decoration border_radius {w['cornerRadius']} shadow {b(w['shadows'])}",
+               f"layout_default_mode {'center_horiz' if w['centerColumn'] == 'always' else 'nocenter_horiz'}"]
+        if w["defaultWidth"]:
+            out.append(f"layout_default_width {max(0.1, w['defaultWidth']):.5g}")
+        return out
+
+    def rule_commands(self, r):
+        return ["set_size h 1.0"] if r["maximized"] else []
+
+
+# ── labwc ──
+# It has no IPC of its own. What the shell needs comes from Wayland protocols any client
+# may use: ext-workspace, wlr-foreign-toplevel-management and wlr-output-power-management.
+# They don't say which workspace a window is on, nor where it is or how to move it.
+
+class Wayland:
+    """The little of Wayland's wire format this takes. No file descriptors: nothing bound here sends any."""
+
+    def __init__(self):
+        import threading
+        display = os.environ.get("WAYLAND_DISPLAY", "")
+        self.sock = wm_connect(display and os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), display))
+        self.lock, self.data, self.last = threading.Lock(), b"", 1
+        self.handlers = {1: self.on_display}
+        self.registry = self.new(self.on_registry)
+        self.send(1, 1, self.registry)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.sock.close()
+
+    def new(self, handler=None) -> int:
+        self.last += 1
+        if handler:
+            self.handlers[self.last] = handler
+        return self.last
+
+    def send(self, obj: int, opcode: int, *args):
+        body = b""
+        for a in args:
+            if isinstance(a, str):
+                raw = a.encode() + b"\0"
+                body += len(raw).to_bytes(4, sys.byteorder) + raw + b"\0" * (-len(raw) % 4)
+            else:
+                body += (a & 0xffffffff).to_bytes(4, sys.byteorder)
+        head = obj.to_bytes(4, sys.byteorder) + ((len(body) + 8) << 16 | opcode).to_bytes(4, sys.byteorder)
+        with self.lock:
+            self.sock.sendall(head + body)
+
+    @staticmethod
+    def args(signature: str, body: bytes) -> list:
+        """u: number, s: string, a: array of numbers."""
+        out, at = [], 0
+        for kind in signature:
+            n = int.from_bytes(body[at:at + 4], sys.byteorder)
+            at += 4
+            if kind != "u":
+                raw = body[at:at + n]
+                at += n + -n % 4
+                n = raw[:-1].decode(errors="replace") if kind == "s" else [
+                    int.from_bytes(raw[i:i + 4], sys.byteorder) for i in range(0, len(raw), 4)]
+            out.append(n)
+        return out
+
+    def pump(self, timeout: float | None) -> bool:
+        """Handle what the compositor sent. False when nothing came in time."""
+        import select
+        if not select.select([self.sock], [], [], timeout)[0]:
+            return False
+        chunk = self.sock.recv(65536)
+        if not chunk:
+            raise WMError("the compositor closed the connection")
+        self.data += chunk
+        while len(self.data) >= 8:
+            obj, word = (int.from_bytes(self.data[i:i + 4], sys.byteorder) for i in (0, 4))
+            size = word >> 16
+            if size < 8:
+                raise WMError("unreadable Wayland message")
+            if len(self.data) < size:
+                break
+            body, self.data = self.data[8:size], self.data[size:]
+            if handler := self.handlers.get(obj):
+                handler(word & 0xffff, body)
+        return True
+
+    def roundtrip(self):
+        done = []
+        self.send(1, 0, self.new(lambda *_: done.append(True)))
+        while not done:
+            if not self.pump(5):
+                raise WMError("the compositor doesn't answer")
+
+    def bind(self, name: int, interface: str, version: int, handler=None) -> int:
+        obj = self.new(handler)
+        self.send(self.registry, 0, name, interface, version, obj)
+        return obj
+
+    def on_display(self, op, body):
+        if op == 0:
+            raise WMError("Wayland error: " + self.args("uus", body)[2])
+        self.handlers.pop(self.args("u", body)[0], None)
+
+    def on_registry(self, op, body):
+        raise NotImplementedError
+
+
+class LabwcSession(Wayland):
+    MAXIMIZED, MINIMIZED, ACTIVATED, FULLSCREEN = range(4)
+    NEEDED = {"zwlr_foreign_toplevel_manager_v1": 3, "ext_workspace_manager_v1": 1}
+
+    def __init__(self):
+        self.outputs, self.tops, self.spaces = {}, {}, {}
+        self.seat = self.toplevels = self.manager = self.power = 0
+        self.count, self.changed, self.focused = 0, True, ""
+        super().__init__()
+        self.roundtrip()                # what there is
+        for interface, bound in (("wlr-foreign-toplevel-management", self.toplevels), ("ext-workspace", self.manager)):
+            if not bound:
+                self.sock.close()
+                raise WMError(f"this labwc doesn't offer {interface}: it's too old, or privilegedInterfaces in rc.xml leaves it out")
+        self.roundtrip()                # what those hold
+        self.settle()
+
+    def on_registry(self, op, body):
+        if op == 1:
+            name = self.args("u", body)[0]
+            self.outputs = {k: o for k, o in self.outputs.items() if o["global"] != name}
+            self.changed = True
+            return
+        name, interface, version = self.args("usu", body)
+        if interface == "wl_output":
+            obj = self.bind(name, interface, min(version, 4), lambda op, body: self.on_output(obj, op, body))
+            self.outputs[obj] = {"global": name, "name": "", "on": True, "power": 0}
+            if self.power:
+                self.watch_power(obj)
+        elif interface == "wl_seat" and not self.seat:
+            self.seat = self.bind(name, interface, 1)
+        elif interface == "zwlr_output_power_manager_v1":
+            self.power = self.bind(name, interface, 1)
+            for obj in self.outputs:
+                self.watch_power(obj)
+        elif interface == "zwlr_foreign_toplevel_manager_v1":
+            self.toplevels = self.bind(name, interface, min(version, 3), self.on_toplevels)
+        elif interface == "ext_workspace_manager_v1":
+            self.manager = self.bind(name, interface, 1, self.on_workspaces)
+
+    def on_output(self, obj, op, body):
+        if op == 4 and obj in self.outputs:
+            self.outputs[obj]["name"], self.changed = self.args("s", body)[0], True
+
+    def watch_power(self, obj):
+        def on(op, body):
+            if op == 0 and obj in self.outputs:
+                self.outputs[obj]["on"], self.changed = self.args("u", body)[0] == 1, True
+        self.outputs[obj]["power"] = self.new(on)
+        self.send(self.power, 0, self.outputs[obj]["power"], obj)
+
+    def on_toplevels(self, op, body):
+        if op == 0:
+            obj = self.args("u", body)[0]
+            self.count += 1             # Wayland reuses its numbers
+            self.tops[obj] = {"id": self.count, "title": "", "app_id": "", "outputs": [], "state": [], "space": None}
+            self.handlers[obj] = lambda op, body: self.on_toplevel(obj, op, body)
+
+    def on_toplevel(self, obj, op, body):
+        t = self.tops[obj]
+        if op in (0, 1):
+            t[("title", "app_id")[op]] = self.args("s", body)[0]
+        elif op in (2, 3):
+            output = self.args("u", body)[0]
+            t["outputs"] = [o for o in t["outputs"] if o != output] + ([output] if op == 2 else [])
+        elif op == 4:
+            t["state"] = self.args("a", body)[0]
+        elif op == 5:
+            self.changed = True
+        elif op == 6:
+            del self.tops[obj], self.handlers[obj]
+            self.send(obj, 7)
+            self.changed = True
+
+    def on_workspaces(self, op, body):
+        if op == 0:
+            group = self.args("u", body)[0]
+            self.handlers[group] = lambda *_: None      # labwc has one group, on every output
+        elif op == 1:
+            obj = self.args("u", body)[0]
+            self.spaces[obj] = {"name": "", "state": 0}
+            self.handlers[obj] = lambda op, body: self.on_workspace(obj, op, body)
+        elif op == 2:
+            self.changed = True
+
+    def on_workspace(self, obj, op, body):
+        if op == 1:
+            self.spaces[obj]["name"] = self.args("s", body)[0]
+        elif op == 3:
+            self.spaces[obj]["state"] = self.args("u", body)[0]
+        elif op == 5:
+            del self.spaces[obj], self.handlers[obj]
+            self.send(obj, 0)
+
+    def active_space(self) -> int | None:
+        return next((o for o, s in self.spaces.items() if s["state"] & 1), None)
+
+    def settle(self):
+        """Which workspace each window is on. New windows open on the one in view, and focusing
+        a window brings its workspace into view, so the focused window is always on that one."""
+        current = self.active_space()
+        for t in self.tops.values():
+            if self.ACTIVATED in t["state"] or t["space"] not in self.spaces:
+                t["space"] = current
+            if self.ACTIVATED in t["state"] and t["outputs"]:
+                self.focused = self.outputs.get(t["outputs"][0], {}).get("name", "")
+
+    def follow(self):
+        """Wait for a change, and take the burst that comes with it."""
+        self.changed = False
+        while not self.changed:
+            self.pump(None)
+            while self.pump(0.02):
+                pass
+        self.settle()
+
+    def model(self) -> dict:
+        names = [o["name"] for o in self.outputs.values() if o["name"]]
+        focused = self.focused if self.focused in names else next(iter(names), "")
+        order, spaces, windows = list(self.spaces), [], []
+        for name in names:
+            for i, (obj, s) in enumerate(self.spaces.items(), 1):
+                on = bool(s["state"] & 1)
+                spaces.append({"id": f"{name}:{i}", "idx": i, "name": "" if s["name"] == str(i) else s["name"], "output": name,
+                               "is_active": on, "is_focused": on and name == focused, "is_urgent": bool(s["state"] & 2)})
+        for t in self.tops.values():
+            on = next((self.outputs[o]["name"] for o in t["outputs"] if o in self.outputs), focused)
+            full = self.MAXIMIZED in t["state"] or self.FULLSCREEN in t["state"]
+            windows.append({"id": t["id"], "app_id": t["app_id"], "title": t["title"], "pid": 0,
+                            "workspace_id": f"{on}:{order.index(t['space']) + 1}" if t["space"] in order and on else None,
+                            # every window floats; one that covers the screen counts as tiled
+                            "is_floating": not full, "is_focused": self.ACTIVATED in t["state"], "is_urgent": False})
+        return {"workspaces": spaces, "windows": windows,
+                "outputsAsleep": bool(self.outputs) and any(not o["on"] for o in self.outputs.values())}
+
+    # ── requests ──
+    def top(self, win=None) -> tuple[int, dict]:
+        found = next(((o, t) for o, t in list(self.tops.items())
+                      if (str(t["id"]) == str(win) if win else self.ACTIVATED in t["state"])), None)
+        if not found:
+            raise WMError("that window is gone" if win else "no focused window")
+        return found
+
+    def activate(self, win):
+        obj, t = self.top(win)
+        if self.MINIMIZED in t["state"]:
+            self.send(obj, 3)
+        self.send(obj, 4, self.seat)
+
+    def toggle(self, win, state: int, on: int, off: int, *extra):
+        obj, t = self.top(win)
+        self.send(obj, off) if state in t["state"] else self.send(obj, on, *extra)
+
+    def show_space(self, index: int):
+        order = list(self.spaces)
+        if not 1 <= index <= len(order):
+            raise WMError(f"no workspace {index}")
+        self.send(order[index - 1], 1)
+        self.send(self.manager, 0)
+
+    def set_power(self, on: bool):
+        if not self.power:
+            raise WMError("this labwc can't switch displays off")
+        for o in list(self.outputs.values()):
+            self.send(o["power"], 0, int(on))
+
+
+def xml_el(name: str, body: str = "", /, **attrs) -> str:
+    from xml.sax.saxutils import quoteattr
+    clean = lambda v: re.sub(r"[\x00-\x1f\x7f]", " ", str(v))
+    head = name + "".join(f" {k}={quoteattr(clean(v))}" for k, v in attrs.items())
+    return f"<{head}>{body}</{name}>" if body else f"<{head} />"
+
+
+def block_write(path: Path, begin: str, end: str, body: str):
+    """Put `body` between two marker lines, after whatever else the file has."""
+    text = path.read_text() if path.is_file() else ""
+    block = f"{begin}\n{body.rstrip()}\n{end}\n"
+    old = re.search(re.escape(begin) + r"\n.*?" + re.escape(end) + r"\n?", text, re.S)
+    new = text[:old.start()] + block + text[old.end():] if old else text + ("\n" if text and not text.endswith("\n") else "") + block
+    if new != text:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(new)
+
+
+def labwc_act(action: str, **options) -> str:
+    return xml_el("action", name=action, **options)
+
+
+class Labwc(WlrRandr, WM):
+    name, label, portal = "labwc", "labwc", "wlr"
+    main = "rc.xml"
+    # labwc can't include one file in another: Flamenco's settings go between these lines
+    BEGIN = "<!-- flamenco.xml begin: managed by Flamenco Settings, regenerated on change -->"
+    END = "<!-- flamenco.xml end -->"
+    include = f"{BEGIN}\n{END}"
+    # Execute runs programs, not shell commands
+    direct_command = re.compile(r"[A-Za-z0-9 _@%+=:./-]+")
+    shell_actions = {f"power-{x}-monitors": f"flamenco wm action power-{x}-monitors" for x in ("off", "on")}
+    WORKSPACES = 9
+    ACTIONS = {
+        "close-window": labwc_act("Close"), "fullscreen-window": labwc_act("ToggleFullscreen"), "maximize-column": labwc_act("ToggleMaximize"),
+        "center-window": labwc_act("AutoPlace", policy="center"), "center-column": labwc_act("AutoPlace", policy="center"),
+        "focus-column-left": labwc_act("PreviousWindowImmediate"), "focus-column-right": labwc_act("NextWindowImmediate"),
+        **{f"move-{what}-{d}": labwc_act("SnapToEdge", direction=d, combine="yes")
+           for what, ways in (("column", ("left", "right")), ("window", ("up", "down"))) for d in ways},
+        "focus-workspace-up": labwc_act("GoToDesktop", to="left", wrap="no"), "focus-workspace-down": labwc_act("GoToDesktop", to="right", wrap="no"),
+        "focus-workspace-previous": labwc_act("GoToDesktop", to="last"), "quit": labwc_act("Exit"),
+        **{f"move-{what}-to-workspace-{d}": labwc_act("SendToDesktop", to=to, wrap="no")
+           for what in ("column", "window") for d, to in (("up", "left"), ("down", "right"))},
+        **{f"focus-monitor-{d}": labwc_act("FocusOutput", direction=d) for d in ("left", "right", "up", "down")},
+        **{f"move-{what}-to-monitor-{d}": labwc_act("MoveToOutput", direction=d)
+           for what in ("column", "window") for d in ("left", "right", "up", "down")},
+    }
+    live = None         # the shell's connection, while events are being watched
+
+    def __init__(self):
+        super().__init__()
+        self.file = self.dir / "flamenco.xml"
+
+    # ── files ──
+    def linked(self) -> bool:
+        try:
+            text = self.config.read_text()
+        except OSError:
+            return False
+        return -1 < text.find(self.BEGIN) < text.find(self.END)
+
+    def main_text(self, name: str) -> str:
+        return ('<?xml version="1.0"?>\n<labwc_config>\n'
+                f"<!-- labwc configuration for Flamenco Shell, written by `flamenco {name}-config`.\n"
+                "     Your own settings go outside the lines Flamenco manages. -->\n\n"
+                f"{self.include}\n\n</labwc_config>\n")
+
+    def text(self, st):
+        return "\n".join(['<?xml version="1.0"?>', "<labwc_config>", f"<!-- {MARKER}: managed by Flamenco Settings, regenerated on change."
+                          f" labwc doesn't read this copy: {self.main} has the same between its Flamenco lines. -->",
+                          *self.render(st), "</labwc_config>"]) + "\n"
+
+    def validate(self, path):
+        # labwc has no config check: at least never write XML it can't read
+        import xml.etree.ElementTree as ET
+        try:
+            ET.parse(path)
+        except ET.ParseError as e:
+            return str(e)
+        return ""
+
+    def embed(self, st):
+        block_write(self.config, self.BEGIN, self.END, "\n".join(self.render(st)))
+        env = self.dir / "environment.d/flamenco.env"
+        env.parent.mkdir(exist_ok=True)
+        env.write_text("\n".join([f"# {MARKER}: managed by Flamenco Settings, regenerated on change", *self.environment(st)]) + "\n")
+        marks = ("# flamenco begin: managed by Flamenco Settings", "# flamenco end")
+        block_write(self.dir / "autostart", *marks, "\n".join(self.autostart(st)))
+        block_write(self.dir / "themerc-override", *marks, "\n".join(self.theme(st)))
+
+    @staticmethod
+    def environment(st) -> list[str]:
+        kb, cur = st.get("input") or {}, st.get("cursor") or {}
+        # an empty layout is an error; the others are written out so that clearing one takes effect
+        env = {**wm_env(st), **{f"XKB_DEFAULT_{k.upper()}": kb.get(k) or {"layout": "us"}.get(k, "")
+                                for k in ("layout", "variant", "options", "model")}}
+        if cur.get("theme"):
+            env |= {"XCURSOR_THEME": cur["theme"], "XCURSOR_SIZE": int(cur.get("size", 24))}
+        # labwc expands $ and ~ in here
+        return [f"{k}={re.sub(r'[\x00-\x1f\x7f$~]', '', str(v)).strip()}" for k, v in env.items()]
+
+    def autostart(self, st) -> list[str]:
+        # (adaptive sync only when on: asking a display without it to switch it off fails too)
+        outputs = [{"name": n, **{k: v for k, v in o.items() if k != "vrr" or v}} for n, o in sorted((st.get("outputs") or {}).items())]
+        # labwc keeps no display settings. One call each: a display that isn't connected fails its own.
+        return [*[shlex.join(self.randr_command([o])) for o in sorted(outputs, key=lambda o: not o.get("enabled", True))],
+                "flamenco run &"]
+
+    def theme(self, st) -> list[str]:
+        w = self.windows(st)
+        ring = max(w["focusRingWidth"] if w["focusRing"] else 0, w["borderWidth"] if w["border"] else 0)
+        active, inactive = ((w["borderActiveColor"] or w["activeColor"], w["borderInactiveColor"] or w["inactiveColor"])
+                            if w["border"] else (w["activeColor"], w["inactiveColor"]))
+        return [f"border.width: {ring}", f"window.active.border.color: {active}", f"window.inactive.border.color: {inactive}"]
+
+    # ── the running compositor ──
+    @staticmethod
+    def signal(sig: str):
+        import signal
+        pid = os.environ.get("LABWC_PID", "")
+        if not pid.isdigit() or int(pid) < 2:
+            raise WMError("LABWC_PID isn't set in this environment")
+        try:
+            os.kill(int(pid), getattr(signal, sig))
+        except OSError as e:
+            raise WMError(f"couldn't reach labwc: {e}") from None
+
+    def reload(self):
+        try:
+            self.signal("SIGHUP")
+        except WMError:
+            pass
+
+    def quit(self, skip):
+        self.signal("SIGTERM")
+
+    def version(self):
+        return re.sub(r"(?i)^labwc\s*", "", first_line(["labwc", "--version"]))
+
+    def ask(self, run):
+        """run(session), on the shell's connection or one of its own."""
+        if self.live:
+            return run(self.live)
+        with LabwcSession() as s:
+            out = run(s)
+            s.roundtrip()
+            return out
+
+    def snapshot(self):
+        return self.ask(lambda s: s.model())
+
+    def watch(self, emit):
+        with LabwcSession() as s:
+            self.live = s
+            try:
+                while True:
+                    emit(s.model())
+                    s.follow()
+            finally:
+                self.live = None
+
+    def live_outputs(self):
+        focused = self.focused_output()
+        return {w["output"]: {"active": w["output"] == focused} for w in self.snapshot()["workspaces"]}
+
+    def focused_window_geometry(self):
+        raise WMError("labwc doesn't tell where windows are; capture a region instead")
+
+    def power(self, on):
+        self.ask(lambda s: s.set_power(on))
+
+    def known(self, win):
+        # window numbers belong to the shell's connection
+        if win and not self.live:
+            raise WMError("on labwc, only the running shell can address a window")
+
+    def focus_window(self, win):
+        self.known(win)
+        self.ask(lambda s: s.activate(win))
+
+    def focus_workspace(self, ident, output, idx):
+        self.ask(lambda s: s.show_space(int(ident.rpartition(":")[2])))
+
+    def run_native(self, name, pos, win):
+        self.known(win)
+        S = LabwcSession
+
+        def near(s, step):
+            order = list(s.spaces)
+            at = order.index(s.active_space()) + 1 + step
+            if 1 <= at <= len(order):
+                s.show_space(at)
+        run = {"close-window": lambda s: s.send(s.top(win)[0], 5),
+               "fullscreen-window": lambda s: s.toggle(win, S.FULLSCREEN, 8, 9, 0),
+               "maximize-column": lambda s: s.toggle(win, S.MAXIMIZED, 0, 1),
+               "focus-workspace-up": lambda s: near(s, -1), "focus-workspace-down": lambda s: near(s, 1)}.get(name)
+        if name == "focus-workspace" and pos:
+            run = lambda s: s.show_space(self.space(pos[0], self.state()))
+        if not run:
+            raise WMError(f"labwc only does {name!r} from a key binding")
+        self.ask(run)
+
+    def cannot(self, *_):
+        raise WMError("labwc has no way for other programs to move windows")
+
+    move_to_workspace = move_to_output = set_floating = move_by = center = cannot
+
+    # ── config ──
+    def names(self, st) -> list[str]:
+        named = [w["name"] for w in self.windows(st)["workspaces"]]
+        return named + [str(i) for i in range(len(named) + 1, self.WORKSPACES + 1)]
+
+    def space(self, ref: str, st: dict) -> int:
+        names = self.names(st)
+        if ref in names:
+            return names.index(ref) + 1
+        if ref.isdigit() and 1 <= int(ref) <= len(names):
+            return int(ref)
+        raise WMError(f"no workspace {ref!r}")
+
+    def native(self, name, pos, st):
+        if name in self.ACTIONS:
+            return self.ACTIONS[name]
+        if name in ("focus-workspace", "move-column-to-workspace", "move-window-to-workspace") and pos:
+            return labwc_act("GoToDesktop" if name == "focus-workspace" else "SendToDesktop", to=self.names(st)[self.space(pos[0], st) - 1])
+        if name in ("set-column-width", "set-window-height") and pos:
+            sign, amount, percent = wm_change(pos[0])
+            if sign:
+                return labwc_act("ResizeRelative", **{"right" if name == "set-column-width" else "bottom":
+                                                     f"{sign.replace('+', '')}{amount:g}{'%' if percent else ''}"})
+        return None
+
+    @staticmethod
+    def key(key: str) -> str:
+        *mods, k = key.split("+")
+        mods = [{"mod": "W", "super": "W", "alt": "A", "ctrl": "C", "control": "C", "shift": "S"}.get(m.lower(), m) for m in mods]
+        return "-".join([*mods, k.lower() if len(k) == 1 else HYPR_KEYS.get(k, k)])
+
+    def render(self, st):
+        w, b = self.windows(st), lambda v: "yes" if v else "no"
+        kb, p = st.get("input") or {}, st.get("pointer")
+        el = lambda name, value: xml_el(name, str(value))
+        from xml.sax.saxutils import escape
+        out = ["<core>", el("decoration", "server" if w["preferNoCsd"] else "client"), el("gap", w["gaps"]), "</core>",
+               "<theme>", el("cornerRadius", w["cornerRadius"]), el("dropShadows", b(w["shadows"])), "</theme>",
+               "<focus>", el("followMouse", b(w["focusFollowsMouse"])), "</focus>"]
+        if w["struts"]:
+            out.append(xml_el("margin", left=w["struts"], right=w["struts"], top=0, bottom=0))
+        out += ["<desktops>", el("popupTime", 0), "<names>", *[el("name", escape(n)) for n in self.names(st)], "</names>", "</desktops>"]
+        out += [f"<keyboard layoutScope=\"{'window' if kb.get('trackLayout') == 'window' else 'global'}\">",
+                el("numlock", "on" if kb.get("numlock", True) else "off"),
+                el("repeatDelay", int(kb.get("repeatDelay", 600))), el("repeatRate", int(kb.get("repeatRate", 25)))]
+        for bind in self.binds(st):
+            action = bind.get("native") or labwc_act("Execute", command=self.command(bind["exec"]))
+            more = {"allowWhenLocked": "yes"} if bind.get("locked") else {}
+            out.append(xml_el("keybind", action, key=self.key(bind["key"]), **more))
+        out += ["</keyboard>", "<mouse>", "<default />"]
+        if w["hideCursorAfter"]:
+            out += [el("hideCursor", "yes"), el("hideCursorDelay", w["hideCursorAfter"])]
+        wheel = self.wheel(st)
+        out.append('<context name="All">')
+        for way, action in (("W-Down", wheel and wheel[0]), ("W-Up", wheel and wheel[1]),
+                            ("W-C-Down", "move-column-to-workspace-down"), ("W-C-Up", "move-column-to-workspace-up")):
+            if action:
+                out.append(xml_el("mousebind", self.ACTIONS[action], direction=way, action="Scroll"))
+        out += ["</context>", '<context name="Frame">',
+                *[xml_el("mousebind", labwc_act(a), button=f"W-{k}", action="Drag") for k, a in (("Left", "Move"), ("Right", "Resize"))], "</context>", "</mouse>"]
+        if p is not None:
+            p, accel = pointer_norm(p), lambda v: "flat" if v == "flat" else "adaptive"
+            out += ["<libinput>", '<device category="non-touch">', el("naturalScroll", b(p["mouseNatural"])),
+                    el("leftHanded", b(p["mouseLeftHanded"])), el("pointerSpeed", f"{p['mouseSpeed']:g}"),
+                    el("accelProfile", accel(p["mouseAccel"])), el("scrollFactor", f"{p['mouseScroll']:g}"), "</device>",
+                    '<device category="touchpad">', el("naturalScroll", b(p["touchNatural"])), el("tap", b(p["tap"])),
+                    el("disableWhileTyping", b(p["dwt"])), el("pointerSpeed", f"{p['touchSpeed']:g}"),
+                    el("accelProfile", accel(p["touchAccel"])), el("scrollFactor", f"{p['touchScroll']:g}"),
+                    el("sendEventsMode", "disabledOnExternalMouse" if p["disableWithMouse"] else "yes"), "</device>", "</libinput>"]
+        rules = [r for r in (self.window_rule(r, st) for r in w["windowRules"]) if r]
+        return out + (["<windowRules>", *rules, "</windowRules>"] if rules else [])
+
+    def window_rule(self, r: dict, st: dict) -> str:
+        glob = lambda s: re.sub(r"([*?\[])", r"[\1]", s)
+        acts = []
+        if r["output"]:
+            acts.append(labwc_act("MoveToOutput", output=r["output"]))
+        if r["width"].isdigit() and r["height"].isdigit():
+            acts.append(labwc_act("ResizeTo", width=r["width"], height=r["height"]))
+        if r["maximized"]:
+            acts.append(labwc_act("Maximize"))
+        if r["fullscreen"]:
+            acts.append(labwc_act("ToggleFullscreen"))
+        if r["workspace"]:
+            try:
+                acts.append(labwc_act("SendToDesktop", to=self.names(st)[self.space(r["workspace"], st) - 1]))
+            except WMError:
+                pass
+        match = ({"identifier": glob(r["app"])} if r["app"] else {}) | ({"title": f"*{glob(r['title'])}*"} if r["title"] else {})
+        return xml_el("windowRule", "".join(acts), **match) if acts and match else ""
+
+
+WMS = {c.name: c for c in (Umbriel, Sway, Scroll, Mango, Labwc)}
 
 
 def wm_backend() -> WM | None:
@@ -13289,9 +13168,6 @@ def cmd_wm_config(name: str, args: list[str]) -> int:
     if "--print" in args:
         print("\n".join(wm.render(st)).lstrip("\n"))
         return 0
-    main = (f"# {wm.label} configuration for Flamenco Shell, written by `flamenco {name}-config`.\n"
-            f"# {wm.file.name} is generated by Flamenco Settings; your own settings go in this file.\n"
-            f"\n{wm.include}\n")
     try:
         wm.commit(st)
     except ValueError as e:
@@ -13303,7 +13179,8 @@ def cmd_wm_config(name: str, args: list[str]) -> int:
             backup = wm.config.with_name(f"{wm.config.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
             backup.write_text(wm.config.read_text())
             print(f"previous config saved as {backup}")
-        wm.config.write_text(main)
+        wm.config.write_text(wm.main_text(name))
+        wm.embed(st)
         print(f"wrote {wm.config}")
     print(f"wrote {wm.file}")
     print(f"terminal: {pick_terminal()}  (Super+T / Super+Return)")
@@ -13319,7 +13196,7 @@ def cmd_wm(args: list[str]) -> int:
     import time
     wm = wm_backend()
     if not wm:
-        die("`flamenco wm` is for Umbriel, Sway and Mango")
+        die("`flamenco wm` is for Umbriel, Sway, Scroll, Mango and labwc")
     sub, rest = (args[0], args[1:]) if args else ("", [])
     if sub == "action" and rest:
         try:
@@ -13330,6 +13207,8 @@ def cmd_wm(args: list[str]) -> int:
         return 0
     if sub != "events":
         die("usage: flamenco wm events [--stdin] | action ACTION [ARGS]")
+
+    end_with_parent()
 
     def actions():
         for line in sys.stdin:
@@ -13381,7 +13260,7 @@ def wm_virtual(wm: WM, sub: str, args: list[str]) -> int:
 
 
 def wm_display(wm: WM, args: list[str]) -> int:
-    """`flamenco display …` on Umbriel, Sway and Mango."""
+    """`flamenco display …` on the compositors `flamenco wm` is for."""
     sub = args[0] if args else "list"
     if sub == "virtual-support":
         print(json.dumps({"supported": wm.name == "umbriel", "compositor": wm.name}))
@@ -14108,8 +13987,8 @@ def doctor_checks() -> list[dict]:
     add("Core", "Quickshell", "Runs the shell", have("qs", "quickshell"), "quickshell", True)
     wm = wm_backend()
     if not session_socket():
-        add("Core", "Compositor", "Umbriel (recommended), niri, Hyprland, Sway or Mango",
-            have("umbriel", "niri", "Hyprland", "sway", "mango"), "umbriel", True)
+        add("Core", "Compositor", "Umbriel (recommended), niri, Hyprland, Sway, Scroll, Mango or labwc",
+            have("umbriel", "niri", "Hyprland", "sway", "scroll", "mango", "labwc"), "umbriel", True)
     elif not wm and compositor() == "niri":
         add("Core", "niri", "Compositor", have("niri"), "niri", True)
     add("Core", "Icon font", "Material Symbols (bundled)",
@@ -14132,10 +14011,10 @@ def doctor_checks() -> list[dict]:
         add("Session", "Compositor", wm.label, True, "", True)
         add("Session", "Flamenco settings file", f"{wm.config} loads {wm.file.name}, which starts the shell",
             wm.linked() and wm.file.is_file(), "", True, hint=f"run `flamenco {wm.name}-config`")
-        add("Session", "Compositor connection", f"{wm.label}'s socket answers", wm_answers(wm), "", True,
+        add("Session", "Compositor connection", f"{wm.label} answers", wm_answers(wm), "", True,
             hint=f"restart the shell from inside {wm.label}")
-        if wm.name == "mango":
-            add("Session", "wlr-randr", "Settings → Displays on Mango", have("wlr-randr"), "wlr-randr")
+        if isinstance(wm, WlrRandr):
+            add("Session", "wlr-randr", f"Settings → Displays on {wm.label}", have("wlr-randr"), "wlr-randr")
     cfg = NIRI_CONFIG.read_text() if NIRI_CONFIG.is_file() and compositor() == "niri" else ""
     if compositor() == "niri" and have("niri") and cfg:
         r = subprocess.run(["niri", "validate", "-c", str(NIRI_CONFIG)], capture_output=True, text=True)
@@ -14241,6 +14120,7 @@ def doctor_checks() -> list[dict]:
 
     # ── extras ──
     add("Extras", "Screen recording", "record the screen or an area (or gpu-screen-recorder)", have("wf-recorder", "gpu-screen-recorder"), "wf-recorder")
+    add("Extras", "Copy text from the screen", "flamenco screenshot text", have("tesseract") and have("grim") and have("slurp"), "tesseract tesseract-data-eng grim slurp")
     add("Extras", "slurp", "picking an area to record (and screenshots on Hyprland)", have("slurp"), "slurp")
     if compositor() == "hyprland":
         add("Extras", "hyprpicker", "the color picker on Hyprland", have("hyprpicker"), "hyprpicker")
@@ -14253,7 +14133,7 @@ def doctor_checks() -> list[dict]:
         hint="install paru or yay yourself: https://github.com/Morganamilo/paru#installation")
     add("Extras", "cava", "the audio visualizer in the bar", have("cava"), "cava")
     add("Extras", "Fingerprint reader", "enroll fingers and unlock with them", have("fprintd-list"), "fprintd")
-    add("Extras", "git", "installing plugins from a git address", have("git"), "git")
+    add("Extras", "git", "downloading color palettes in Get themes", have("git"), "git")
     add("Extras", "Login screen", "greetd, for Flamenco Greeter (Settings → Lock & Login)", have("greetd") or exists("/usr/bin/greetd"), "greetd")
     add("Extras", "CalDAV calendars", "vdirsyncer brings CalDAV calendars (Nextcloud, iCloud…) to a folder Flamenco reads", have("vdirsyncer"), "vdirsyncer")
     ddc = have("ddcutil")
@@ -15270,6 +15150,22 @@ def terminal_command(desktop_id: str) -> str:
     return exe
 
 
+def terminal_prefer(app: str) -> None:
+    """Puts a desktop entry first in xdg-terminals.list, which other apps go by."""
+    lst = XDG_CONFIG / "xdg-terminals.list"
+    old = [x.strip() for x in lst.read_text().splitlines()] if lst.is_file() else []
+    lst.parent.mkdir(parents=True, exist_ok=True)
+    lst.write_text("\n".join([app] + [x for x in old if x and x != app]) + "\n")
+
+
+def terminal_entry(command: str) -> str:
+    """The desktop entry of a terminal command (options aside), or ""."""
+    import shlex
+    exe = Path(shlex.split(command)[0]).name
+    ids = sorted(a["id"] for a in terminal_apps(desktop_apps()))
+    return next((i for want in (command, exe) for i in ids if terminal_command(i) == want), "")
+
+
 def terminal_rebind(command: str) -> list[str]:
     """Points the terminal keys (Mod+T / Mod+Return) of the compositor configs Flamenco
     wrote at `command`. Only the configs that exist are touched; gives back what changed."""
@@ -15340,6 +15236,9 @@ def terminal_set(command: str, settings_too: bool = True) -> list[str]:
         if isinstance(data, dict):
             data.setdefault("general", {})["terminal"] = command
             settings.write_text(json.dumps(data, indent=4))
+    entry = terminal_entry(command)
+    if entry:
+        terminal_prefer(entry)
     return terminal_rebind(command)
 
 
@@ -15361,10 +15260,7 @@ def cmd_terminal(args: list[str]) -> int:
 
 def defaults_set(cid: str, app: str, settings_too: bool = True) -> None:
     if cid == "terminal":
-        lst = XDG_CONFIG / "xdg-terminals.list"
-        old = [x.strip() for x in lst.read_text().splitlines()] if lst.is_file() else []
-        lst.parent.mkdir(parents=True, exist_ok=True)
-        lst.write_text("\n".join([app] + [x for x in old if x and x != app]) + "\n")
+        terminal_prefer(app)
         for f in terminal_rebind(terminal_command(app)):
             print(f"terminal keys (Mod+T / Mod+Return) updated in {f}")
         settings = CONFIG_DIR / "settings.json"
@@ -16166,11 +16062,57 @@ def hypr_screenshot(mode: str, s: dict) -> int:
     return 0
 
 
+# tesseract's names for the languages people are likely to have it for
+OCR_LANGS = {"ar": "ara", "cs": "ces", "da": "dan", "de": "deu", "el": "ell", "en": "eng", "es": "spa", "fi": "fin", "fr": "fra",
+             "he": "heb", "hu": "hun", "it": "ita", "ja": "jpn", "ko": "kor", "nb": "nor", "nl": "nld", "pl": "pol", "pt": "por",
+             "ro": "ron", "ru": "rus", "sv": "swe", "tr": "tur", "uk": "ukr", "zh": "chi_sim"}
+
+
+def screenshot_text() -> int:
+    """Read the words in an area of the screen: copied to the clipboard (and printed)."""
+    def say(title, body=""):
+        if shutil.which("notify-send"):
+            subprocess.Popen(["notify-send", "-a", "Screenshot", "-i", "edit-copy", title, body])
+    missing = [p for p in ("grim", "slurp", "tesseract", "wl-copy") if not shutil.which(p)]
+    if missing:
+        say("Can't read text yet", "Install " + ", ".join(missing).replace("wl-copy", "wl-clipboard"))
+        die("copying text needs " + ", ".join(missing))
+    area = subprocess.run(["slurp"], capture_output=True, text=True)
+    if area.returncode != 0:
+        return 1                    # cancelled
+    # twice the size: screen text is small for tesseract
+    shot = subprocess.run(["grim", "-s", "2", "-g", area.stdout.strip(), "-t", "png", "-"], capture_output=True)
+    if shot.returncode != 0:
+        say("Couldn't capture that area")
+        return 1
+    have = run_out(["tesseract", "--list-langs"]).split("\n")[1:]
+    want = [OCR_LANGS.get((os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "en")[:2], "eng"), "eng"]
+    langs = [x for i, x in enumerate(want) if x in have and x not in want[:i]] or [x for x in have if x and x != "osd"][:1]
+    if not langs:
+        say("Can't read text yet", "Install a language for tesseract, like tesseract-data-eng")
+        die("tesseract has no languages installed (tesseract-data-eng)")
+    text = ""
+    for layout in ("3", "6"):       # a page of text, else one block (a short line)
+        r = subprocess.run(["tesseract", "stdin", "stdout", "-l", "+".join(langs), "--psm", layout], input=shot.stdout, capture_output=True)
+        text = r.stdout.decode(errors="replace").replace("\f", "").strip()
+        if text:
+            break
+    if not text:
+        say("No text found there")
+        return 1
+    subprocess.run(["wl-copy"], input=text.encode())
+    print(text)
+    say("Text copied", text if len(text) <= 200 else text[:200] + "…")
+    return 0
+
+
 def cmd_screenshot(args: list[str]) -> int:
     import time
     mode = args[0] if args and not args[0].startswith("-") else "region"
+    if mode == "text":
+        return screenshot_text()
     if mode not in ("region", "screen", "window"):
-        die("usage: flamenco screenshot [region|screen|window] [--delay N] [--no-save] [--pointer|--no-pointer]")
+        die("usage: flamenco screenshot [region|screen|window|text] [--delay N] [--no-save] [--pointer|--no-pointer]")
     s = shot_settings()
     if "--delay" in args and args.index("--delay") + 1 < len(args):
         s["delay"] = max(0, min(30, int(args[args.index("--delay") + 1])))
@@ -16204,6 +16146,9 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 0
     cmd, rest = argv[0], argv[1:]
+    # the shell's own allocator setting, not for what gets started from here
+    if os.environ.get("MALLOC_CONF") == SHELL_MALLOC:
+        del os.environ["MALLOC_CONF"]
 
     if cmd in ("-v", "--version", "version"):
         print(f"flamenco {VERSION}")
@@ -16292,7 +16237,7 @@ def main(argv: list[str]) -> int:
         return cmd_hyprland_config(rest)
     if cmd == "wm":
         return cmd_wm(rest)
-    if cmd in ("umbriel-config", "sway-config", "mango-config"):
+    if cmd.endswith("-config") and cmd.removesuffix("-config") in WMS:
         return cmd_wm_config(cmd.removesuffix("-config"), rest)
     if cmd == "keyring":
         return cmd_keyring(rest)

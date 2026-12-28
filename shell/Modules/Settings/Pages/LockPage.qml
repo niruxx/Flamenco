@@ -92,6 +92,7 @@ CompactPage {
 
         TextRow {
             visible: page.l.backend === "command"
+            advanced: true
             title: I18n.tr("Lock command")
             subtitle: I18n.tr("Runs instead of the built-in lock, e.g. hyprlock or swaylock -f")
             icon: "terminal"
@@ -136,7 +137,7 @@ CompactPage {
         ChoiceRow {
             visible: Niri.isNiri
             title: I18n.tr("Logging out")
-            subtitle: sess.c.logout === "niri" ? "niri asks \"Exit niri?\" itself, with no goodbye screen first" : I18n.tr("Flamenco logs out right away (after the goodbye screen and the power menu's hold)")
+            subtitle: sess.c.logout === "niri" ? I18n.tr("niri asks \"Exit niri?\" itself, with no goodbye screen first") : I18n.tr("Flamenco logs out right away (after the goodbye screen and the power menu's hold)")
             icon: "exit_to_app"
             target: sess.c
             key: "logout"
@@ -150,8 +151,8 @@ CompactPage {
             target: sess.c
             key: "slideIn"
         }
-        SliderRow { visible: sess.c.slideIn; title: I18n.tr("Slide speed"); subtitle: I18n.tr("How long each one takes"); icon: "speed"; target: sess.c; key: "slideDuration"; from: 200; to: 2500; stepSize: 50; suffix: " ms" }
-        SliderRow { visible: sess.c.slideIn; title: I18n.tr("Gap between them"); subtitle: I18n.tr("0 slides them all at once"); icon: "timer"; target: sess.c; key: "slideStagger"; from: 0; to: 800; stepSize: 20; suffix: " ms" }
+        SliderRow { advanced: true; visible: sess.c.slideIn; title: I18n.tr("Slide speed"); subtitle: I18n.tr("How long each one takes"); icon: "speed"; target: sess.c; key: "slideDuration"; from: 200; to: 2500; stepSize: 50; suffix: " ms" }
+        SliderRow { advanced: true; visible: sess.c.slideIn; title: I18n.tr("Gap between them"); subtitle: I18n.tr("0 slides them all at once"); icon: "timer"; target: sess.c; key: "slideStagger"; from: 0; to: 800; stepSize: 20; suffix: " ms" }
         SettingRow {
             title: I18n.tr("Preview")
             subtitle: I18n.tr("Plays it without logging out")
@@ -168,7 +169,7 @@ CompactPage {
                     }
                 }
                 FButton { text: I18n.tr("Welcome"); icon: "login"; variant: "tonal"; onClicked: SessionFx.playIntro(true) }
-                FButton { text: I18n.tr("Goodbye"); icon: "logout"; variant: "tonal"; onClicked: SessionFx.playOutro("Logging out…", null, true) }
+                FButton { text: I18n.tr("Goodbye"); icon: "logout"; variant: "tonal"; onClicked: SessionFx.playOutro(I18n.tr("Logging out…"), null, true) }
             }
         }
     }

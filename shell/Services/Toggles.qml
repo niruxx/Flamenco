@@ -45,12 +45,12 @@ Singleton {
     // for the tile and page: what happens next
     readonly property string status: {
         if (schedule === "sun" && !sunKnown)
-            return nightLight ? temperature + "K" : "Waiting for sunset times";
+            return nightLight ? temperature + "K" : I18n.tr("Waiting for sunset times");
         if (!scheduled)
-            return nightLight ? temperature + "K" : "Off";
+            return nightLight ? temperature + "K" : I18n.tr("Off");
         if (override !== null)
-            return (override ? "On" : "Off") + " until " + fmt(inWindow ? offMin : onMin);
-        return inWindow ? "On until " + fmt(offMin) : "From " + fmt(onMin);
+            return (override ? I18n.tr("On") : I18n.tr("Off")) + I18n.tr(" until ") + fmt(inWindow ? offMin : onMin);
+        return inWindow ? I18n.tr("On until ") + fmt(offMin) : I18n.tr("From ") + fmt(onMin);
     }
 
     function setNightLight(on) {
@@ -70,7 +70,8 @@ Singleton {
     }
     Timer {
         interval: 30000
-        running: true
+        running: root.scheduled
+        triggeredOnStart: true
         repeat: true
         onTriggered: root.tick()
     }

@@ -23,7 +23,6 @@ Singleton {
     readonly property var self: users.find(u => u.me) ?? null
     readonly property string fullName: (self?.fullName ?? "") || me
     readonly property var others: users.filter(u => !u.me)
-    readonly property bool busy: terminal.running || direct.running
 
     function refresh() {
         if (!lister.running)
@@ -78,9 +77,6 @@ Singleton {
         error = "";
         terminal.command = Paths.term(["env", "FLAMENCO_PAUSE=1", Paths.bin, "users"].concat(args));
         terminal.running = true;
-    }
-    function setNameOf(user, full) {
-        inTerminal(["name", full, user]);
     }
     function changePassword(user) {
         inTerminal(user && user !== me ? ["password", user] : ["password"]);

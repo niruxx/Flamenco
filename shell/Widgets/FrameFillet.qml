@@ -6,15 +6,16 @@ Canvas {
     id: f
     required property var host
     property bool first: true      // left (or top, on a side bar) of the card
-    readonly property int r: f.host.fillet
-    readonly property string edge: f.host.edge
+    property int r: f.host.fillet
+    property string edge: f.host.edge
+    property bool alongTop: f.host.alongTop
     readonly property color fill: host.color
     width: r
     height: r
-    x: f.host.alongTop ? (first ? -r : f.host.width) : (edge === "left" ? 0 : f.host.width - r)
-    y: f.host.alongTop ? (edge === "top" ? 0 : f.host.height - r) : (first ? -r : f.host.height)
+    x: f.alongTop ? (first ? -r : f.host.width) : (edge === "left" ? 0 : f.host.width - r)
+    y: f.alongTop ? (edge === "top" ? 0 : f.host.height - r) : (first ? -r : f.host.height)
     // the cut-out circle's center: the corner of this square away from the bar and the card
-    readonly property point hole: f.host.alongTop
+    readonly property point hole: f.alongTop
         ? Qt.point(first ? 0 : r, edge === "top" ? r : 0)
         : Qt.point(edge === "left" ? r : 0, first ? 0 : r)
     onFillChanged: requestPaint()

@@ -64,7 +64,7 @@ LoginWidgetCard {
                     anchors.verticalCenter: parent.verticalCenter
                     x: 14
                     visible: cityInput.text === ""
-                    text: "City"
+                    text: I18n.tr("City")
                     dim: true
                 }
             }
@@ -117,7 +117,7 @@ LoginWidgetCard {
                     spacing: 2
                     FText {
                         Layout.alignment: Qt.AlignHCenter
-                        text: Qt.formatDate(new Date(modelData.date), "ddd")
+                        text: I18n.locale.toString(new Date(modelData.date), "ddd")
                         dim: true
                         font.pixelSize: Theme.fsSm
                     }
@@ -142,7 +142,7 @@ LoginWidgetCard {
                 color: Theme.textDim
             }
             FText {
-                text: root.city === "" ? (root.editing ? "Type a city above" : "No city set") : "Weather unavailable"
+                text: root.city === "" ? (root.editing ? I18n.tr("Type a city above") : I18n.tr("No city set")) : I18n.tr("Weather unavailable")
                 dim: true
             }
         }

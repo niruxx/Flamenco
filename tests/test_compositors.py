@@ -1,4 +1,4 @@
-"""Umbriel, Sway and Mango: generated configs, and the adapters against stand-in sockets."""
+"""Umbriel, Sway, Scroll, Mango and labwc: generated configs, and the adapters against stand-in sockets."""
 import importlib.machinery
 import importlib.util
 import json
@@ -20,7 +20,8 @@ spec = importlib.util.spec_from_loader(loader.name, loader)
 flamenco = importlib.util.module_from_spec(spec)
 loader.exec_module(flamenco)
 
-SOCKETS = {"umbriel": "UMBRIEL_SOCKET", "sway": "SWAYSOCK", "mango": "MANGO_INSTANCE_SIGNATURE"}
+SOCKETS = {"umbriel": "UMBRIEL_SOCKET", "sway": "SWAYSOCK", "mango": "MANGO_INSTANCE_SIGNATURE",
+           "scroll": "SCROLLSOCK", "labwc": "WAYLAND_DISPLAY"}
 CLEAN = {k: v for k, v in os.environ.items() if k not in (*flamenco.COMPOSITOR_ENV.values(), "XDG_CURRENT_DESKTOP")}
 MODE = {"w": 2560, "h": 1440, "r": 143998, "preferred": True}
 OUTPUT = {"name": "DP-1", "enabled": True, "mode": MODE, "scale": 1.25, "transform": "90", "x": 0, "y": 0, "vrr": True}
@@ -59,6 +60,8 @@ class Case(unittest.TestCase):
         self.tmp = Path(temp.name)
         self.enterContext(patch.object(flamenco, "XDG_CONFIG", self.tmp))
         self.enterContext(patch.object(flamenco, "CONFIG_DIR", self.tmp / "flamenco"))
+        for name in ("NIRI_CONFIG", "HYPR_CONFIG", "HYPR_LUA"):     # never the ones in use
+            self.enterContext(patch.object(flamenco, name, self.tmp / name))
         self.enterContext(patch.object(flamenco, "pick_terminal", return_value="foot"))
 
     def session(self, name, serve=None):
@@ -91,7 +94,8 @@ class DetectionTests(unittest.TestCase):
         # nested: the outer session's variable is still there
         self.assertEqual(self.detect(NIRI_SOCKET="x", UMBRIEL_SOCKET="x", XDG_CURRENT_DESKTOP="umbriel"), "umbriel")
         self.assertEqual(self.detect(SWAYSOCK="x", NIRI_SOCKET="x", XDG_CURRENT_DESKTOP="niri"), "niri")
-        self.assertEqual(self.detect(SWAYSOCK="x", XDG_CURRENT_DESKTOP="scroll"), "sway")
+        self.assertEqual(self.detect(SWAYSOCK="x", SCROLLSOCK="x"), "scroll")      # it sets both
+        self.assertEqual(self.detect(LABWC_PID="9", NIRI_SOCKET="x", XDG_CURRENT_DESKTOP="labwc:wlroots"), "labwc")
 
     def test_shell_uses_the_same_variables(self):
         qml = (ROOT / "shell/Services/Niri.qml").read_text()
@@ -136,6 +140,42 @@ class ConfigTests(Case):
         script = next(l for l in text.splitlines() if "Mod4+t " in l).split()[-1]
         self.assertEqual(Path(script).read_text(), '#!/bin/sh\nnotify-send "a, b; $HOME"\n')
 
+    def test_scroll(self):
+        text = self.fill(self.configured("scroll"))
+        for line in ("bindsym Mod4+bracketleft move left nomode", "bindsym Mod4+r cycle_size h next", "bindsym Mod4+c align center",
+                     "bindsym --no-repeat Mod4+o scale_workspaces toggle", "default_decoration border_radius 12 shadow true",
+                     "exec scrollmsg focus output \"DP-1\""):
+            self.assertIn(line, text.splitlines())
+        self.assertNotIn("layout toggle", text)         # Sway's; Scroll has no such command
+
+    def test_labwc(self):
+        import xml.etree.ElementTree as ET
+        wm = self.session("labwc")
+        wm.dir.mkdir()
+        (wm.dir / "autostart").write_text("mine\n")
+        self.enterContext(patch.object(flamenco.Labwc, "reload"))
+        with patch("builtins.print"):
+            flamenco.cmd_wm_config("labwc", [])
+        wm.config.write_text(wm.config.read_text().replace("<labwc_config>", "<labwc_config>\n<!-- my own -->", 1))
+        self.fill(wm)
+        self.fill(wm)
+        text = wm.config.read_text()
+        self.assertIn("<!-- my own -->", text)
+        self.assertEqual(text.count(wm.BEGIN), 1)
+        root = ET.fromstring(text)
+        self.assertEqual(root.findtext("core/gap"), "7")
+        self.assertEqual([n.text for n in root.findall("desktops/names/name")][:3], ["web", "2", "3"])
+        binds = {k.get("key"): k.find("action").attrib for k in root.findall("keyboard/keybind")}
+        self.assertEqual(binds["W-1"], {"name": "GoToDesktop", "to": "web"})
+        self.assertEqual(binds["W-minus"], {"name": "ResizeRelative", "right": "-10%"})
+        self.assertNotIn("W-q", binds)
+        self.assertTrue(binds["W-t"]["command"].endswith(".sh"))
+        autostart = (wm.dir / "autostart").read_text()
+        self.assertTrue(autostart.startswith("mine\n"))
+        self.assertIn("wlr-randr --output DP-1 --on --mode 2560x1440@143.998Hz --pos 0,0 --scale 1.25 --transform 90", autostart)
+        self.assertEqual(autostart.count("flamenco run"), 1)
+        self.assertIn("XKB_DEFAULT_LAYOUT=us\n", (wm.dir / "environment.d/flamenco.env").read_text())
+
     def test_mango(self):
         wm = self.configured("mango")
         lines = self.fill(wm).splitlines()
@@ -176,6 +216,22 @@ class ConfigTests(Case):
         wm = self.configured("mango")
         self.assertIn(str(wm.file), flamenco.terminal_rebind("kitty"))
         self.assertIn("bind=SUPER,T,spawn_shell,kitty", wm.file.read_text())
+
+    def test_terminal_set_changes_keys_and_default_app(self):
+        wm = self.configured("mango")
+        apps = Path(self.tmp) / "data/applications"
+        apps.mkdir(parents=True)
+        for name in ("vesper", "other"):
+            (apps / f"{name}.desktop").write_text(
+                f"[Desktop Entry]\nType=Application\nName={name}\nExec={name}\nCategories=System;TerminalEmulator;\n")
+        lst = Path(self.tmp) / "xdg-terminals.list"
+        lst.write_text("other.desktop\n")
+        with patch.object(flamenco, "data_dirs", return_value=[apps.parent]), \
+                patch.object(flamenco, "XDG_CONFIG", lst.parent), \
+                patch.object(flamenco.shutil, "which", return_value="/usr/bin/vesper"):
+            flamenco.terminal_set("vesper --working-directory /tmp", settings_too=False)
+        self.assertEqual(lst.read_text(), "vesper.desktop\nother.desktop\n")
+        self.assertIn("bind=SUPER,T,spawn_shell,vesper --working-directory /tmp", wm.file.read_text())
 
 
 class SeedTests(Case):
@@ -327,7 +383,7 @@ class SwayTests(Case):
             if kind == 0:
                 self.sent.append(body)
             send(kind, {0: [{"success": "bad" not in body, "error": "no"}], 1: self.WS, 2: {"success": True}, 3: self.OUT, 4: self.TREE,
-                        100: [{"type": "keyboard", "xkb_layout_names": ["English", "German"], "xkb_active_layout_index": 1}]}[kind])
+                        120: getattr(self, "OVERVIEW", {}), 100: [{"type": "keyboard", "xkb_layout_names": ["English", "German"], "xkb_active_layout_index": 1}]}[kind])
             if kind == 2:
                 send(0x80000003, {"change": "title"})
 
@@ -366,6 +422,109 @@ class SwayTests(Case):
         self.assertEqual((out["transform"], out["current"]["r"], out["focused"]), ("270", 60000, True))
         self.wm.apply_outputs([{"name": "DP-1", "enabled": True, "transform": "270"}])
         self.assertEqual(self.sent[-1], 'output "DP-1" enable transform 90')
+
+
+class ScrollTests(SwayTests):
+    """Scroll speaks Sway's protocol, plus its own messages and column commands."""
+    OVERVIEW = {"scroller": {"overview": True}}
+
+    def session(self, name, serve=None):
+        return super().session("scroll", serve)
+
+    def test_state(self):
+        self.assertEqual(self.wm.extra_state(), {"overviewOpen": True})
+        self.assertEqual(len(self.wm.snapshot()["windows"]), 3)
+
+    def test_actions(self):
+        self.wm.perform(["toggle-overview"])
+        self.wm.perform(["set-window-width", "--id", "4", "50%"])
+        self.wm.perform(["set-window-width", "--id", "4", "+5%"])
+        self.wm.perform(["consume-or-expel-window-left"])
+        self.assertEqual(self.sent, ["scale_workspaces toggle", "[con_id=4] set_size h 0.5",
+                                     "[con_id=4] resize grow width 5 ppt", "move left nomode"])
+
+
+class LabwcTests(Case):
+    """A stand-in for the few Wayland objects labwc's adapter uses."""
+    TOP, SPACES = 0xff000000, (0xff000001, 0xff000002)
+
+    def setUp(self):
+        super().setUp()
+        self.got = []
+        self.wm = self.session("labwc", self.serve)
+        os.environ.update(WAYLAND_DISPLAY="s", XDG_RUNTIME_DIR=str(self.tmp))
+
+    def serve(self, conn):
+        u = lambda *n: struct.pack(f"={len(n)}I", *n)
+        text = lambda s: u(len(s) + 1) + s.encode() + b"\0" * (4 - len(s) % 4)
+        send = lambda obj, op, body=b"": conn.sendall(u(obj, (len(body) + 8) << 16 | op) + body)
+        names, bound = ["wl_output", "wl_seat", "zwlr_foreign_toplevel_manager_v1", "ext_workspace_manager_v1"], {}
+
+        def space(active):
+            for i, obj in enumerate(self.SPACES):
+                send(obj, 3, u(int(i == active)))
+            send(bound["ext_workspace_manager_v1"], 2)
+        while len(head := conn.recv(8, socket.MSG_WAITALL)) == 8:
+            obj, word = struct.unpack("=II", head)
+            op, size = word & 0xffff, (word >> 16) - 8
+            body = conn.recv(size, socket.MSG_WAITALL) if size else b""
+            if (obj, op) == (1, 1):
+                registry = struct.unpack("=I", body)[0]
+                for i, n in enumerate(names):
+                    send(registry, 0, u(i) + text(n) + u(4))
+            elif (obj, op) == (1, 0):
+                send(struct.unpack("=I", body)[0], 0, u(0))
+            elif bound.get("registry", 2) == obj:
+                name, new = names[struct.unpack("=I", body[:4])[0]], struct.unpack("=I", body[-4:])[0]
+                bound[name] = new
+                if name == "wl_output":
+                    send(new, 4, text("DP-1"))
+                elif name.startswith("zwlr"):
+                    send(new, 0, u(self.TOP))
+                    send(self.TOP, 0, text("title"))
+                    send(self.TOP, 1, text("foot"))
+                    send(self.TOP, 2, u(bound["wl_output"]))
+                    send(self.TOP, 4, u(4, 2))
+                    send(self.TOP, 5)
+                elif name.startswith("ext"):
+                    for s, n in zip(self.SPACES, ("web", "2")):
+                        send(new, 1, u(s))
+                        send(s, 1, text(n))
+                    space(0)
+            else:
+                self.got.append((obj, op))
+                if obj == self.SPACES[1] and op == 1:       # shown: the window left behind loses focus
+                    space(1)
+                    send(self.TOP, 4, u(0))
+                    send(self.TOP, 5)
+
+    def test_state_and_actions(self):
+        class Stop(Exception):
+            pass
+        seen = []
+
+        def emit(p):
+            seen.append(p)
+            if len(seen) == 1:
+                self.wm.perform(["focus-window", "--id", "1"])
+                self.wm.perform(["close-window", "--id", "1"])
+                self.wm.perform(["focus-workspace", "--workspace-id", "DP-1:2", "--output", "DP-1", "2"])
+            else:
+                raise Stop
+        with self.assertRaises(Stop):
+            self.wm.watch(emit)
+        self.assertEqual([(w["id"], w["name"], w["is_focused"]) for w in seen[0]["workspaces"]], [("DP-1:1", "web", True), ("DP-1:2", "", False)])
+        self.assertEqual([(w["id"], w["app_id"], w["title"], w["workspace_id"], w["is_focused"]) for w in seen[0]["windows"]],
+                         [(1, "foot", "title", "DP-1:1", True)])
+        # the window stays on the workspace it was focused on
+        self.assertEqual([(w["workspace_id"], w["is_focused"]) for w in seen[1]["windows"]], [("DP-1:1", False)])
+        self.assertTrue(seen[1]["workspaces"][1]["is_focused"])
+        self.assertEqual(self.got[:3], [(self.TOP, 4), (self.TOP, 5), (self.SPACES[1], 1)])
+
+    def test_what_labwc_cannot_do_says_so(self):
+        for action in (["move-window-to-monitor", "--id", "1", "DP-1"], ["focus-window", "--id", "1"], ["toggle-overview"]):
+            with self.subTest(action), self.assertRaisesRegex(flamenco.WMError, "labwc"):
+                self.wm.perform(action)
 
 
 class MangoTests(Case):

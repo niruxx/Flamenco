@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -31,6 +32,18 @@ class InstallTests(unittest.TestCase):
                                 text=True, stdout=subprocess.PIPE)
         self.assertIn("staged template marker", result.stdout)
         self.assertFalse((self.home / ".config/niri/config.kdl").exists())
+
+    def test_cli_runs_from_its_compiled_copy(self):
+        share = self.prefix / "share/flamenco-shell"
+        self.assertTrue(list((share / "__pycache__").glob("flamenco_cli.*.pyc")))
+        code = ("import sys, runpy; sys.argv = ['flamenco', '--version']\n"
+                "try: runpy.run_path(%r, run_name='__main__')\n"
+                "except SystemExit as e: assert not e.code\n"
+                "cli = sys.modules['flamenco_cli']\n"
+                "print(cli.self_path(), cli.__cached__)") % str(self.prefix / "bin/flamenco")
+        out = subprocess.run([sys.executable, "-c", code], cwd=self.home, env=self.env, check=True,
+                             text=True, stdout=subprocess.PIPE).stdout
+        self.assertIn(f"{share.resolve()}/flamenco {share.resolve()}/__pycache__", out)
 
     def test_reinstall_and_uninstall_preserve_unrelated_files(self):
         other = self.prefix / "share/applications/other.desktop"

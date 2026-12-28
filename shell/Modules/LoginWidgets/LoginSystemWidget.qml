@@ -51,12 +51,12 @@ LoginWidgetCard {
     ColumnLayout {
         spacing: Theme.sp2
         FText {
-            text: hostname.text().trim() || "This computer"
+            text: hostname.text().trim() || I18n.tr("This computer")
             font.pixelSize: Theme.fsLg
             font.weight: Font.Bold
         }
-        Row_ { icon: "deployed_code"; label: "System"; value: root.os }
-        Row_ { icon: "memory"; label: "Kernel"; value: root.kernel }
-        Row_ { icon: "timer"; label: "Up"; value: root.uptimeText }
+        Row_ { icon: "deployed_code"; label: I18n.tr("System"); value: root.os }
+        Row_ { icon: "memory"; label: I18n.tr("Kernel"); value: root.kernel }
+        Row_ { icon: "timer"; label: I18n.tr("Up"); value: root.uptimeText }
     }
 }

@@ -20,7 +20,6 @@ Singleton {
         const two = n => (n < 10 ? "0" : "") + n;
         return (h ? h + ":" + two(m) : m) + ":" + two(s);
     }
-    readonly property bool available: true
 
     function start(mode, output) {
         Quickshell.execDetached([Paths.bin, "record", "start", mode || "screen"].concat(output ? [output] : []));

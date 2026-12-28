@@ -23,7 +23,7 @@ Item {
 
     // a few drifting sparks
     Repeater {
-        model: Theme.speed > 0 ? 14 : 0
+        model: Theme.ambientMotion ? 14 : 0
         Rectangle {
             required property int index
             readonly property real seed: (index * 37 % 100) / 100

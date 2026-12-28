@@ -62,7 +62,8 @@ Item {
         id: content
         anchors.centerIn: parent
         sourceComponent: ({ clock: clockC, weather: weatherC, system: systemC, media: mediaC, calendar: calendarC, note: noteC,
-                events: eventsC, greeting: greetingC, photo: photoC, battery: batteryC, network: networkC, apps: appsC, visualizer: visualizerC })[body.spec.type] ?? unknownC
+                events: eventsC, greeting: greetingC, photo: photoC, battery: batteryC, network: networkC, apps: appsC, visualizer: visualizerC,
+                digital: digitalC, now: nowC, graph: graphC, player: playerC, timer: timerC })[body.spec.type] ?? unknownC
         onLoaded: {
             item.k = Qt.binding(() => body.k);
             item.spec = Qt.binding(() => body.spec);
@@ -92,6 +93,11 @@ Item {
     Component { id: networkC; NetworkWidget {} }
     Component { id: appsC; AppsWidget {} }
     Component { id: visualizerC; VisualizerWidget {} }
+    Component { id: digitalC; DigitalWidget {} }
+    Component { id: nowC; NowWidget {} }
+    Component { id: graphC; GraphWidget {} }
+    Component { id: playerC; PlayerWidget {} }
+    Component { id: timerC; TimerWidget {} }
     Component {
         id: unknownC
         FText {

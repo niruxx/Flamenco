@@ -21,7 +21,10 @@ Scope {
     readonly property color tone: Theme.barBg
     // the bar's edge: it draws that side itself while it holds its space
     readonly property string barEdge: Theme.barPos
-    readonly property bool barHolds: Settings.data.bar.position !== "free" && ((Settings.data.bar.hide || "never") === "never" && !Panels.barHidden || Settings.data.bar.hideKeepSpace)
+    readonly property bool barHolds: Panels.barHolds
+    // panels grow out of the sides with notches: on a fractional scale, a pixel more keeps
+    // the seam between their window and this one shut
+    readonly property int bleed: Theme.barNotch && tone.a === 1 && w > 0 ? 1 : 0
     readonly property int barThick: Theme.barHeight + Theme.barMargin
 
     // grows in after login (with the bar), and when turned on
@@ -68,7 +71,16 @@ Scope {
             readonly property real fr: root.r * root.g
             // where the desktop starts on each side
             function inset(edge) {
-                return edge === root.barEdge && root.barHolds ? root.barThick : fw;
+                if (edge !== root.barEdge || !root.barHolds)
+                    return fw + root.bleed * root.g;
+                // notches: the bar draws the band along its edge, with its tabs on it
+                return Theme.barNotch ? fw : root.barThick;
+            }
+            // a desktop corner: further in where a notch fills that corner of the screen
+            readonly property var notches: Theme.barNotch && root.barHolds ? Panels.notches[modelData.name] ?? [] : []
+            function cornerInset(edge, other) {
+                const first = other === "left" || other === "top";
+                return edge === root.barEdge && notches.some(n => first ? n.atStart : n.atEnd) ? root.barThick : inset(edge);
             }
             readonly property real iT: inset("top")
             readonly property real iB: inset("bottom")
@@ -100,10 +112,10 @@ Scope {
             Rectangle { visible: !(root.barEdge === "right" && root.barHolds); x: win.width - win.iR; y: win.sideTop; width: win.iR; height: win.sideHeight; color: root.tone }
 
             // the rounded corners of the desktop, inside the frame
-            Corner { c: root.tone; size: win.fr; x: win.iL; y: win.iT; rotation: 0 }
-            Corner { c: root.tone; size: win.fr; x: win.width - win.iR - width; y: win.iT; rotation: 90 }
-            Corner { c: root.tone; size: win.fr; x: win.width - win.iR - width; y: win.height - win.iB - height; rotation: 180 }
-            Corner { c: root.tone; size: win.fr; x: win.iL; y: win.height - win.iB - height; rotation: 270 }
+            Corner { c: root.tone; size: win.fr; x: win.cornerInset("left", "top"); y: win.cornerInset("top", "left"); rotation: 0 }
+            Corner { c: root.tone; size: win.fr; x: win.width - win.cornerInset("right", "top") - width; y: win.cornerInset("top", "right"); rotation: 90 }
+            Corner { c: root.tone; size: win.fr; x: win.width - win.cornerInset("right", "bottom") - width; y: win.height - win.cornerInset("bottom", "right") - height; rotation: 180 }
+            Corner { c: root.tone; size: win.fr; x: win.cornerInset("left", "bottom"); y: win.height - win.cornerInset("bottom", "left") - height; rotation: 270 }
         }
     }
 

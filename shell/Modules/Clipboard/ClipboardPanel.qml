@@ -9,7 +9,7 @@ import qs.Widgets
 // search it, click an entry to copy it again, remove entries, or clear it all.
 // Keys: ↑ ↓ to pick, Enter copies, Delete removes, Esc closes.
 Variants {
-    model: Quickshell.screens
+    model: Panels.screensFor("clipboard")
 
     OverlayPanel {
         id: panel
@@ -22,7 +22,7 @@ Variants {
         property bool confirmClear: false
         readonly property var shown: {
             const q = query.trim().toLowerCase();
-            return Clipboard.entries.filter(e => !q || (e.image ? "image " + e.kind : e.text.toLowerCase()).includes(q));
+            return Clipboard.entries.filter(e => !q || (e.image ? I18n.tr("image ") + e.kind : e.text.toLowerCase()).includes(q));
         }
 
         function copyAt(i) {
@@ -69,7 +69,7 @@ Variants {
                 }
                 FText {
                     visible: Clipboard.entries.length > 0
-                    text: Clipboard.entries.length + (Clipboard.entries.length === 1 ? " item" : " items")
+                    text: Clipboard.entries.length + (Clipboard.entries.length === 1 ? I18n.tr(" item") : I18n.tr(" items"))
                     dim: true
                     font.pixelSize: Theme.fsSm
                 }
@@ -230,9 +230,9 @@ Variants {
                     wrapMode: Text.Wrap
                     dim: true
                     text: !Clipboard.available ? I18n.tr("Clipboard history needs cliphist and wl-clipboard:\nsudo pacman -S cliphist wl-clipboard")
-                        : panel.query !== "" ? "Nothing matches “" + panel.query.trim() + "”"
-                        : !Clipboard.watching ? "History is off (Settings → Launcher → Clipboard history)"
-                        : "Nothing copied yet. What you copy shows up here."
+                        : panel.query !== "" ? I18n.tr("Nothing matches “") + panel.query.trim() + "”"
+                        : !Clipboard.watching ? I18n.tr("History is off (Settings → Launcher → Clipboard history)")
+                        : I18n.tr("Nothing copied yet. What you copy shows up here.")
                 }
             }
 

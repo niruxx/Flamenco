@@ -5,8 +5,8 @@ import Quickshell
 import Quickshell.Io
 import qs.Commons
 
-// CPU, memory, temperatures, disks, network and processes.
-// Keep graph histories warm. Load, process and frequency details are demand-driven.
+// CPU, memory, temperatures, disks and network.
+// Keep graph histories warm. Temperatures, load, process and frequency details are demand-driven.
 Singleton {
     id: root
 
@@ -53,7 +53,6 @@ Singleton {
     property real cpuFreq: 0     // MHz, average
     property var sensors: []     // [{ chip, label, temp }]
     property var disks: []       // [{ mount, size, used }]
-    property var processes: []   // [{ pid, name, cpu, mem }]
     property var coreUsage: []   // 0..1 per logical core
     property string cpuModel: ""
     property real memAvailable: 0 // GiB
@@ -116,14 +115,11 @@ Singleton {
             stat.reload();
             meminfo.reload();
             netdev.reload();
-            // the sensors found at startup, read directly (no process every 2 s)
-            for (let i = 0; i < sensorFiles.count; i++)
-                sensorFiles.objectAt(i)?.reload();
+            if (root.tempWanted)
+                root.readSensors();
             if (root.detailed) {
                 loadavg.reload();
                 cpuinfo.reload();
-                if (!procs.running)
-                    procs.running = true;
             }
         }
     }
@@ -134,11 +130,28 @@ Singleton {
         id: uptimeTick
         onTriggered: up.reload()
     }
-    onDetailedChanged: if (detailed) loadavg.reload()
+    onDetailedChanged: if (detailed) {
+        stat.reload();
+        loadavg.reload();
+    }
 
     // bar widgets that need the GPU or the disks polled even with no panel open
     property int gpuUsers: 0
     property int diskUsers: 0
+    // temperatures: some sensors wake their device to answer, and there can be dozens
+    property int tempUsers: 0
+    readonly property bool tempWanted: detailed || tempUsers > 0
+    onTempWantedChanged: if (tempWanted) {
+        tempHistory = [];
+        memTempHistory = [];
+        sensorsProc.running = true;
+        readSensors();
+    }
+    // the sensors found, read directly (no process every 2 s)
+    function readSensors() {
+        for (let i = 0; i < sensorFiles.count; i++)
+            sensorFiles.objectAt(i)?.reload();
+    }
 
     // disks, the network interface and the machine change slowly
     Timer {
@@ -240,18 +253,19 @@ Singleton {
             root._prevCpu = { idle, total };
             const coreLines = lines.filter(l => /^cpu\d+ /.test(l));
             root.cores = Math.max(1, coreLines.length);
-            if (root.detailed) {
-                const now = coreLines.map(l => {
+            if (root.detailed && root._prevCores.length === coreLines.length) {
+                const parse = l => {
                     const c = l.trim().split(/\s+/).slice(1).map(Number);
                     return { idle: c[3] + (c[4] || 0), total: c.reduce((a, b) => a + b, 0) };
+                };
+                root.coreUsage = coreLines.map((l, n) => {
+                    const c = parse(l), before = parse(root._prevCores[n]);
+                    const dt = c.total - before.total;
+                    return dt > 0 ? Math.max(0, Math.min(1, 1 - (c.idle - before.idle) / dt)) : 0;
                 });
-                if (root._prevCores.length === now.length)
-                    root.coreUsage = now.map((c, i) => {
-                        const dt = c.total - root._prevCores[i].total;
-                        return dt > 0 ? Math.max(0, Math.min(1, 1 - (c.idle - root._prevCores[i].idle) / dt)) : 0;
-                    });
-                root._prevCores = now;
             }
+            // as read, so that opening the panel has something to compare with at once
+            root._prevCores = coreLines;
         }
     }
 
@@ -340,14 +354,13 @@ Singleton {
         }
     }
 
-    // Temperature sensors: found once (and again every couple of minutes, for
-    // hot-plugged ones) as "chip|label|path"; their files are then read directly
+    // Temperature sensors: found when first wanted (and again every couple of minutes,
+    // for hot-plugged ones) as "chip|label|path"; their files are then read directly
     // on each tick instead of starting a shell every 2 seconds.
     property var sensorPaths: []              // [{ chip, label, path }]
 
     Process {
         id: sensorsProc
-        running: true
         command: ["sh", "-c", "for d in /sys/class/hwmon/hwmon*; do n=$(cat \"$d/name\" 2>/dev/null); for t in \"$d\"/temp*_input; do [ -r \"$t\" ] || continue; l=$(cat \"${t%_input}_label\" 2>/dev/null); echo \"$n|$l|$t\"; done; done"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -364,7 +377,7 @@ Singleton {
     }
     Timer {
         interval: 120000
-        running: true
+        running: root.tempWanted
         repeat: true
         onTriggered: if (!sensorsProc.running) sensorsProc.running = true
     }
@@ -434,20 +447,6 @@ Singleton {
                     out.push({ mount, size: Number(size), used: Number(used) });
                 }
                 root.disks = out.slice(0, 4);
-            }
-        }
-    }
-
-    Process {
-        id: procs
-        command: ["ps", "-eo", "pid=,comm=,%cpu=,%mem=", "--sort=-%cpu"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.processes = text.trim().split("\n").slice(0, 8).map(l => {
-                    const f = l.trim().split(/\s+/);
-                    const n = f.length;
-                    return { pid: Number(f[0]), name: f.slice(1, n - 2).join(" "), cpu: Number(f[n - 2]), mem: Number(f[n - 1]) };
-                });
             }
         }
     }

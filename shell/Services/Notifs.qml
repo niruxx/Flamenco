@@ -16,8 +16,62 @@ Singleton {
     property var live: ({})
     property int unread: 0
 
-    function setDnd(on) {
-        Settings.data.notifications.dnd = on;
+    // on, for `minutes` when given, or until told otherwise
+    function setDnd(on, minutes) {
+        n.dndUntil = on && minutes > 0 ? Date.now() + minutes * 60000 : 0;
+        n.dnd = on;
+    }
+
+    // ── do not disturb by itself: until a time, and between two times every day ──
+    readonly property var n: Settings.data.notifications
+    readonly property int dndFrom: Toggles.minutes(n.dndFrom)
+    readonly property int dndTo: Toggles.minutes(n.dndTo)
+    readonly property bool dndPlanned: n.dndSchedule === "custom" && dndFrom >= 0 && dndTo >= 0 && dndFrom !== dndTo
+    readonly property string dndStatus: !dnd ? (dndPlanned ? I18n.tr("From %1").arg(clockText(dndFrom)) : I18n.tr("Off"))
+        : n.dndUntil > 0 ? I18n.tr("Until %1").arg(I18n.locale.toString(new Date(n.dndUntil), Time.use24h ? "HH:mm" : "h:mm AP"))
+        : n.dndScheduled ? I18n.tr("Until %1").arg(clockText(dndTo)) : I18n.tr("On")
+    function clockText(m) {
+        return I18n.locale.toString(new Date(2000, 0, 1, Math.floor(m / 60), m % 60), Time.use24h ? "HH:mm" : "h:mm AP");
+    }
+    // minutes to 8 in the morning
+    function untilMorning() {
+        const now = new Date(), then = new Date(now);
+        then.setHours(8, 0, 0, 0);
+        if (then <= now)
+            then.setDate(then.getDate() + 1);
+        return Math.round((then - now) / 60000);
+    }
+    function checkDnd() {
+        if (!Settings.ready)
+            return;
+        const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+        const inside = dndPlanned && (dndFrom < dndTo ? now >= dndFrom && now < dndTo : now >= dndFrom || now < dndTo);
+        // only at the two ends: turned off by hand in between, it stays off
+        if (inside && !n.dndScheduled) {
+            n.dndScheduled = true;
+            setDnd(true);
+        } else if (!inside && n.dndScheduled) {
+            n.dndScheduled = false;
+            if (n.dndUntil <= Date.now())
+                setDnd(false);
+        }
+        if (dnd && n.dndUntil > 0 && Date.now() >= n.dndUntil) {
+            n.dndUntil = 0;
+            n.dnd = inside;
+        }
+    }
+    onDndChanged: if (!dnd) n.dndUntil = 0
+    onDndPlannedChanged: checkDnd()
+    onDndFromChanged: checkDnd()
+    onDndToChanged: checkDnd()
+    SystemClock {
+        enabled: root.dndPlanned || root.n.dndScheduled || root.n.dndUntil > 0
+        precision: SystemClock.Minutes
+        onDateChanged: root.checkDnd()
+    }
+    Connections {
+        target: Settings
+        function onReadyChanged() { root.checkDnd(); }
     }
 
     function entryFor(n) {
@@ -36,7 +90,9 @@ Singleton {
             urgency: n.urgency === NotificationUrgency.Critical ? 2 : n.urgency === NotificationUrgency.Low ? 0 : 1,
             time: Date.now(),
             timeout: n.expireTimeout > 0 ? n.expireTimeout : 0,
-            actionsJson: JSON.stringify((n.actions || []).map(a => ({ id: a.identifier, text: a.text })))
+            canReply: n.hasInlineReply,
+            replyHint: n.inlineReplyPlaceholder || "",
+            actionsJson: JSON.stringify((n.actions || []).filter(a => a.identifier !== "inline-reply").map(a => ({ id: a.identifier, text: a.text })))
         };
     }
 
@@ -95,6 +151,25 @@ Singleton {
         hidePopup(nid);
     }
 
+    // answer a message without opening its app (chat apps that offer it)
+    function reply(nid, text) {
+        const n = live[nid];
+        if (!n || !text.trim())
+            return;
+        n.sendInlineReply(text.trim());
+        setReply(nid, false);
+        hidePopup(nid);
+    }
+    function setReply(nid, on) {
+        for (const m of [popupModel, historyModel]) {
+            const i = indexIn(m, nid);
+            if (i >= 0)
+                m.setProperty(i, "canReply", on);
+        }
+    }
+    // the pop-up being answered: its window takes the keyboard meanwhile
+    property int replying: 0
+
     function clearAll() {
         for (const id in live)
             live[id]?.dismiss();
@@ -123,11 +198,15 @@ Singleton {
             bodySupported: true
             imageSupported: true
             persistenceSupported: true
+            inlineReplySupported: true
 
             onNotification: n => {
                 n.tracked = true;
                 root.live[n.id] = n;
-                n.closed.connect(() => delete root.live[n.id]);
+                n.closed.connect(() => {
+                    delete root.live[n.id];
+                    root.setReply(n.id, false);      // nobody left to answer
+                });
                 // Quickshell re-emits tracked notifications on a live reload.
                 // History comes from the cache, so only reconnect the live handle.
                 if (n.lastGeneration)
@@ -173,7 +252,7 @@ Singleton {
             try {
                 const items = JSON.parse(text());
                 for (const e of items)
-                    historyModel.append(Object.assign({ timeout: 0, appIcon: "", appName: "", body: "", summary: "", urgency: 1, time: Date.now(), actionsJson: "[]" }, e, { image: "", nid: -Math.abs(e.nid || Math.random() * 1e9) }));
+                    historyModel.append(Object.assign({ timeout: 0, appIcon: "", appName: "", body: "", summary: "", urgency: 1, time: Date.now(), actionsJson: "[]", canReply: false, replyHint: "" }, e, { image: "", nid: -Math.abs(e.nid || Math.random() * 1e9) }));
             } catch (err) {}
         }
     }

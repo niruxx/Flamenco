@@ -41,15 +41,15 @@ Group {
         visible: page.o.superKeyAction !== "off"
         title: SuperKey.status === "ready" ? I18n.tr("Working") : SuperKey.status === "permission" ? I18n.tr("Needs keyboard access") : SuperKey.status === "no-keyboard" ? I18n.tr("No keyboard found") : SuperKey.status === "failed" ? I18n.tr("Stopped, restarting…") : I18n.tr("Starting…")
         subtitle: SuperKey.status === "permission"
-            ? "This compositor lacks native Meta tap support. Flamenco reads the keyboard itself for this, which needs the input group. Note that being in it lets any program you run read the keyboard."
-            : SuperKey.status === "ready" ? "Tap Super to try it" : SuperKey.status === "no-keyboard" ? "Plug one in; it's picked up within a few seconds" : ""
+            ? I18n.tr("This compositor lacks native Meta tap support. Flamenco reads the keyboard itself for this, which needs the input group. Note that being in it lets any program you run read the keyboard.")
+            : SuperKey.status === "ready" ? I18n.tr("Tap Super to try it") : SuperKey.status === "no-keyboard" ? I18n.tr("Plug one in; it's picked up within a few seconds") : ""
         icon: SuperKey.status === "ready" ? "check_circle" : SuperKey.status === "permission" ? "lock" : "info"
         FButton {
             visible: SuperKey.status === "permission"
             text: I18n.tr("Join the input group")
             variant: "tonal"
             icon: "terminal"
-            onClicked: Quickshell.execDetached(Paths.termHold('sudo usermod -aG input "$USER" && echo && echo "Done. Log out and back in for it to take effect."'))
+            onClicked: Paths.start(Paths.termHold('sudo usermod -aG input "$USER" && echo && echo "Done. Log out and back in for it to take effect."'))
         }
     }
 }

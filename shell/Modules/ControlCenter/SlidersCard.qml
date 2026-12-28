@@ -83,7 +83,7 @@ FCard {
                 }
                 FText {
                     Layout.fillWidth: true
-                    text: Audio.streamGroups.length === 1 ? Audio.streamGroups[0].name + " is playing" : Audio.streamGroups.length + " apps playing"
+                    text: Audio.streamGroups.length === 1 ? Audio.streamGroups[0].name + I18n.tr(" is playing") : Audio.streamGroups.length + I18n.tr(" apps playing")
                     font.pixelSize: Theme.fsSm
                     elide: Text.ElideRight
                 }

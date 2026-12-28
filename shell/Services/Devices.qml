@@ -57,16 +57,16 @@ Singleton {
                 popups.setProperty(i, "note", text);
     }
     function test() {
-        show({ action: "added", kind: "drive", name: "Test drive", detail: "This is how a USB drive looks", dev: "" });
+        show({ action: "added", kind: "drive", name: I18n.tr("Test drive"), detail: I18n.tr("This is how a USB drive looks"), dev: "" });
     }
 
     // ── the buttons ──
     function open(uid, dev) {
-        note(uid, "Opening…");
+        note(uid, I18n.tr("Opening…"));
         runner.createObject(root, { uid: uid, what: "open", command: [Paths.bin, "devices", "open", dev] }).running = true;
     }
     function eject(uid, dev) {
-        note(uid, "Ejecting…");
+        note(uid, I18n.tr("Ejecting…"));
         runner.createObject(root, { uid: uid, what: "eject", command: [Paths.bin, "devices", "eject", dev] }).running = true;
     }
     Component {
@@ -80,7 +80,7 @@ Singleton {
             onExited: code => {
                 const out = rout.text.trim();
                 if (code !== 0)
-                    root.note(rp.uid, (rerr.text.trim().split("\n").pop() || "It didn't work").replace(/^flamenco: /, ""));
+                    root.note(rp.uid, (rerr.text.trim().split("\n").pop() || I18n.tr("It didn't work")).replace(/^flamenco: /, ""));
                 else if (rp.what === "open") {
                     Quickshell.execDetached(["xdg-open", out]);
                     root.dismiss(rp.uid);
