@@ -1,0 +1,796 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell.Io
+import qs.Commons
+import qs.Services
+import qs.Widgets
+
+Page {
+    id: page
+    title: I18n.tr("Appearance")
+    subtitle: I18n.tr("Choose a palette, adjust surfaces and spacing, or change fonts and motion.")
+    readonly property var a: Settings.data.appearance
+    readonly property var customLayouts: a.customLayouts || []
+    property string customName: ""
+    property string customStatus: ""
+    property string importPath: ""
+    property var exportingLayout: null
+
+    Component.onCompleted: { Sounds.load(); Qt.callLater(page.showMatch); }
+
+    readonly property var accents: ["#ff5d73", "#ff8a4c", "#f5c542", "#7bd88f", "#3ec7c2", "#5b9cff", "#9b7bff", "#f272c8"]
+
+    function setAccent(v) {
+        v = v.trim();
+        if (v === "") {
+            a.accentOverride = "";
+            return;
+        }
+        if (!/^#?[0-9a-fA-F]{6}$/.test(v))
+            return;
+        a.accentOverride = (v.startsWith("#") ? v : "#" + v).toLowerCase();
+    }
+
+    function copyJson(v) { return JSON.parse(JSON.stringify(v)); }
+    function captureLayout() {
+        const d = Settings.data;
+        const layout = {};
+        for (const section of LayoutPresets.sections) {
+            layout[section] = {};
+            const keys = section === "appearance" ? LayoutPresets.appearanceKeys : Object.keys(d[section]);
+            for (const key of keys)
+                if (d[section][key] !== undefined)
+                    layout[section][key] = copyJson(d[section][key]);
+        }
+        return layout;
+    }
+    function addCustomLayout(name, data) {
+        const cleanName = String(name || "").trim().slice(0, 48);
+        if (!cleanName) { customStatus = I18n.tr("Enter a name for this layout."); return false; }
+        const id = "custom-" + Date.now().toString(36);
+        const layout = { id, name: cleanName };
+        for (const section of LayoutPresets.sections) {
+            const input = data?.[section];
+            if (!input || typeof input !== "object" || Array.isArray(input)) continue;
+            layout[section] = {};
+            for (const key of Object.keys(input)) {
+                if (key === "__proto__" || (section === "appearance" && !LayoutPresets.appearanceKeys.includes(key))) continue;
+                if (section !== "appearance" && Settings.data[section][key] === undefined) continue;
+                layout[section][key] = copyJson(input[key]);
+            }
+        }
+        if (!layout.bar || !Object.keys(layout.bar).length) { customStatus = I18n.tr("That file is not a valid Flamenco layout."); return false; }
+        a.customLayouts = (customLayouts || []).concat([layout]);
+        customStatus = I18n.tr("Layout saved.");
+        return true;
+    }
+    function saveCustomLayout() {
+        if (addCustomLayout(customName, captureLayout())) customName = "";
+    }
+    function renameCustomLayout(id, name) {
+        const cleanName = String(name || "").trim().slice(0, 48);
+        if (!cleanName) { customStatus = I18n.tr("Enter a name for this layout."); return; }
+        a.customLayouts = customLayouts.map(layout => layout.id === id ? Object.assign({}, layout, { name: cleanName }) : layout);
+        customStatus = I18n.tr("Layout renamed.");
+    }
+    function deleteCustomLayout(id) {
+        a.customLayouts = customLayouts.filter(layout => layout.id !== id);
+        if (a.layoutPreset === id)
+            a.layoutPreset = "";
+        customStatus = I18n.tr("Layout deleted.");
+    }
+    function importLayout(path) {
+        importPath = path;
+        Qt.callLater(() => importFile.reload());
+    }
+    function exportLayout(layout) {
+        exportingLayout = layout;
+        exportPicker.command = [Paths.bin, "pick", "save", Paths.home];
+        exportPicker.running = true;
+    }
+
+    FileView {
+        id: importFile
+        path: page.importPath
+        blockLoading: true
+        onLoaded: {
+            try {
+                const file = JSON.parse(text());
+                const data = file.format === "flamenco-layout" ? file.layout : file;
+                if (page.addCustomLayout(data?.name, data)) page.customStatus = I18n.tr("Layout imported.");
+            } catch (e) { page.customStatus = I18n.tr("Could not read that layout file."); }
+            page.importPath = "";
+        }
+        onLoadFailed: { page.customStatus = I18n.tr("Could not read that layout file."); page.importPath = ""; }
+    }
+    FileView { id: exportFile; blockLoading: true }
+    Process {
+        id: importPicker
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = text.trim();
+                if (path === "@none") page.customStatus = I18n.tr("No file chooser is available.");
+                else if (path) page.importLayout(path);
+            }
+        }
+    }
+    Process {
+        id: exportPicker
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = text.trim();
+                if (path === "@none") { page.customStatus = I18n.tr("No file chooser is available."); return; }
+                if (!path || !page.exportingLayout) return;
+                exportFile.path = path.endsWith(".json") ? path : path + ".json";
+                Qt.callLater(() => {
+                    exportFile.setText(JSON.stringify({ format: "flamenco-layout", version: 1, layout: page.exportingLayout }, null, 2) + "\n");
+                    page.customStatus = I18n.tr("Layout exported.");
+                    page.exportingLayout = null;
+                });
+            }
+        }
+    }
+
+    readonly property var presets: LayoutPresets.choices()
+
+    function applyPreset(p) {
+        const d = Settings.data;
+        // leaving the look of the retired Unity preset: its dock and fonts aren't part of other layouts
+        if (d.dock.style === "unity" && p.dock?.style === undefined) {
+            d.dock.style = "classic";
+            d.dock.position = "bottom";
+            if (["Ubuntu", "Ubuntu Sans"].includes(a.fontFamily))
+                a.fontFamily = "Google Sans Flex";
+            if (["Ubuntu Mono", "Ubuntu Sans Mono"].includes(a.monoFamily))
+                a.monoFamily = "Google Sans Code";
+        }
+        // the bar's shape options go back to their defaults unless the layout sets them
+        const barDefaults = LayoutPresets.barDefaults;
+        for (const k in barDefaults)
+            if ((p.bar ?? {})[k] === undefined)
+                d.bar[k] = barDefaults[k];
+        LayoutPresets.apply(d, a.layoutPreset, p);
+        // Reset visual overrides when the next layout leaves them unspecified.
+        const look = p.appearance ?? {};
+        if (look.screenFrame === undefined)
+            a.screenFrame = false;
+        a.finish = "flat";
+        if (look.roundness === undefined)
+            a.roundness = LayoutPresets.defaults.appearance.roundness;
+        a.layoutPreset = p.id;
+    }
+
+    property string section: "colors"
+    readonly property var sections: [
+        { value: "colors", label: I18n.tr("Colors") },
+        { value: "surfaces", label: I18n.tr("Surfaces") },
+        { value: "layout", label: I18n.tr("Layout") },
+        { value: "text", label: I18n.tr("Text & icons") },
+        { value: "motion", label: I18n.tr("Motion") }
+    ]
+
+    // Reveal the matching section before the existing search timer scrolls to a row.
+    function hasMatch(item) {
+        if (item.found)
+            return true;
+        for (const child of item.children)
+            if (hasMatch(child))
+                return true;
+        return false;
+    }
+    function showMatch() {
+        if (!Panels.settingsFind)
+            return;
+        for (const group of tabs.parent.children) {
+            if (group.category && hasMatch(group)) {
+                section = group.category;
+                return;
+            }
+        }
+    }
+    Connections {
+        target: Panels
+        function onFindSeqChanged() { Qt.callLater(page.showMatch); }
+    }
+    FSegmented {
+        id: tabs
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        visible: parent.width >= 510 * Theme.scale
+        options: page.sections
+        current: page.section
+        onSelected: v => page.section = v
+    }
+    FDropdown {
+        Layout.fillWidth: true
+        visible: !tabs.visible
+        options: page.sections
+        current: page.section
+        onSelected: v => page.section = v
+    }
+
+    Group {
+        readonly property string category: "colors"
+        visible: page.section === category
+        title: I18n.tr("Mode")
+        ChoiceRow {
+            title: I18n.tr("Color mode")
+            subtitle: AppTheming.modeNote
+            icon: "contrast"
+            target: page.a
+            key: "mode"
+            options: [{ value: "dark", label: I18n.tr("Dark"), icon: "dark_mode" }, { value: "light", label: I18n.tr("Light"), icon: "light_mode" }]
+            segWidth: 110
+        }
+        ChoiceRow {
+            title: I18n.tr("Switch automatically")
+            subtitle: !AutoMode.on ? "" : page.a.autoMode === "sun" && !AutoMode.sunKnown ? I18n.tr("Sunset and sunrise need weather on (it knows your location); using the times below until then. ") + AutoMode.nextSwitch
+                : AutoMode.nextSwitch + (AutoMode.usingSun ? I18n.tr(" (sunset / sunrise)") : "") + I18n.tr(". Changing the mode by hand lasts until then.")
+            icon: "routine"
+            target: page.a
+            key: "autoMode"
+            segWidth: 130
+            options: [{ value: "off", label: I18n.tr("Off") }, { value: "sun", label: I18n.tr("Sun") }, { value: "schedule", label: I18n.tr("Schedule") }]
+        }
+        TextRow { visible: page.a.autoMode === "schedule" || (page.a.autoMode === "sun" && !AutoMode.sunKnown); title: I18n.tr("Light from"); subtitle: I18n.tr("24-hour time"); icon: "light_mode"; target: page.a; key: "lightAt"; placeholder: "07:00" }
+        TextRow { visible: page.a.autoMode === "schedule" || (page.a.autoMode === "sun" && !AutoMode.sunKnown); title: I18n.tr("Dark from"); subtitle: I18n.tr("24-hour time"); icon: "dark_mode"; target: page.a; key: "darkAt"; placeholder: "20:00" }
+    }
+
+    Group {
+        readonly property string category: "colors"
+        visible: page.section === category
+        title: I18n.tr("Palette")
+
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.margins: 12
+            columns: Math.max(1, Math.min(3, Math.floor(width / (176 * Theme.scale))))
+            uniformCellWidths: true
+            rowSpacing: 12
+            columnSpacing: 12
+
+            Repeater {
+                model: Palettes.names.concat(["wallpaper"])
+
+                Rectangle {
+                    id: sw
+                    required property string modelData
+                    readonly property bool sel: page.a.palette === modelData
+                    readonly property var pal: modelData === "wallpaper" ? (ColorGen.available ? (Theme.dark ? ColorGen.dark : ColorGen.light) : null) : Palettes.get(modelData, Theme.dark)
+
+                    Layout.fillWidth: true
+                    implicitHeight: Math.round(94 * Theme.scale)
+                    radius: sel ? Theme.rXl : Theme.rLg
+                    color: pal ? pal.bg : Theme.surfaceHigh
+                    border.width: sel ? 3 : 1
+                    border.color: sel ? Theme.accent : Theme.border
+                    scale: tap.pressed && Theme.spatialMotion() ? 0.96 : 1
+
+                    Behavior on radius { Anim { easing.bezierCurve: Theme.curves.spring } }
+                    Behavior on scale { PressAnim { down: tap.pressed } }
+
+                    Row {
+                        x: 14
+                        y: 14
+                        spacing: -8
+                        Repeater {
+                            model: sw.pal ? [sw.pal.accent, sw.pal.accent2, sw.pal.accent3, sw.pal.surfaceHighest] : []
+                            Rectangle {
+                                required property var modelData
+                                width: 30; height: 30; radius: 15
+                                color: modelData
+                                border.width: 2
+                                border.color: sw.pal.bg
+                            }
+                        }
+                        FIcon {
+                            visible: !sw.pal
+                            icon: "image"
+                            size: 28
+                            color: Theme.textDim
+                        }
+                    }
+
+                    FText {
+                        x: 14
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 12
+                        width: Math.max(0, parent.width - 28)
+                        elide: Text.ElideRight
+                        text: Palettes.labels[sw.modelData] ?? sw.modelData
+                        color: sw.pal ? sw.pal.text : Theme.text
+                        font.weight: Font.DemiBold
+                    }
+
+                    FIcon {
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 12
+                        icon: "check_circle"
+                        fill: 1
+                        color: sw.pal ? sw.pal.accent : Theme.accent
+                        scale: sw.sel ? 1 : 0
+                        Behavior on scale { Anim { easing.bezierCurve: Theme.curves.springFast } }
+                    }
+
+                    MouseArea {
+                        id: tap
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: page.a.palette = sw.modelData
+                    }
+                }
+            }
+        }
+
+        FText {
+            Layout.margins: 12
+            Layout.topMargin: 0
+            Layout.fillWidth: true
+            visible: page.a.palette === "wallpaper" && !ColorGen.available
+            text: ColorGen.busy ? I18n.tr("Generating colors from wallpaper…") : I18n.tr("Install matugen to generate colors from your wallpaper.")
+            dim: true
+            wrapMode: Text.Wrap
+        }
+    }
+
+    Group {
+        readonly property string category: "colors"
+        visible: page.section === category
+        title: I18n.tr("Accent")
+        SettingRow {
+            title: I18n.tr("Accent color")
+            subtitle: page.a.accentOverride ? I18n.tr("Replaces the palette's accent everywhere") : I18n.tr("Using the palette's own accent")
+            icon: "colors"
+            RowLayout {
+                spacing: 6
+                Repeater {
+                    model: page.accents
+                    Rectangle {
+                        required property string modelData
+                        readonly property bool sel: page.a.accentOverride.toLowerCase() === modelData
+                        width: 26; height: 26; radius: 13
+                        color: modelData
+                        border.width: sel ? 3 : 0
+                        border.color: Theme.text
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.a.accentOverride = parent.modelData
+                        }
+                    }
+                }
+            }
+        }
+        SettingRow {
+            title: I18n.tr("Custom accent")
+            subtitle: I18n.tr("Any hex color")
+            icon: "colorize"
+            RowLayout {
+                spacing: 8
+                FTextField {
+                    implicitWidth: 130
+                    text: page.a.accentOverride
+                    placeholder: "#rrggbb"
+                    onAccepted: page.setAccent(text)
+                    onEditingFinished: page.setAccent(text)
+                }
+                FButton {
+                    text: I18n.tr("Use palette")
+                    variant: "tonal"
+                    disabled: page.a.accentOverride === ""
+                    onClicked: page.a.accentOverride = ""
+                }
+            }
+        }
+    }
+
+    Group {
+        readonly property string category: "surfaces"
+        visible: page.section === category
+        title: I18n.tr("Shape & surfaces")
+        SliderRow { title: I18n.tr("Corner roundness"); icon: "rounded_corner"; target: page.a; key: "roundness"; from: 0; to: 1.6; factor: 100; suffix: "%" }
+        SwitchRow { title: I18n.tr("Drop shadows"); icon: "shadow"; target: page.a; key: "shadows" }
+        SwitchRow { advanced: true; title: I18n.tr("Dim screen behind panels"); icon: "gradient"; target: page.a; key: "dimBehindPanels" }
+        SwitchRow {
+            title: I18n.tr("Connect panels to the bar")
+            subtitle: Settings.data.bar.style === "islands" ? I18n.tr("Not with the Islands bar style, which has no bar to connect to") : I18n.tr("Quick settings, the calendar and other panels grow out of the bar as one surface, with no gap showing the wallpaper")
+            icon: "join"
+            target: page.a
+            key: "blendPanels"
+        }
+    }
+
+    Group {
+        readonly property string category: "surfaces"
+        visible: page.section === category
+        title: I18n.tr("Transparency")
+        OpacityRow {
+            title: I18n.tr("Whole UI")
+            subtitle: I18n.tr("Lower this to make all surfaces more transparent.")
+            icon: "opacity"
+            target: page.a
+            key: "uiOpacity"
+            from: 0.4
+        }
+        OpacityRow { advanced: true; title: I18n.tr("Panels"); subtitle: I18n.tr("Quick settings, the dashboard, launcher, volume, clipboard and the other panels"); icon: "dock_to_left"; target: page.a; key: "panelOpacity" }
+        FText {
+            Layout.fillWidth: true
+            Layout.margins: Theme.sp3
+            text: I18n.tr("Linked sliders follow Panels. Drag to set a separate value, or select the link to match Panels again.")
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fsSm
+            dim: true
+        }
+        OpacityRow { advanced: true; title: I18n.tr("Bar"); subtitle: I18n.tr("And the screen frame"); icon: "toolbar"; target: page.a; key: "barOpacity"; follows: true; from: 0 }
+        OpacityRow { advanced: true; title: I18n.tr("Notifications & pop-ups"); subtitle: I18n.tr("Notification pop-ups, the volume / brightness OSD, tray and window menus"); icon: "notifications"; target: page.a; key: "popupOpacity"; follows: true }
+        OpacityRow { advanced: true; title: I18n.tr("Switchers & wallpaper picker"); subtitle: I18n.tr("The app switcher and wallpaper picker"); icon: "select_window"; target: page.a; key: "switcherOpacity"; follows: true }
+        OpacityRow { advanced: true; title: I18n.tr("Dock"); subtitle: I18n.tr("On top of the panels' opacity"); icon: "dock_to_bottom"; target: Settings.data.dock; key: "opacity"; from: 0 }
+        OpacityRow { advanced: true; title: I18n.tr("Desktop widgets"); subtitle: I18n.tr("Their cards (glass and card styles)"); icon: "widgets"; target: Settings.data.desktop; key: "opacity"; from: 0 }
+        OpacityRow { advanced: true; title: I18n.tr("Settings window"); icon: "settings"; target: page.a; key: "settingsOpacity"; from: 0.5 }
+        SwitchRow {
+            title: I18n.tr("Blur behind")
+            subtitle: Niri.hyprland ? I18n.tr("Blurs what's behind the see-through parts (Hyprland layer blur; costs some GPU)")
+                : enabled ? I18n.tr("Blurs what's behind the see-through parts (costs some GPU)")
+                : Niri.bridged ? I18n.tr("This compositor can't blur behind other programs' surfaces") : I18n.tr("Hyprland only: niri doesn't blur behind other programs' surfaces yet")
+            icon: "blur_on"
+            enabled: ["hyprland", "umbriel", "mango"].includes(Niri.compositor)
+            opacity: enabled ? 1 : 0.5
+            target: page.a
+            key: "blur"
+        }
+        SettingRow {
+            title: I18n.tr("Reset transparency")
+            subtitle: I18n.tr("Every slider above back to its default")
+            icon: "format_color_reset"
+            FButton {
+                text: I18n.tr("Reset")
+                variant: "text"
+                onClicked: {
+                    page.a.uiOpacity = 1;
+                    page.a.panelOpacity = LayoutPresets.defaults.appearance.panelOpacity;
+                    page.a.barOpacity = -1;
+                    page.a.popupOpacity = -1;
+                    page.a.switcherOpacity = -1;
+                    page.a.settingsOpacity = 1;
+                    Settings.data.dock.opacity = 1;
+                    Settings.data.desktop.opacity = 0.8;
+                }
+            }
+        }
+    }
+
+    Group {
+        readonly property string category: "layout"
+        visible: page.section === category
+        title: I18n.tr("Layout presets")
+        FText {
+            Layout.fillWidth: true
+            Layout.margins: 12
+            text: I18n.tr("Sets up the bar, dock, launcher and notifications in one go. You can still change each part afterwards.")
+            dim: true
+            wrapMode: Text.Wrap
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.margins: 12
+            Layout.topMargin: 0
+            columns: width >= 2 * 190 * Theme.scale + columnSpacing ? 2 : 1
+            uniformCellWidths: true
+            uniformCellHeights: true
+            rowSpacing: 10
+            columnSpacing: 10
+            Repeater {
+                model: page.presets
+                Rectangle {
+                    id: pr
+                    required property var modelData
+                    readonly property bool sel: page.a.layoutPreset === modelData.id
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    implicitHeight: presetText.implicitHeight + Theme.sp4 * 2
+                    radius: Theme.rLg
+                    color: sel ? Theme.alpha(Theme.accent, 0.14) : Theme.surfaceHigh
+                    border.width: sel ? 2 : 1
+                    border.color: sel ? Theme.accent : Theme.border
+                    Column {
+                        id: presetText
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 24
+                        spacing: 2
+                        RowLayout {
+                            width: parent.width
+                            spacing: 8
+                            FIcon { icon: pr.modelData.icon; color: pr.sel ? Theme.accent : Theme.textDim }
+                            FText { Layout.fillWidth: true; text: pr.modelData.label; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        }
+                        FText {
+                            width: parent.width
+                            text: pr.modelData.hint
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 3
+                            dim: true
+                            font.pixelSize: Theme.fsSm
+                            elide: Text.ElideRight
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: page.applyPreset(pr.modelData)
+                    }
+                }
+            }
+        }
+        SettingRow {
+            id: savedLayouts
+            title: I18n.tr("Your layouts")
+            subtitle: I18n.tr("Save the current layout, or import and export layouts to share them.")
+            icon: "bookmark"
+            ColumnLayout {
+                width: savedLayouts.controlWidth
+                spacing: 10
+                RowLayout {
+                    spacing: 8
+                    FTextField {
+                        id: customLayoutName
+                        Layout.fillWidth: true
+                        placeholder: I18n.tr("Layout name")
+                        text: page.customName
+                        onTextChanged: page.customName = text
+                        onAccepted: page.saveCustomLayout()
+                    }
+                    FButton { text: I18n.tr("Save current"); icon: "save"; variant: "tonal"; disabled: !page.customName.trim(); onClicked: page.saveCustomLayout() }
+                }
+                RowLayout {
+                    spacing: 8
+                    FButton {
+                        text: I18n.tr("Import layout")
+                        icon: "file_open"
+                        variant: "tonal"
+                        onClicked: { importPicker.command = [Paths.bin, "pick", "file", Paths.home]; importPicker.running = true; }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+                Repeater {
+                    model: page.customLayouts
+                    delegate: Rectangle {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        implicitHeight: actions.implicitHeight + 20
+                        radius: Theme.rMd
+                        color: Theme.surfaceHigh
+                        border.width: 1
+                        border.color: Theme.border
+                        ColumnLayout {
+                            id: actions
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 8
+                            RowLayout {
+                                FTextField {
+                                    id: renameField
+                                    Layout.fillWidth: true
+                                    text: modelData.name
+                                    placeholder: I18n.tr("Layout name")
+                                    onAccepted: page.renameCustomLayout(modelData.id, text)
+                                }
+                                FButton { text: I18n.tr("Rename"); icon: "edit"; variant: "tonal"; onClicked: page.renameCustomLayout(modelData.id, renameField.text) }
+                            }
+                            RowLayout {
+                                FButton { text: I18n.tr("Apply"); icon: "check"; variant: "tonal"; onClicked: page.applyPreset(modelData) }
+                                FButton { text: I18n.tr("Export"); icon: "file_upload"; variant: "tonal"; onClicked: page.exportLayout(modelData) }
+                                FButton { text: I18n.tr("Delete"); icon: "delete"; variant: "tonal"; onClicked: page.deleteCustomLayout(modelData.id) }
+                            }
+                        }
+                    }
+                }
+                FText { visible: page.customStatus !== ""; text: page.customStatus; dim: true; wrapMode: Text.Wrap }
+            }
+        }
+    }
+
+    Group {
+        readonly property string category: "layout"
+        visible: page.section === category
+        title: I18n.tr("Screen frame")
+        SwitchRow { title: I18n.tr("Frame the screen"); subtitle: I18n.tr("A band in the bar's color around the screen's edges, rounding the desktop's corners"); icon: "crop_free"; target: page.a; key: "screenFrame" }
+        SliderRow { advanced: true; visible: page.a.screenFrame; title: I18n.tr("Frame width"); icon: "border_outer"; target: page.a; key: "frameWidth"; from: 0; to: 24; stepSize: 1; suffix: " px" }
+        SliderRow { advanced: true; visible: page.a.screenFrame; title: I18n.tr("Corner radius"); icon: "rounded_corner"; target: page.a; key: "frameRadius"; from: 0; to: 48; stepSize: 1; suffix: " px" }
+    }
+
+    Group {
+        readonly property string category: "text"
+        visible: page.section === category
+        title: I18n.tr("Typography")
+        SliderRow { title: I18n.tr("Scale"); icon: "format_size"; target: page.a; key: "uiScale"; from: 0.8; to: 1.4; stepSize: 0.05; factor: 100; suffix: "%" }
+
+        SettingRow {
+            title: I18n.tr("Interface font")
+            subtitle: Sounds.fonts.length ? Sounds.fonts.length + I18n.tr(" fonts installed (system and ~/.local/share/fonts)") : I18n.tr("Loading installed fonts…")
+            icon: "font_download"
+            FDropdown {
+                implicitWidth: 300
+                fontPreview: true
+                options: Sounds.fonts
+                current: page.a.fontFamily
+                placeholder: I18n.tr("Choose a font…")
+                onSelected: v => page.a.fontFamily = v
+            }
+        }
+        SettingRow {
+            title: I18n.tr("Monospace font")
+            subtitle: I18n.tr("Used for numbers, code and terminal-style text")
+            icon: "code"
+            FDropdown {
+                implicitWidth: 300
+                fontPreview: true
+                options: Sounds.monoFonts.length ? Sounds.monoFonts : Sounds.fonts
+                current: page.a.monoFamily
+                placeholder: I18n.tr("Choose a font…")
+                onSelected: v => page.a.monoFamily = v
+            }
+        }
+        DropdownRow {
+            title: I18n.tr("UI icons")
+            subtitle: (page.a.uiIcons || "flamenco") === "flamenco" ? I18n.tr("Flamenco's own (Material Symbols) in the bar, quick settings, Settings and everywhere else")
+                : UiIcons.loading ? I18n.tr("Looking up %1's icons…").arg(UiIcons.theme)
+                : UiIcons.theme === "" ? I18n.tr("Flamenco's own until an icon theme is picked for apps (App Theming → Icon theme, or Settings → Get themes)")
+                : !UiIcons.loading && UiIcons.count === 0 ? UiIcons.theme + I18n.tr(" has none of the icons the shell uses, so they stay Flamenco's")
+                : UiIcons.count + I18n.tr(" of the shell's icons come from ") + UiIcons.theme + I18n.tr("; the rest stay Flamenco's. Back to Flamenco to undo")
+            icon: "category"
+            target: page.a
+            key: "uiIcons"
+            options: [{ value: "flamenco", label: I18n.tr("Flamenco (built in)") }, { value: "apps", label: I18n.tr("Same as apps") + (Settings.data.apps.iconTheme ? " (" + Settings.data.apps.iconTheme + ")" : "") }]
+                .concat((AppTheming.installed.icons || []).filter(t => t.value))
+            Component.onCompleted: AppTheming.refreshInstalled()
+        }
+        ChoiceRow {
+            title: I18n.tr("Icons")
+            subtitle: (page.a.uiIcons || "flamenco") === "flamenco" ? I18n.tr("Material Symbols. Filled is the newer Material 3 look; outlined fills only what's active.") : I18n.tr("For Flamenco's own icons (the ones the icon theme doesn't have)")
+            icon: "interests"
+            target: page.a
+            key: "iconStyle"
+            options: [{ value: "filled", label: I18n.tr("Filled") }, { value: "outlined", label: I18n.tr("Outlined") }]
+        }
+        SliderRow { advanced: true; title: I18n.tr("Icon weight"); subtitle: I18n.tr("How thick icon strokes are"); icon: "line_weight"; target: page.a; key: "iconWeight"; from: 300; to: 700; stepSize: 100 }
+
+        // live preview
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.margins: 12
+            implicitHeight: preview.implicitHeight + 28
+            radius: Theme.rMd
+            color: Theme.bg
+            ColumnLayout {
+                id: preview
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: 14
+                spacing: 4
+                FText { Layout.fillWidth: true; wrapMode: Text.Wrap; text: I18n.tr("The quick brown fox jumps over the lazy dog"); font.pixelSize: Theme.fsXl; font.weight: Font.Bold }
+                FText { text: I18n.tr("Flamenco Shell · interface text at ") + Theme.fsMd + " px"; dim: true }
+                FText { text: I18n.tr("0123456789  {} => monospace"); mono: true }
+            }
+        }
+        FText {
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.bottomMargin: 8
+            text: I18n.tr("Qt and GTK apps get the same fonts when \"Sync fonts\" is on in App Theming.")
+            dim: true
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fsSm
+        }
+    }
+
+    Group {
+        readonly property string category: "text"
+        visible: page.section === category
+        advanced: true
+        title: I18n.tr("Text")
+        ColorChoiceRow {
+            title: I18n.tr("Text color")
+            subtitle: {
+                const c = page.a.textColor;
+                if (!c)
+                    return I18n.tr("The palette's own");
+                return Theme.contrast(Theme.text, Theme.bg) < 4.5 ? I18n.tr("Hard to read on this background: try a lighter or darker one") : I18n.tr("Text across the shell") + ((page.a.textColorApps ?? true) ? I18n.tr(" and apps") : "") + I18n.tr("; dimmer text is mixed from it");
+            }
+            icon: "format_color_text"
+            target: page.a
+            key: "textColor"
+            choices: [{ value: "", label: I18n.tr("Palette") }, { value: "accent", label: I18n.tr("Accent") }]
+            swatches: ["#ffffff", "#f2ede4", "#ffd8a8", "#c8e6c9", "#b3d4ff", "#e1c8ff", "#1b1b1b"]
+        }
+        SwitchRow {
+            visible: page.a.textColor !== ""
+            title: I18n.tr("Apps use it too")
+            subtitle: I18n.tr("Qt, GTK and the other apps App Theming colors (needs App Theming on)")
+            icon: "format_paint"
+            target: page.a
+            key: "textColorApps"
+        }
+        ColorChoiceRow {
+            title: I18n.tr("Text cursor")
+            subtitle: I18n.tr("The blinking line where you type: in the shell, GTK apps and terminals (Qt apps draw it in the text color)")
+            icon: "text_select_end"
+            target: page.a
+            key: "caretColor"
+            choices: [{ value: "accent", label: I18n.tr("Accent") }, { value: "text", label: I18n.tr("Text") }]
+        }
+    }
+
+    Group {
+        readonly property string category: "motion"
+        visible: page.section === category
+        title: I18n.tr("Effects & motion")
+        SettingRow {
+            title: I18n.tr("Effects")
+            subtitle: I18n.tr("Animation styles, timing, spring strength, and visualizer effects")
+            icon: "auto_awesome"
+            FButton { text: I18n.tr("Open Effects"); variant: "tonal"; onClicked: Panels.openSettings("effects") }
+        }
+    }
+
+    Group {
+        readonly property string category: "motion"
+        visible: page.section === category
+        title: I18n.tr("Login & logout")
+        SettingRow {
+            title: I18n.tr("Turning them on or off")
+            subtitle: I18n.tr("The welcome and goodbye screens, niri's own logout, and the slide-in are in Lock & Login → Session")
+            icon: "toggle_on"
+            FButton {
+                text: I18n.tr("Session settings")
+                variant: "text"
+                onClicked: Panels.findSetting("lock", "Session")
+            }
+        }
+
+        DropdownRow {
+            title: I18n.tr("When you log in")
+            subtitle: I18n.tr("Plays when niri starts the shell (not on restarts)")
+            icon: "login"
+            target: Settings.data.session
+            key: "intro"
+            options: [
+                { value: "bloom", label: I18n.tr("Bloom: opens from the center") },
+                { value: "curtain", label: I18n.tr("Curtain: slides apart") },
+                { value: "blinds", label: I18n.tr("Blinds: staggered slats") },
+                { value: "zoom", label: I18n.tr("Zoom: flies in") },
+                { value: "fade", label: I18n.tr("Fade") },
+                { value: "none", label: I18n.tr("None") }
+            ]
+        }
+        DropdownRow {
+            title: I18n.tr("When you log out, restart or shut down")
+            subtitle: I18n.tr("Plays after the power menu's countdown, before the action")
+            icon: "logout"
+            target: Settings.data.session
+            key: "outro"
+            options: [
+                { value: "curtain", label: I18n.tr("Curtain: closes together") },
+                { value: "bloom", label: I18n.tr("Bloom: closes in on the center") },
+                { value: "blinds", label: I18n.tr("Blinds: staggered slats") },
+                { value: "zoom", label: I18n.tr("Zoom") },
+                { value: "fade", label: I18n.tr("Fade") },
+                { value: "none", label: I18n.tr("None") }
+            ]
+        }
+        SliderRow { advanced: true; title: I18n.tr("Duration"); icon: "timer"; target: Settings.data.session; key: "duration"; from: 400; to: 3000; stepSize: 100; suffix: " ms" }
+        SwitchRow { advanced: true; title: I18n.tr("Greeting"); subtitle: I18n.tr("\"Good evening, you\" with the date, or \"See you soon\""); icon: "waving_hand"; target: Settings.data.session; key: "greeting" }
+        SettingRow {
+            title: I18n.tr("Preview")
+            subtitle: I18n.tr("Plays the animation without logging you out")
+            icon: "play_circle"
+            Row {
+                spacing: 6
+                FButton { text: I18n.tr("Log in"); icon: "login"; variant: "tonal"; onClicked: SessionFx.playIntro(true) }
+                FButton { text: I18n.tr("Log out"); icon: "logout"; variant: "tonal"; onClicked: SessionFx.playOutro(I18n.tr("Logging out…"), null, true) }
+            }
+        }
+    }
+}

@@ -41,14 +41,27 @@ CompactPage {
           note: I18n.tr("Whole screens and single windows, with GNOME's own picker. Pulls in some GNOME libraries.") }
     ]
     // Umbriel's portal has no file picker of its own, so GTK's is a choice there.
-    // KDE's isn't offered on niri.
-    readonly property var pickers: (Niri.compositor === "umbriel" ? [
-        { value: "gtk", label: "GTK", pkg: "xdg-desktop-portal-gtk", note: I18n.tr("GTK's dialog, the default on Umbriel.") }
-    ] : []).concat([
-        { value: "gnome", label: I18n.tr("GNOME"), pkg: "xdg-desktop-portal-gnome", note: I18n.tr("GNOME's dialog (pulls in GNOME libraries).") }
-    ], Niri.isNiri ? [] : [
-        { value: "kde", label: I18n.tr("KDE"), pkg: "xdg-desktop-portal-kde", note: I18n.tr("KDE's Qt dialog with Dolphin-style places.") }
-    ])
+    // KDE's isn't offered on niri. Any other installed FileChooser portal is included too.
+    readonly property var pickers: {
+        const known = (Niri.compositor === "umbriel" ? [
+            { value: "gtk", label: "GTK", pkg: "xdg-desktop-portal-gtk", note: I18n.tr("GTK's dialog, the default on Umbriel.") }
+        ] : []).concat([
+            { value: "gnome", label: I18n.tr("GNOME"), pkg: "xdg-desktop-portal-gnome", note: I18n.tr("GNOME's dialog (pulls in GNOME libraries).") }
+        ], Niri.isNiri ? [] : [
+            { value: "kde", label: I18n.tr("KDE"), pkg: "xdg-desktop-portal-kde", note: I18n.tr("KDE's Qt dialog with Dolphin-style places.") }
+        ]);
+        const seen = known.map(p => p.value);
+        const extras = (st.installed ?? []).filter(p =>
+            p.interfaces && p.interfaces.includes("FileChooser") &&
+            !seen.includes(p.name) && !(p.name === "kde" && Niri.isNiri)
+        ).map(p => ({
+            value: p.name,
+            label: p.name,
+            pkg: (st.packages && st.packages[p.name]) || ("xdg-desktop-portal-" + p.name),
+            note: p.note || I18n.tr("XDG portal file chooser backend.")
+        }));
+        return known.concat(extras);
+    }
 
     readonly property var names: st.installed.map(p => p.name)
     readonly property var picker: pickers.find(p => p.value === fileChooser) ?? null

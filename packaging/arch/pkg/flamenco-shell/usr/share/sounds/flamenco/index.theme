@@ -1,0 +1,8 @@
+[Sound Theme]
+Name=Flamenco
+Comment=Low wooden knocks and muted taps for Flamenco Shell
+Inherits=freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo
