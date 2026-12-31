@@ -23,12 +23,16 @@ CompactPage {
         title: I18n.tr("Switcher")
         DropdownRow {
             title: I18n.tr("Style")
-            subtitle: page.w.picker === "cardpaper" ? I18n.tr("Tilted portrait cards over a full wallpaper preview") : page.w.picker === "stacked" ? I18n.tr("Overlapping wide previews") : page.w.picker === "grid" ? I18n.tr("A grid of thumbnails in a panel") : I18n.tr("A 3D cover flow over the screen, with the picture's colors. ← → browse, Enter applies.")
+            subtitle: page.w.picker === "cardpaper" ? I18n.tr("Tilted portrait cards over a full wallpaper preview") : page.w.picker === "cards" ? I18n.tr("Overlapping wide previews") : page.w.picker === "grid" ? I18n.tr("A grid of thumbnails in a panel") : I18n.tr("A 3D cover flow over the screen, with the picture's colors. ← → browse, Enter applies.")
             icon: "view_carousel"
             target: page.w
             key: "picker"
-            options: [{ value: "cardpaper", label: "CardPaper" }, { value: "stacked", label: I18n.tr("Stacked") },
-                { value: "carousel", label: I18n.tr("Carousel"), icon: "view_carousel" }, { value: "grid", label: I18n.tr("Grid"), icon: "grid_view" }]
+            options: [
+                { value: "grid", label: I18n.tr("Grid"), icon: "grid_view" },
+                { value: "carousel", label: I18n.tr("Carousel"), icon: "view_carousel" },
+                { value: "cards", label: I18n.tr("Cards") },
+                { value: "cardpaper", label: "CardPaper" }
+            ]
         }
         DropdownRow {
             visible: page.w.picker === "grid"

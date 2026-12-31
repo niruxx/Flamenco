@@ -269,8 +269,7 @@ Singleton {
             // The app switcher (Alt+Tab)
             property JsonObject switcher: JsonObject {
                 property bool previews: true         // pictures of the windows on the cards, where the compositor allows it
-                property string layout: "cards"       // cards, profiles, cardpaper, stacked, grid, list, icons, compact or full-screen styles
-                property string look: "tonal"         // Material 3: tonal | filled | outlined
+                property string layout: "cards"       // cardpaper | cards | compact | list
             }
 
             // Package updates in the bar (`flamenco updates`)
@@ -444,7 +443,7 @@ Singleton {
                 // without one shows `current`, which also drives "colors from wallpaper".
                 property bool perScreen: false
                 property var screens: ({})
-                property string picker: "grid"       // carousel | cardpaper | stacked | grid
+                property string picker: "grid"       // grid | carousel | cards | cardpaper
                 // live wallpapers: videos (mp4, webm, mkv, mov) and GIFs in the folder play on the desktop
                 property bool live: true              // off: they show a still
                 property bool livePauseSaver: true    // still while the power profile is Power saver (they play on battery otherwise)
@@ -826,7 +825,8 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 32
+    readonly property var switcherLayouts: ["cardpaper", "cards", "compact", "list"]
+    readonly property int currentVersion: 34
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -996,6 +996,10 @@ Singleton {
         // The default bar's widgets changed. A bar whose widgets were changed by hand stays.
         if (v < 32)
             LayoutDefaults.refreshWidgets(adapter.bar);
+        if (v < 33 && adapter.wallpaper.picker === "stacked")
+            adapter.wallpaper.picker = "cards";
+        if (v < 34 && !switcherLayouts.includes(adapter.switcher.layout))
+            adapter.switcher.layout = "cards";
         adapter.configVersion = currentVersion;
     }
 

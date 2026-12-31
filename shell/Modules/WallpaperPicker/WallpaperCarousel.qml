@@ -12,7 +12,7 @@ import qs.Modules.Background
 // The wallpaper switcher as a carousel (Settings → Wallpaper → Switcher): the
 // wallpapers in a 3D cover flow over the selected one, blurred, with its colors
 // and name below. ← → browse, Enter applies, / searches, ↑ ↓ switch to Wallhaven / KDE Store / Live,
-// Esc closes. CardPaper and Stacked apply any clicked card or the centered
+// Esc closes. CardPaper and Cards apply any clicked card or the centered
 // card with Space. Classic cover flow centers side cards before applying.
 Variants {
     model: Panels.screensFor("wallpaper")
@@ -35,21 +35,23 @@ Variants {
         }
         readonly property string selected: files[view.currentIndex] ?? ""
         readonly property string applied: Wallpapers.forScreen(screenName)
-        readonly property bool stacked: Settings.data.wallpaper.picker === "stacked"
-        readonly property bool paper: stacked || Settings.data.wallpaper.picker === "cardpaper"
+        readonly property bool stacked: Settings.data.wallpaper.picker === "cards"
+        readonly property bool cardPaper: Settings.data.wallpaper.picker === "cardpaper"
+        readonly property bool paper: stacked || cardPaper
         readonly property real cardW: paper ? cardH * (stacked ? 1.2 : 0.58) : Math.round(Math.min(760, width * 0.42))
         readonly property real cardH: paper ? Math.min(height * 0.53, width * (stacked ? 0.37 : 0.54)) : Math.round(cardW * (modelData.height > 0 ? modelData.height / modelData.width : 9 / 16))
 
-        function apply(index = view.currentIndex) {
+        function apply(index = view.currentIndex, closeAfter = false) {
             const path = files[index];
             if (!path) return;
             if (paper) {
                 view.currentIndex = index;
                 keys.forceActiveFocus();
                 Wallpapers.cfg.solid = false;
-                backdrop.item?.confirm();
+                if (!closeAfter) backdrop.item?.confirm();
             }
             Wallpapers.set(path, screenName);
+            if (closeAfter) close();
         }
         function close() {
             Panels.close();
@@ -159,9 +161,10 @@ Variants {
                     view.currentIndex = view.count - 1;
                 else if (k === Qt.Key_Space && win.paper && win.source === "folder") {
                     if (!event.isAutoRepeat) win.apply();
-                } else if (k === Qt.Key_Return || k === Qt.Key_Enter)
-                    win.apply();
-                else if (k === Qt.Key_Up || k === Qt.Key_Down)
+                } else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+                    if (!event.isAutoRepeat && win.source === "folder")
+                        win.apply(view.currentIndex, win.cardPaper);
+                } else if (k === Qt.Key_Up || k === Qt.Key_Down)
                     win.source = (k === Qt.Key_Down ? { folder: "wallhaven", wallhaven: "kde", kde: "live", live: "folder" } : { folder: "live", live: "kde", kde: "wallhaven", wallhaven: "folder" })[win.source];
                 else if (k === Qt.Key_Slash || k === Qt.Key_F && event.modifiers & Qt.ControlModifier)
                     search.focusInput();
@@ -180,18 +183,14 @@ Variants {
             opacity: win.p
             scale: 0.94 + 0.06 * win.p
 
-            // Leave the wallpaper unobstructed until the pointer leaves the cards.
-            HoverHandler { id: pointer }
-            readonly property bool showTools: !win.paper || win.source !== "folder"
-                || search.input.activeFocus || win.query !== ""
-                || (pointer.hovered && Math.abs(pointer.point.position.y - height / 2) > height * 0.29)
+            SwitcherSurface { controls: top }
+            SwitcherSurface { controls: bottomTools }
 
             // ── top: source, search, shuffle ──
             RowLayout {
                 id: top
-                opacity: parent.showTools ? 1 : 0
-                Behavior on opacity { Anim {} }
-                scale: Math.min(1, (parent.width - 24) / Math.max(1, implicitWidth))
+                z: 2
+                scale: Math.min(1, (parent.width - 2 * Theme.sp3 - 24) / Math.max(1, implicitWidth))
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: Theme.barHeight + 40
@@ -285,7 +284,7 @@ Variants {
                 height: win.cardH + 80
                 // diffed, so a rescan doesn't send the carousel back to the first card
                 model: ScriptModel { values: win.files }
-                pathItemCount: Math.min(win.paper && !win.stacked ? 7 : 9, Math.max(1, win.files.length))
+                pathItemCount: Math.min(win.cardPaper ? 7 : 9, Math.max(1, win.files.length))
                 cacheItemCount: 4
                 preferredHighlightBegin: 0.5
                 preferredHighlightEnd: 0.5
@@ -587,12 +586,13 @@ Variants {
 
             // ── bottom: its name, colors, place, Apply ──
             ColumnLayout {
+                id: bottomTools
                 visible: win.source === "folder" && view.count > 0
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: win.paper ? 12 : 36
-                opacity: parent.showTools ? 1 : 0
-                Behavior on opacity { Anim {} }
+                anchors.bottomMargin: win.paper ? Theme.sp3 + 12 : 36
+                scale: Math.min(1, (parent.width - 2 * Theme.sp3 - 24) / Math.max(1, implicitWidth))
+                z: 2
                 spacing: 10
 
                 FText {
@@ -651,7 +651,8 @@ Variants {
                 }
                 FText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: win.paper ? I18n.tr("← → browse  ·  Click a card or press Space to apply") : I18n.tr("← → browse  ·  ↑ ↓ wallpapers / Wallhaven / KDE Store / Live  ·  Enter apply  ·  / search  ·  R shuffle  ·  F favorite  ·  click the centre card to apply")
+                    text: win.cardPaper ? I18n.tr("← → browse  ·  Space applies  ·  Enter applies and closes")
+                        : win.paper ? I18n.tr("← → browse  ·  Click a card or press Space to apply") : I18n.tr("← → browse  ·  ↑ ↓ wallpapers / Wallhaven / KDE Store / Live  ·  Enter apply  ·  / search  ·  R shuffle  ·  F favorite  ·  click the centre card to apply")
                     color: Qt.rgba(1, 1, 1, 0.6)
                     font.pixelSize: Theme.fsXs
                 }

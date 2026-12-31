@@ -157,6 +157,21 @@ ShellRoot {
                 session = self.launch()["session"]
                 self.assertEqual({k: session[k] for k in expected}, expected)
 
+    def test_switcher_upgrade(self):
+        self.settings.parent.mkdir(parents=True)
+        for layout, expected in (("android", "cards"), ("cardpaper", "cardpaper"), ("compact", "compact"), ("list", "list")):
+            with self.subTest(layout=layout):
+                self.settings.write_text(json.dumps({"configVersion": 33, "switcher": {
+                    "layout": layout, "look": "filled", "previews": False}}))
+                switcher = self.launch()["switcher"]
+                self.assertEqual(switcher["layout"], expected)
+                self.assertFalse(switcher["previews"])
+
+    def test_stacked_wallpapers_become_cards(self):
+        self.settings.parent.mkdir(parents=True)
+        self.settings.write_text(json.dumps({"configVersion": 32, "wallpaper": {"picker": "stacked"}}))
+        self.assertEqual(self.launch()["wallpaper"]["picker"], "cards")
+
     def test_unchanged_old_widgets_become_the_new_ones(self):
         old = {"left": ["launcher", "workspaces"], "center": ["media"], "workspaceStyle": "pills",
                "right": ["recording", "privacy", "tray", "network", "bluetooth", "audio", "battery",

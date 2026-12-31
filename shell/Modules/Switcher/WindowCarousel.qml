@@ -8,29 +8,7 @@ import qs.Widgets
 Item {
     id: root
     required property var sw
-    property string query: ""
     readonly property int count: Switcher.list.length
-    readonly property int spaces: new Set(Switcher.list.map(w => w.workspace_id)).size
-    Connections {
-        target: Switcher
-        function onOpenChanged() { root.query = ""; }
-    }
-
-    function search(event) {
-        if (event.key === Qt.Key_Backspace)
-            query = query.slice(0, -1);
-        else if (event.text.length === 1 && event.text >= " ")
-            query += event.text;
-        else
-            return false;
-        if (query) {
-            const match = Switcher.list.findIndex(w =>
-                (sw.appName(w) + " " + w.title).toLowerCase().includes(query.toLowerCase()));
-            if (match >= 0)
-                Switcher.index = match;
-        }
-        return true;
-    }
 
     component Label: FText {
         color: Theme.text
@@ -66,9 +44,9 @@ Item {
     Item {
         id: frame
         anchors.centerIn: parent
-        readonly property real ratio: Math.min(1, root.height / 482, root.width / 360)
+        readonly property real ratio: Math.min(1, root.height / height, root.width / 360)
         width: root.width / ratio
-        height: 482
+        height: 350
         scale: ratio
         clip: true
 
@@ -83,46 +61,6 @@ Item {
                 GradientStop { position: 1; color: "transparent" }
             }
         }
-        Pill {
-            x: 18
-            y: 22
-            height: 28
-            symbol: "select_window"
-            width: 29
-        }
-        Label {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 17
-            font.pixelSize: 17
-            text: I18n.tr("Switch Windows")
-        }
-        Pill {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 37
-            color: "transparent"
-            symbol: "keyboard"
-            text: I18n.tr("Alt + Tab")
-            opacity: 0.75
-        }
-        Row {
-            anchors.right: parent.right
-            anchors.rightMargin: 18
-            y: 22
-            spacing: 10
-            Pill {
-                visible: frame.width >= 800
-                height: 28
-                symbol: "grid_view"
-                text: I18n.tr("Grid View • All Workspaces")
-            }
-            Pill {
-                height: 28
-                width: root.query && frame.width >= 920 ? 158 : 90
-                symbol: "search"
-                text: root.query || I18n.tr("Search: …")
-            }
-        }
-
         Repeater {
             id: parentRepeater
             // Show at most three neighbors per side. With six windows the
@@ -140,21 +78,12 @@ Item {
                 width: selected ? 284 : 180
                 height: selected ? 294 : 220
                 x: frame.width / 2 - width / 2 + offset * 194 + Math.sign(offset) * 54
-                y: 240 - height / 2
+                y: 164 - height / 2
                 radius: Theme.rLg
-                color: selected ? Theme.alpha(Theme.accent, 0.30) : hover.hovered ? Theme.alpha(Theme.accent, 0.19) : Theme.alpha(Theme.text, 0.07)
-                border.width: selected ? 2 : 1
-                border.color: selected ? Theme.accent : Theme.alpha(Theme.accent, 0.24)
+                color: hover.hovered && !selected ? Theme.alpha(Theme.accent, 0.08) : root.sw.itemBg(selected)
+                border.width: root.sw.itemBorderW(selected)
+                border.color: root.sw.itemBorder(selected)
                 z: selected ? 1 : 0
-                Rectangle {
-                    visible: card.selected
-                    anchors.fill: parent
-                    anchors.margins: -5
-                    radius: parent.radius + 5
-                    color: "transparent"
-                    border.width: 5
-                    border.color: Theme.alpha(Theme.accent, 0.17)
-                }
                 AppIcon {
                     x: card.pad
                     y: 15
@@ -257,7 +186,7 @@ Item {
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 411
+            y: 326
             spacing: 7
             Repeater {
                 model: Math.min(root.count, 12)
@@ -270,21 +199,6 @@ Item {
                     color: current ? Theme.accent : Theme.alpha(Theme.text, 0.32)
                 }
             }
-        }
-        Label {
-            x: 18
-            y: 448
-            visible: frame.width > 520
-            opacity: 0.76
-            font.pixelSize: 11
-            text: root.count + (root.count === 1 ? I18n.tr(" window") : I18n.tr(" windows")) + I18n.tr(" across ") + root.spaces + (root.spaces === 1 ? I18n.tr(" workspace") : I18n.tr(" workspaces"))
-        }
-        Pill {
-            anchors.right: parent.right
-            anchors.rightMargin: 18
-            y: 441
-            height: 28
-            text: I18n.tr("⇥  Tab to navigate    │    ↵  Select    │    Esc Cancel")
         }
     }
 }

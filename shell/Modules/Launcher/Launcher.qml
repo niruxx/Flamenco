@@ -26,6 +26,10 @@ Variants {
         readonly property bool searchTop: topLeftDrawer || startMenu
         bottomDrawer: !startMenu && (placement === "bottom" || placement === "bottom-left")
 
+        // Fractional scaling can round the frame and drawer onto different pixels.
+        margins.bottom: bottomDrawer && Theme.barPos !== "bottom" && Theme.barBg.a === 1
+            ? -Math.min(2, Theme.frameInset) : 0
+
         topLeftDrawer: !startMenu && placement === "top-left" && Settings.data.dock.enabled && Settings.data.dock.style === "unity"
         drawerColor: Theme.alpha(Theme.unitySurface, Theme.panelOp)
 

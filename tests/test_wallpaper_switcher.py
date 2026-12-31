@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which("qs") and os.getenv("WAYLAND_DISPLAY"), "requires Quickshell on Wayland")
 class WallpaperPickerTest(unittest.TestCase):
-    def test_card_click_and_space(self):
+    def test_cards_and_cardpaper_controls(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             shell = root / "shell"
@@ -77,7 +77,15 @@ ShellRoot {
                     keys.handleKey({key: Qt.Key_Space, isAutoRepeat: false});
                     check(win.applied === win.files[i], "space");
                 } else if (step === 10) {
-                    Settings.data.wallpaper.picker = "stacked";
+                    check(top.visible && top.opacity === 1 && bottomTools.visible && bottomTools.opacity === 1, "controls");
+                    view.currentIndex = 1;
+                    keys.handleKey({key: Qt.Key_Return, isAutoRepeat: true});
+                    check(win.shown && win.applied === win.files[2], "ignore repeat");
+                    keys.handleKey({key: Qt.Key_Return, isAutoRepeat: false});
+                    check(!win.shown && win.applied === win.files[1], "enter applies and closes");
+                } else if (step === 11) {
+                    Settings.data.wallpaper.picker = "cards";
+                    Panels.open("wallpaper", win.screenName);
                 } else if (step === 17) {
                     win.apply(1);
                 } else if (step === 21) {

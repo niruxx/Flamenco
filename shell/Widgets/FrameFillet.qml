@@ -10,14 +10,17 @@ Canvas {
     property string edge: f.host.edge
     property bool alongTop: f.host.alongTop
     readonly property color fill: host.color
-    width: r
+    // Extend the straight side under opaque bottom drawers to cover subpixel seams.
+    readonly property int overlap: alongTop && edge === "bottom" && fill.a === 1 ? 2 : 0
+    width: r + overlap
     height: r
-    x: f.alongTop ? (first ? -r : f.host.width) : (edge === "left" ? 0 : f.host.width - r)
+    x: f.alongTop ? (first ? -r : f.host.width - overlap) : (edge === "left" ? 0 : f.host.width - r)
     y: f.alongTop ? (edge === "top" ? 0 : f.host.height - r) : (first ? -r : f.host.height)
     // the cut-out circle's center: the corner of this square away from the bar and the card
     readonly property point hole: f.alongTop
         ? Qt.point(first ? 0 : r, edge === "top" ? r : 0)
         : Qt.point(edge === "left" ? r : 0, first ? 0 : r)
+    onOverlapChanged: requestPaint()
     onFillChanged: requestPaint()
     onHoleChanged: requestPaint()
     onVisibleChanged: if (visible) requestPaint()
@@ -39,10 +42,12 @@ Canvas {
             sweep -= 2 * Math.PI;
         while (sweep <= -Math.PI)
             sweep += 2 * Math.PI;
+        if (!first) ctx.translate(overlap, 0);
         ctx.fillStyle = f.fill;
         ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(o.x, o.y);
+        const extension = first ? overlap : -overlap;
+        ctx.moveTo(a.x + extension, a.y);
+        ctx.lineTo(o.x + extension, o.y);
         ctx.lineTo(b.x, b.y);
         ctx.arc(h.x, h.y, r, angB, angA, sweep < 0);
         ctx.closePath();
