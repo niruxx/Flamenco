@@ -2,6 +2,7 @@
   {
     "version": "1.0.0-RC2",
     "items": [
+      "Flamenco 2.0 is now the only layout. Upgrading switches the notch layout to Flamenco 2.0 and removes saved custom layouts.",
       "Umbriel is now the primary compositor. Settings covers its displays, shortcuts, window rules and screen sharing. Sway, Scroll, Mango and labwc support is new and not yet widely tested.",
       "Clicking a workspace in the bar switches to it on Umbriel 1.1.",
       "Settings → App theming has a Dark mode switch that GTK and Qt apps follow.",

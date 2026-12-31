@@ -1,3 +1,5 @@
 __pycache__/
 *.flamenco-tmp
 .qmlls.ini
+dist/
+/packaging/arch/pkg/

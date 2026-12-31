@@ -3404,6 +3404,7 @@
  "Wrong password": "Contraseña incorrecta",
  "X11 display": "Pantalla X11",
  "X11 when Wayland isn't there": "X11 cuando no hay Wayland",
+ "XDG portal file chooser backend.": "Motor del selector de archivos del portal XDG.",
  "XF86PowerOff": "XF86PowerOff",
  "YYYY-MM-DD HH:MM": "AAAA-MM-DD HH:MM",
  "Yes": "Sí",

@@ -69,8 +69,12 @@ ShellRoot {
 """)
             env = dict(os.environ, XDG_CONFIG_HOME=tmp, XDG_CACHE_HOME=tmp, XDG_STATE_HOME=tmp,
                        FLAMENCO_BIN="/usr/bin/false")
-            result = subprocess.run(["dbus-run-session", "--", "qs", "-p", str(shell)],
-                                    env=env, text=True, timeout=12,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            self.assertIn("BATTERY_OK", result.stdout)
-            self.assertIn("ICONS_OK", result.stdout)
+            # Detached helpers can keep a pipe open after Quickshell exits.
+            log = Path(tmp) / "qs.log"
+            with log.open("w") as stream:
+                result = subprocess.run(["dbus-run-session", "--", "qs", "-p", str(shell)],
+                                        env=env, timeout=12, stdout=stream, stderr=subprocess.STDOUT)
+            output = log.read_text()
+            self.assertEqual(result.returncode, 0, output)
+            self.assertIn("BATTERY_OK", output)
+            self.assertIn("ICONS_OK", output)

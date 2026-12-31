@@ -173,7 +173,12 @@ ShellRoot {
             }
         }""", 1))
             env = dict(os.environ, XDG_CONFIG_HOME=tmp, XDG_CACHE_HOME=tmp, XDG_STATE_HOME=tmp, XDG_DATA_HOME=tmp, XDG_DATA_DIRS=tmp)
-            result = subprocess.run([QS, "-p", str(shell)], env=env, text=True, timeout=10,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            self.assertNotRegex(result.stdout, r"ReferenceError|TypeError")
-            self.assertIn("MENU_OK", result.stdout)
+            # Detached helpers can keep a pipe open after Quickshell exits.
+            log = Path(tmp) / "qs.log"
+            with log.open("w") as stream:
+                result = subprocess.run([QS, "-p", str(shell)],
+                                        env=env, timeout=10, stdout=stream, stderr=subprocess.STDOUT)
+            output = log.read_text()
+            self.assertEqual(result.returncode, 0, output)
+            self.assertNotRegex(output, r"ReferenceError|TypeError")
+            self.assertIn("MENU_OK", output)

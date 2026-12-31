@@ -10,7 +10,7 @@
 
 ### 1. Install dependencies
 
-**Required:** `quickshell` (developed against 0.3.2 with Qt 6.12; 0.2 or newer should work), a compositor ([Umbriel](#umbriel-sway-mango) is recommended; `niri`, `Hyprland`, Sway, Scroll, Mango and labwc also work), `python3`. The *Material Symbols Rounded* icon font (Apache-2.0) and the default fonts, *Google Sans Flex* and *Google Sans Code* (OFL-1.1), are bundled in `shell/assets/fonts/`, so you don't need to install them. The Arch package also installs the Google Sans fonts into `/usr/share/fonts`, so GTK apps, Flatpaks and the login screen can use them too.
+**Required:** `quickshell` (developed against 0.3.2 with Qt 6.12; 0.3 or newer is needed: Fedora 45's own 0.2.1 snapshot crashes loading the settings), a compositor ([Umbriel](#umbriel-sway-mango) is recommended; `niri`, `Hyprland`, Sway, Scroll, Mango and labwc also work), `python3`. The *Material Symbols Rounded* icon font (Apache-2.0) and the default fonts, *Google Sans Flex* and *Google Sans Code* (OFL-1.1), are bundled in `shell/assets/fonts/`, so you don't need to install them. The Arch package also installs the Google Sans fonts into `/usr/share/fonts`, so GTK apps, Flatpaks and the login screen can use them too.
 
 **Optional** (each enables one feature):
 
@@ -46,6 +46,11 @@ Pick one:
 ```sh
 # Arch package (built from this checkout)
 cd packaging/arch && makepkg -si
+
+# Fedora package (built from this checkout; uses podman if rpmbuild isn't installed)
+packaging/fedora/build-local.sh
+sudo dnf copr enable errornointernet/quickshell    # Quickshell 0.3; Fedora's own is too old
+sudo dnf install ./dist/flamenco-shell-*.noarch.rpm
 
 # or install to ~/.local without a package
 make install            # → ~/.local/share/flamenco-shell + ~/.local/bin/flamenco
@@ -1126,7 +1131,7 @@ In **Settings → Appearance**:
 - **Color mode:** dark or light. **Switch automatically** changes it at sunset and sunrise (needs weather on, which knows your location) or on a schedule. Flipping it by hand lasts until the next switch.
 - **Palette:** Flamenco, Material Design, Nocturne, Liquid Glass, Y2K, Frutiger Aero, Unity, Breeze, Catppuccin, Rosé Pine, Nord, Tokyo Night, Gruvbox, Everforest, Dracula, Kanagawa, Solarized, One Dark, Monochrome, or *From wallpaper*.
 - **Accent:** keep the palette's accent, pick a swatch, or type any hex color. It recolors the whole shell, the window focus ring and your themed apps.
-- **Layout:** Flamenco has one layout, an attached top bar with the launcher, a wallpaper button and numbered workspaces on the left, media in the center, a clock on the right and a two-column control center, in a thin screen frame. Change each part on its own page (Bar, Dock, Launcher, Quick settings). **Settings → Reset → Desktop layout** brings the defaults back. Settings that used the earlier notch layout move to this one on upgrade; anything you changed by hand stays.
+- **Layout:** Flamenco has one layout, an attached top bar with the launcher, a wallpaper button and numbered workspaces on the left, the clock in the center, media, the tray, system controls and power on the right, and a two-column control center, in a thin screen frame. Change each part on its own page (Bar, Dock, Launcher, Quick settings). **Settings → Reset → Desktop layout** brings the defaults back. Settings that used the earlier notch layout move to this one on upgrade; anything you changed by hand stays.
   - The start menu is a setting of its own: search on top, your apps, then your account, files, settings, lock and power. Turn it on in **Settings → Launcher → Start menu**.
 - **Scrolling:** lists and pages scroll the standard way, with niri's scroll speed and direction; **Smooth scrolling** turns on Flamenco's gliding scroll with momentum. Things that move in steps (workspaces, volume, brightness, months) take one step per wheel notch, and a touchpad swipe adds up to one. Icons missing from your icon theme show a question mark.
 - **Text:** a text color for the shell (the palette's, the accent, or any color; dimmer text is mixed from it), optionally for apps too, and the text cursor's color (accent, text or any color) in the shell's text fields, GTK apps and terminals.
@@ -1332,6 +1337,7 @@ shell/Modules/               Bar, Background, ControlCenter, Launcher, Notificat
                              Session, Calendar, WallpaperPicker, Dock, Edges (hot corners), Settings
 data/                        desktop entry and icon for Flamenco Settings
 packaging/arch/              PKGBUILD and a makepkg-free build script
+packaging/fedora/            RPM spec and its build script
 tools/qmlcheck.py            static QML checks
 tools/screenshots.sh         regenerates docs/screenshots/
 tools/readme-assets.py       draws the README artwork in docs/assets/

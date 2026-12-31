@@ -16,13 +16,15 @@
 
 **Flamenco Shell** brings a bar, launcher, control center, notifications and lock screen to Wayland compositors. [Umbriel](docs/guide.md#umbriel-sway-mango) is the primary one. [niri](https://github.com/YaLTeR/niri) and [Hyprland](https://hyprland.org) are supported too, and there is new, not yet widely tested support for [Sway, Scroll, Mango and labwc](docs/guide.md#umbriel-sway-mango). It runs on [Quickshell](https://quickshell.org) and includes a Settings app for both the shell and your compositor.
 
-The default layout puts the launcher, a wallpaper button and numbered workspaces on the left, media in the middle and system controls on the right. Open Settings to move the bar to another edge or change its widgets.
+The default layout puts the launcher, a wallpaper button and numbered workspaces on the left, the clock in the middle, and media, system controls and power on the right. Open Settings to move the bar to another edge or change its widgets.
 
 Contributions made with AI and LLMs are welcome. Read the [AI usage policy](docs/ai-usage.md) and [pre-merge regression checklist](docs/regression-tests.md).
 
 ## Getting started
 
 Install Quickshell, Python 3 and your compositor. Flamenco bundles its fonts and icons. See the [dependency list](docs/guide.md#getting-started) for optional features such as Wi-Fi controls, clipboard history and live wallpapers.
+
+**Fedora 45:** The default repositories ship a Quickshell 0.2.1 snapshot that crashes when Flamenco loads its settings. The Flamenco RPM requires Quickshell 0.3 or newer. Follow the [installation guide](docs/guide.md#getting-started) to enable the `errornointernet/quickshell` COPR before installing.
 
 From the repository root, install to `~/.local` and check your setup. Make sure `~/.local/bin` is on your `PATH`.
 

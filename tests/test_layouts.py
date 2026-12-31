@@ -54,7 +54,8 @@ ShellRoot {
         self.assertEqual(settings["bar"]["height"], 36)
         self.assertEqual(settings["bar"]["left"], ["launcher", "wallpaper", "workspaces"])
         self.assertEqual(settings["bar"]["workspaceStyle"], "numbers")
-        self.assertEqual(settings["bar"]["center"], ["media"])
+        self.assertEqual(settings["bar"]["center"], ["clock"])
+        self.assertEqual(settings["bar"]["right"], self.NOTCH["bar"]["right"])
         self.assertEqual(settings["bar"]["startIcon"], "distro")
         self.assertFalse(settings["visualizer"]["band"])
         self.assertNotIn("startAction", settings["bar"])
@@ -156,13 +157,16 @@ ShellRoot {
                 session = self.launch()["session"]
                 self.assertEqual({k: session[k] for k in expected}, expected)
 
-    def test_old_default_left_side_gains_wallpaper_and_numbers(self):
-        old = {"left": ["launcher", "workspaces"], "workspaceStyle": "pills"}
-        new = {"left": ["launcher", "wallpaper", "workspaces"], "workspaceStyle": "numbers"}
+    def test_unchanged_old_widgets_become_the_new_ones(self):
+        old = {"left": ["launcher", "workspaces"], "center": ["media"], "workspaceStyle": "pills",
+               "right": ["recording", "privacy", "tray", "network", "bluetooth", "audio", "battery",
+                         "notifications", "clock", "quicksettings"]}
+        new = {k: self.NOTCH["bar"][k] for k in old}
+        dots, moved = {"workspaceStyle": "dots"}, {**old, "right": ["clock"]}
+        between = {**old, "left": new["left"], "workspaceStyle": "numbers"}
         self.settings.parent.mkdir(parents=True)
-        for version, bar, expected in ((30, old, new), (28, old, new), (31, old, old),
-                                       (30, {**old, "workspaceStyle": "dots"}, {**old, "workspaceStyle": "dots"}),
-                                       (30, {**old, "left": ["workspaces"]}, {**old, "left": ["workspaces"]})):
+        for version, bar, expected in ((30, old, new), (28, old, new), (31, between, new), (32, old, old),
+                                       (30, {**old, **dots}, {**new, **dots}), (30, moved, moved)):
             with self.subTest(version=version, bar=bar):
                 self.settings.write_text(json.dumps({"configVersion": version, "bar": bar}))
                 updated = self.launch()["bar"]
