@@ -244,7 +244,6 @@
  "A drop-down under the bar": "Un desplegable bajo la barra",
  "A floating card with search on top, and your account and the power button below": "Una tarjeta flotante con la búsqueda arriba, y tu cuenta y el botón de apagado abajo",
  "A full-height sheet from the side, with the date, the month and notifications grouped by app": "Una hoja a toda altura desde un lado, con la fecha, el mes y las notificaciones agrupadas por app",
- "A greeting with the date as you log in, then the desktop opens up (style in Appearance → Login & logout)": "Un saludo con la fecha al iniciar sesión, y luego se abre el escritorio (estilo en Apariencia → Inicio y cierre de sesión)",
  "A grid of thumbnails in a panel": "Una cuadrícula de miniaturas en un panel",
  "A line between pinned apps and the other running ones": "Una línea entre las apps fijadas y las demás abiertas",
  "A little darker at night, on top of your brightness": "Un poco más oscuro de noche, además de tu brillo",
@@ -859,7 +858,6 @@
  "Count screen time": "Contar el tiempo de pantalla",
  "Countdown": "Cuenta atrás",
  "Cover art and controls": "Carátula y controles",
- "Covers the screen with \"See you soon\" before logging out, restarting or shutting down. Off: they happen straight away.": "Cubre la pantalla con «Hasta pronto» antes de cerrar sesión, reiniciar o apagar. Desactivado: ocurren al instante.",
  "Create": "Crear",
  "Create an app password in Nextcloud: Settings → Security → Devices & sessions": "Crea una contraseña de aplicación en Nextcloud: Ajustes → Seguridad → Dispositivos y sesiones",
  "Create an app password with CalDAV access: Settings → Privacy & Security → App passwords": "Crea una contraseña de aplicación con acceso CalDAV: Settings → Privacy & Security → App passwords",
@@ -3001,7 +2999,6 @@
  "The time and date, large": "La hora y la fecha, en grande",
  "The time with its seconds, compact": "La hora con segundos, compacta",
  "The visualizers need it (System check, or: sudo pacman -S cava)": "Los visualizadores lo necesitan (Comprobación del sistema, o: sudo pacman -S cava)",
- "The welcome and goodbye screens, niri's own logout, and the slide-in are in Lock & Login → Session": "Las pantallas de bienvenida y despedida, el cierre de sesión de niri y la entrada deslizante están en Bloqueo e inicio de sesión → Sesión",
  "The whole picture, with bars": "La imagen entera, con bandas",
  "The whole screen: a Material surface with your windows as big cards in a grid": "Toda la pantalla: una superficie Material con tus ventanas como tarjetas grandes en una cuadrícula",
  "The whole screen: big cards in a row, the picked one forward and the rest set back": "Toda la pantalla: tarjetas grandes en fila, la elegida delante y las demás detrás",
@@ -3582,5 +3579,8 @@
  "← → width · ↑ ↓ height": "← → ancho · ↑ ↓ alto",
  "← → width · ↑ ↓ height · Enter or Esc when done": "← → ancho · ↑ ↓ alto · Intro o Esc al terminar",
  "⇥  Tab to navigate    │    ↵  Select    │    Esc Cancel": "⇥  Tab para navegar    │    ↵  Elegir    │    Esc Cancelar",
- "Restore one area at a time. Installed themes and security preferences are kept.": "Restaura un área a la vez. Se conservan los temas instalados y las preferencias de seguridad."
+ "Restore one area at a time. Installed themes and security preferences are kept.": "Restaura un área a la vez. Se conservan los temas instalados y las preferencias de seguridad.",
+ "A greeting with the date as you log in, then the desktop opens up (style in Appearance → Login & logout). Off: the desktop fades in.": "Un saludo con la fecha al iniciar sesión y luego se abre el escritorio (estilo en Apariencia → Inicio y cierre de sesión). Desactivado: el escritorio aparece con un fundido.",
+ "Covers the screen with \"See you soon\" before logging out, restarting or shutting down. Off: the screen fades out.": "Cubre la pantalla con «Hasta pronto» antes de cerrar sesión, reiniciar o apagar. Desactivado: la pantalla se funde a negro.",
+ "The styles below are for the welcome and goodbye screens, in Lock & Login → Session. With those off, the screen simply fades; None turns the fade off too.": "Los estilos de abajo son para las pantallas de bienvenida y despedida, en Bloqueo e inicio → Sesión. Si están desactivadas, la pantalla solo se funde; Ninguna quita también el fundido."
 }

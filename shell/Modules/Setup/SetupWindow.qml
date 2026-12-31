@@ -51,7 +51,7 @@ LazyLoader {
             Settings.flushChanges();
             Panels.setupOpen = false;
             if (playWelcome)
-                SessionFx.playIntro(true);
+                SessionFx.playIntro(false);
         }
 
         Component { id: displaysC; DisplaysPage {} }

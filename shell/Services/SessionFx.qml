@@ -13,12 +13,13 @@ Singleton {
     readonly property var presets: ["bloom", "curtain", "blinds", "zoom", "fade"]
     property string mode: ""            // "" | intro | outro
     property string preset: "fade"
+    property bool plain: false          // fade to and from black, with no welcome or goodbye screen
     property string message: ""
     property string detail: ""
     property real cover: 0
     property bool preview: false
     property var pending: null          // action to run once an outro has covered the screen
-    readonly property int duration: Theme.speed <= 0 ? 0 : Math.max(300, cfg.duration) / Theme.speed
+    readonly property int duration: Theme.speed <= 0 ? 0 : (plain ? 600 : Math.max(300, cfg.duration)) / Theme.speed
 
     // 0 → 1 as the bar, the dock and the desktop widgets slide in after logging in
     // (Settings → Lock & Login → Session); 1 otherwise, e.g. after `flamenco restart`
@@ -65,17 +66,39 @@ Singleton {
     function startup() {
         if (Quickshell.env("FLAMENCO_INTRO") === "1" && !persist.introPlayed) {
             persist.introPlayed = true;
-            // the desktop starts hidden and slides in once the welcome screen has opened up
-            if (cfg.slideIn ?? true) {
-                revealBar = 0;
-                revealDock = 0;
-                revealDesk = 0;
-            }
-            if ((cfg.welcome ?? true) && cfg.intro !== "none")
-                introDelay.start();
-            else
-                revealDelay.start();
+            // covered from the first frame, so the desktop doesn't show before the fade.
+            // The settings file is still loading: what to play is decided once it's in.
+            plain = true;
+            cover = 1;
+            mode = "intro";
+            starting = true;
+            begin();
         }
+    }
+    property bool starting: false
+    function begin() {
+        if (!starting || !Settings.ready)
+            return;
+        starting = false;
+        // the desktop starts hidden and slides in once the welcome screen has opened up
+        if (cfg.slideIn) {
+            revealBar = 0;
+            revealDock = 0;
+            revealDesk = 0;
+        }
+        if (cfg.intro === "none") {
+            cover = 0;
+            mode = "";
+            revealDelay.start();
+        } else if (cfg.welcome) {
+            introDelay.start();
+        } else {
+            playIntro(false);
+        }
+    }
+    Connections {
+        target: Settings
+        function onReadyChanged() { root.begin(); }
     }
 
     PersistentProperties {
@@ -84,31 +107,34 @@ Singleton {
         property bool introPlayed: false
     }
 
+    // previews always show the welcome or goodbye screen, even while it's off
     function playIntro(isPreview) {
         const p = cfg.intro;
         if (p === "none" && !isPreview)
             return;
         anim.stop();
         preview = !!isPreview;
-        preset = p === "none" || !presets.includes(p) ? "fade" : p;
+        plain = !isPreview && !cfg.welcome;
+        preset = plain || !presets.includes(p) ? "fade" : p;
         message = cfg.greeting ? greeting() : "";
         detail = cfg.greeting ? I18n.locale.toString(new Date(), "dddd, d MMMM") : "";
         cover = 1;
         mode = "intro";
-        hold.interval = 700;
+        hold.interval = plain ? 300 : 700;
         hold.start();
     }
 
     function playOutro(label, action, isPreview) {
         const p = cfg.outro;
-        if ((p === "none" || !(cfg.goodbye ?? true) || duration === 0) && !isPreview) {
+        if ((p === "none" || Theme.speed <= 0) && !isPreview) {
             if (action)
                 action();
             return;
         }
         anim.stop();
         preview = !!isPreview;
-        preset = p === "none" || !presets.includes(p) ? "fade" : p;
+        plain = !isPreview && !cfg.goodbye;
+        preset = plain || !presets.includes(p) ? "fade" : p;
         message = cfg.greeting ? I18n.tr("See you soon, ") + Paths.user : "";
         detail = label;
         pending = action ?? null;
@@ -164,7 +190,7 @@ Singleton {
         easing.bezierCurve: Theme.curves.emphasized
         onFinished: {
             if (root.mode === "outro" && root.cover >= 1) {
-                hold.interval = 450;
+                hold.interval = root.plain ? 100 : 450;
                 hold.start();
             } else if (root.cover <= 0) {
                 root.mode = "";

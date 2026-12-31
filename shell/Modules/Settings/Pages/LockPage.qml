@@ -122,14 +122,14 @@ CompactPage {
 
         SwitchRow {
             title: I18n.tr("Welcome screen")
-            subtitle: I18n.tr("A greeting with the date as you log in, then the desktop opens up (style in Appearance → Login & logout)")
+            subtitle: I18n.tr("A greeting with the date as you log in, then the desktop opens up (style in Appearance → Login & logout). Off: the desktop fades in.")
             icon: "waving_hand"
             target: sess.c
             key: "welcome"
         }
         SwitchRow {
             title: I18n.tr("Goodbye screen")
-            subtitle: I18n.tr("Covers the screen with \"See you soon\" before logging out, restarting or shutting down. Off: they happen straight away.")
+            subtitle: I18n.tr("Covers the screen with \"See you soon\" before logging out, restarting or shutting down. Off: the screen fades out.")
             icon: "logout"
             target: sess.c
             key: "goodbye"

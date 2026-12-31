@@ -663,14 +663,14 @@ Singleton {
 
             // Login / logout animations
             property JsonObject session: JsonObject {
-                property string intro: "bloom"        // bloom | curtain | blinds | zoom | fade | none
-                property string outro: "curtain"
+                property string intro: "fade"         // bloom | curtain | blinds | zoom | fade | none
+                property string outro: "fade"
                 property int duration: 1400           // ms
                 property bool greeting: true
-                property bool welcome: true           // the welcome screen when you log in
-                property bool goodbye: true           // the goodbye screen before logging out, restarting or shutting down
+                property bool welcome: false          // the welcome screen when you log in; off: a plain fade (unless intro is none)
+                property bool goodbye: false          // the goodbye screen before logging out, restarting or shutting down; off: a plain fade
                 property string logout: "flamenco"    // flamenco (straight out, after the goodbye) | niri (niri's own "Exit niri?" prompt)
-                property bool slideIn: true           // the bar, dock and desktop widgets slide in when you log in
+                property bool slideIn: false          // the bar, dock and desktop widgets slide in when you log in
                 property int slideDuration: 900       // ms each one takes
                 property int slideStagger: 180        // ms between the bar, the dock and the widgets
             }
@@ -826,7 +826,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 29
+    readonly property int currentVersion: 30
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -980,6 +980,18 @@ Singleton {
             if (v < 27 ? a.layoutPreset === "modern-full" : ["flamenco", "modern"].includes(a.layoutPreset))
                 LayoutDefaults.leaveNotch(adapter);
             a.layoutPreset = "";
+        }
+        if (v < 30) {
+            // A plain fade replaces the welcome and goodbye screens, unless they were set up by hand.
+            const s = adapter.session;
+            if (s.intro === "bloom" && s.outro === "curtain" && s.welcome && s.goodbye && s.slideIn
+                    && s.greeting && s.duration === 1400 && s.slideDuration === 900 && s.slideStagger === 180) {
+                s.intro = "fade";
+                s.outro = "fade";
+                s.welcome = false;
+                s.goodbye = false;
+                s.slideIn = false;
+            }
         }
         adapter.configVersion = currentVersion;
     }

@@ -474,7 +474,7 @@ Page {
         title: I18n.tr("Login & logout")
         SettingRow {
             title: I18n.tr("Turning them on or off")
-            subtitle: I18n.tr("The welcome and goodbye screens, niri's own logout, and the slide-in are in Lock & Login → Session")
+            subtitle: I18n.tr("The styles below are for the welcome and goodbye screens, in Lock & Login → Session. With those off, the screen simply fades; None turns the fade off too.")
             icon: "toggle_on"
             FButton {
                 text: I18n.tr("Session settings")

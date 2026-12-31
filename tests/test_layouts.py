@@ -141,3 +141,15 @@ ShellRoot {
                 self.assertEqual(updated["bar"]["style"], "notch")
                 self.assertEqual(updated["bar"]["height"], 34)
                 self.assertTrue(updated["visualizer"]["band"])
+
+    def test_session_defaults_to_a_plain_fade(self):
+        old = {"intro": "bloom", "outro": "curtain", "duration": 1400, "greeting": True, "welcome": True,
+               "goodbye": True, "slideIn": True, "slideDuration": 900, "slideStagger": 180}
+        fade = {"intro": "fade", "outro": "fade", "welcome": False, "goodbye": False, "slideIn": False}
+        session = self.launch()["session"]
+        self.assertEqual({k: session[k] for k in fade}, fade)
+        for changed, expected in (({}, fade), ({"intro": "zoom"}, {**old, "intro": "zoom"}), ({"goodbye": False}, {**old, "goodbye": False})):
+            with self.subTest(changed=changed):
+                self.settings.write_text(json.dumps({"configVersion": 29, "session": {**old, **changed}}))
+                session = self.launch()["session"]
+                self.assertEqual({k: session[k] for k in expected}, expected)

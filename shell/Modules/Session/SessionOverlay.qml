@@ -8,6 +8,7 @@ import qs.Widgets
 
 // Full-screen login / logout animation on every screen. The "cover" is the
 // blurred, dimmed wallpaper with a greeting; a mask decides how much of it shows.
+// With the welcome or goodbye screen off it is plain black, fading.
 Variants {
     model: Quickshell.screens
 
@@ -123,8 +124,17 @@ Variants {
             }
         }
 
+        // no welcome or goodbye screen: a plain fade
+        Rectangle {
+            anchors.fill: parent
+            visible: SessionFx.plain
+            color: "black"
+            opacity: win.c
+        }
+
         MultiEffect {
             id: coverEffect
+            visible: !SessionFx.plain
             anchors.fill: parent
             source: material
             maskEnabled: true
@@ -164,6 +174,7 @@ Variants {
 
         // ── greeting ──
         Column {
+            visible: !SessionFx.plain
             anchors.centerIn: parent
             spacing: Theme.sp3
             opacity: Math.max(0, (win.c - 0.35) / 0.65)
