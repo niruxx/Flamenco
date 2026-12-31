@@ -826,7 +826,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 30
+    readonly property int currentVersion: 31
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -991,6 +991,15 @@ Singleton {
                 s.welcome = false;
                 s.goodbye = false;
                 s.slideIn = false;
+            }
+        }
+        if (v < 31) {
+            // The wallpaper button and workspace numbers joined the default bar. A left side or a
+            // switcher style that was changed stays.
+            const b = adapter.bar;
+            if (Array.from(b.left || []).join() === "launcher,workspaces" && b.workspaceStyle === "pills") {
+                b.left = LayoutDefaults.defaults.bar.left.slice();
+                b.workspaceStyle = LayoutDefaults.defaults.bar.workspaceStyle;
             }
         }
         adapter.configVersion = currentVersion;

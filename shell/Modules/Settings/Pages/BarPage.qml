@@ -199,6 +199,7 @@ CompactPage {
             options: [{ value: "spread", label: I18n.tr("Spread") }, { value: "start", label: page.vert ? I18n.tr("Top") : I18n.tr("Left") }, { value: "center", label: page.vert ? I18n.tr("Middle") : I18n.tr("Center") }, { value: "end", label: page.vert ? I18n.tr("Bottom") : I18n.tr("Right") }]
         }
         SliderRow { advanced: true; title: I18n.tr("Icon size"); subtitle: I18n.tr("The bar's icons (they never outgrow its thickness)"); icon: "format_size"; target: page.b; key: "iconScale"; from: 0.8; to: 1.4; stepSize: 0.05; factor: 100; suffix: "%" }
+        WorkspaceNumbersRow {}
         ChoiceRow { title: I18n.tr("Workspace indicator"); subtitle: page.b.workspaceStyle === "apps" ? I18n.tr("Each workspace shows its apps' icons; the active one is filled") : ""; icon: "view_week"; target: page.b; key: "workspaceStyle"; options: [{ value: "pills", label: I18n.tr("Pills") }, { value: "numbers", label: I18n.tr("Numbers") }, { value: "dots", label: I18n.tr("Dots") }, { value: "apps", label: I18n.tr("App icons") }] }
         ChoiceRow { title: I18n.tr("CPU / RAM"); icon: "memory"; target: page.b; key: "statsStyle"; segWidth: 120; options: [{ value: "text", label: I18n.tr("Icons") }, { value: "rings", label: I18n.tr("Ring gauges") }, { value: "gauges", label: I18n.tr("Rings only") }] }
         SwitchRow { advanced: true; title: I18n.tr("Temperature with CPU / RAM"); icon: "thermostat"; target: page.b; key: "statsTemp" }

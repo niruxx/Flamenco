@@ -3582,5 +3582,7 @@
  "Restore one area at a time. Installed themes and security preferences are kept.": "Restaura un área a la vez. Se conservan los temas instalados y las preferencias de seguridad.",
  "A greeting with the date as you log in, then the desktop opens up (style in Appearance → Login & logout). Off: the desktop fades in.": "Un saludo con la fecha al iniciar sesión y luego se abre el escritorio (estilo en Apariencia → Inicio y cierre de sesión). Desactivado: el escritorio aparece con un fundido.",
  "Covers the screen with \"See you soon\" before logging out, restarting or shutting down. Off: the screen fades out.": "Cubre la pantalla con «Hasta pronto» antes de cerrar sesión, reiniciar o apagar. Desactivado: la pantalla se funde a negro.",
- "The styles below are for the welcome and goodbye screens, in Lock & Login → Session. With those off, the screen simply fades; None turns the fade off too.": "Los estilos de abajo son para las pantallas de bienvenida y despedida, en Bloqueo e inicio → Sesión. Si están desactivadas, la pantalla solo se funde; Ninguna quita también el fundido."
+ "The styles below are for the welcome and goodbye screens, in Lock & Login → Session. With those off, the screen simply fades; None turns the fade off too.": "Los estilos de abajo son para las pantallas de bienvenida y despedida, en Bloqueo e inicio → Sesión. Si están desactivadas, la pantalla solo se funde; Ninguna quita también el fundido.",
+ "Workspace numbers": "Números de los espacios de trabajo",
+ "Show each workspace's number in the bar's switcher": "Muestra el número de cada espacio de trabajo en el selector de la barra"
 }

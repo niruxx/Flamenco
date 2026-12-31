@@ -103,6 +103,7 @@ CompactPage {
     Group {
         pane: "bar-switcher"
         title: I18n.tr("Bar switcher")
+        WorkspaceNumbersRow {}
         ChoiceRow {
             title: I18n.tr("Style")
             icon: "more_horiz"

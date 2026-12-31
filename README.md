@@ -16,7 +16,7 @@
 
 **Flamenco Shell** brings a bar, launcher, control center, notifications and lock screen to Wayland compositors. [Umbriel](docs/guide.md#umbriel-sway-mango) is the primary one. [niri](https://github.com/YaLTeR/niri) and [Hyprland](https://hyprland.org) are supported too, and there is new, not yet widely tested support for [Sway, Scroll, Mango and labwc](docs/guide.md#umbriel-sway-mango). It runs on [Quickshell](https://quickshell.org) and includes a Settings app for both the shell and your compositor.
 
-The default layout puts workspaces on the left, media in the middle and system controls on the right. Open Settings to move the bar to another edge or change its widgets.
+The default layout puts the launcher, a wallpaper button and numbered workspaces on the left, media in the middle and system controls on the right. Open Settings to move the bar to another edge or change its widgets.
 
 Contributions made with AI and LLMs are welcome. Read the [AI usage policy](docs/ai-usage.md) and [pre-merge regression checklist](docs/regression-tests.md).
 

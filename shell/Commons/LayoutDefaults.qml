@@ -15,9 +15,9 @@ Singleton {
     readonly property var defaults: ({
         appearance: { palette: "noir", mode: "dark", accentOverride: "#897bff", screenFrame: true, frameWidth: 6, frameRadius: 15, blendPanels: true, roundness: 1, panelOpacity: 0.98, motionStyle: "expressive", panelEffect: "bloom", pageEffect: "slide" },
         bar: { position: "top", style: "attached", length: "full", arrange: "spread", endMargin: 0, height: 36, margin: 0, radius: 0, border: false,
-               workspaceStyle: "pills", batteryStyle: "outline", batteryPercent: false, statsStyle: "text", statsTemp: false, clockLayout: "time", clockAlign: "right",
+               workspaceStyle: "numbers", batteryStyle: "outline", batteryPercent: false, statsStyle: "text", statsTemp: false, clockLayout: "time", clockAlign: "right",
                startIcon: "distro", startLabel: "",
-               left: ["launcher", "workspaces"], center: ["media"],
+               left: ["launcher", "wallpaper", "workspaces"], center: ["media"],
                right: ["recording", "privacy", "tray", "network", "bluetooth", "audio", "battery", "notifications", "clock", "quicksettings"] },
         control: { style: "grid", placement: "bar", align: "auto", width: 480, columns: 2, panelSpacing: 1, activityPlacement: "bar", wallpaperPlacement: "bar" },
         dashboard: { style: "tabs", placement: "bar", width: 720, panelSpacing: 1.25, defaultTab: "overview" },
@@ -29,7 +29,7 @@ Singleton {
     // What the removed notch layout set differently. Only used to upgrade settings that had it.
     readonly property var retiredNotch: ({
         appearance: { screenFrame: false, panelOpacity: 1 },
-        bar: { workspaceStyle: "numbers", batteryStyle: "icon", batteryPercent: true, statsTemp: true, clockAlign: "center", startIcon: "flamenco" },
+        bar: { batteryStyle: "icon", batteryPercent: true, statsTemp: true, clockAlign: "center", startIcon: "flamenco" },
         visualizer: { style: "bars", band: true, bandPosition: "top", bandHeight: 120, symmetric: true }
     })
     readonly property var retiredNotchShape: ({ style: "notch", endMargin: 180, height: 34, radius: 12 })
