@@ -12,8 +12,7 @@ import qs.Modules.Background
 // The wallpaper switcher as a carousel (Settings → Wallpaper → Switcher): the
 // wallpapers in a 3D cover flow over the selected one, blurred, with its colors
 // and name below. ← → browse, Enter applies, / searches, ↑ ↓ switch to Wallhaven / KDE Store / Live,
-// Esc closes. CardPaper and Cards apply any clicked card or the centered
-// card with Space. Classic cover flow centers side cards before applying.
+// Clicking a card applies it and closes. Space keeps Cards and CardPaper open.
 Variants {
     model: Panels.screensFor("wallpaper")
 
@@ -38,8 +37,9 @@ Variants {
         readonly property bool stacked: Settings.data.wallpaper.picker === "cards"
         readonly property bool cardPaper: Settings.data.wallpaper.picker === "cardpaper"
         readonly property bool paper: stacked || cardPaper
-        readonly property real cardW: paper ? cardH * (stacked ? 1.2 : 0.58) : Math.round(Math.min(760, width * 0.42))
-        readonly property real cardH: paper ? Math.min(height * 0.53, width * (stacked ? 0.37 : 0.54)) : Math.round(cardW * (modelData.height > 0 ? modelData.height / modelData.width : 9 / 16))
+        readonly property real flowWidth: Math.round(Math.min(760, width * 0.42))
+        readonly property real cardW: paper ? cardH * (stacked ? 1.2 : 0.58) : flowWidth
+        readonly property real cardH: paper ? Math.min(height * 0.53, width * (stacked ? 0.37 : 0.54)) : Math.round(flowWidth * (modelData.height > 0 ? modelData.height / modelData.width : 9 / 16))
 
         function apply(index = view.currentIndex, closeAfter = false) {
             const path = files[index];
@@ -376,7 +376,7 @@ Variants {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton
-                            onClicked: win.apply(portrait.index)
+                            onClicked: win.apply(portrait.index, true)
                         }
                     }
                 }
@@ -462,7 +462,7 @@ Variants {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: card.centre ? win.apply() : view.currentIndex = card.index
+                            onClicked: win.apply(card.index, true)
                         }
                     }
                 }
@@ -525,6 +525,7 @@ Variants {
                     active: win.source === "wallhaven"
                     sourceComponent: WallhavenGrid {
                         screenName: win.screenName
+                        onWallpaperApplied: if (win.shown) win.close()
                         minSize: Qt.size(win.modelData.width, win.modelData.height)
                     }
                 }
@@ -548,6 +549,7 @@ Variants {
                     active: win.source === "kde"
                     sourceComponent: KdeStoreGrid {
                         screenName: win.screenName
+                        onWallpaperApplied: if (win.shown) win.close()
                     }
                 }
             }
@@ -570,6 +572,7 @@ Variants {
                     active: win.source === "live"
                     sourceComponent: LiveGrid {
                         screenName: win.screenName
+                        onWallpaperApplied: if (win.shown) win.close()
                     }
                 }
             }
@@ -646,13 +649,13 @@ Variants {
                         text: disabled ? I18n.tr("Applied") : I18n.tr("Apply")
                         icon: "check"
                         disabled: win.selected === win.applied && !(win.paper && Wallpapers.cfg.solid)
-                        onClicked: win.apply()
+                        onClicked: win.apply(view.currentIndex, true)
                     }
                 }
                 FText {
                     Layout.alignment: Qt.AlignHCenter
                     text: win.cardPaper ? I18n.tr("← → browse  ·  Space applies  ·  Enter applies and closes")
-                        : win.paper ? I18n.tr("← → browse  ·  Click a card or press Space to apply") : I18n.tr("← → browse  ·  ↑ ↓ wallpapers / Wallhaven / KDE Store / Live  ·  Enter apply  ·  / search  ·  R shuffle  ·  F favorite  ·  click the centre card to apply")
+                        : win.paper ? I18n.tr("← → browse  ·  Click a card or press Space to apply") : I18n.tr("← → browse  ·  ↑ ↓ wallpapers / Wallhaven / KDE Store / Live  ·  Enter apply  ·  / search  ·  R shuffle  ·  F favorite  ·  click any card to apply")
                     color: Qt.rgba(1, 1, 1, 0.6)
                     font.pixelSize: Theme.fsXs
                 }

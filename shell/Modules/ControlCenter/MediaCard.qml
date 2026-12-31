@@ -8,14 +8,14 @@ import qs.Widgets
 Rectangle {
     id: root
     signal openPlayer()
-    implicitHeight: Math.round(56 * Theme.scale)
-    radius: Theme.rLg
+    implicitHeight: Math.round(60 * Theme.scale)
+    radius: Theme.rXl
     color: Theme.alpha(Theme.accent, 0.12)
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: Math.round(6 * Theme.scale)
-        spacing: Theme.sp2
+        anchors.margins: Theme.sp2
+        spacing: Theme.sp3
 
         Rectangle {
             clip: true

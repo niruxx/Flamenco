@@ -366,7 +366,7 @@ Under **Settings → App switcher → Layout**, choose **CardPaper**, **Cards**,
 
 CardPaper and Cards show live previews by default. Turn them off under **Settings → App switcher → Window previews**. On Niri, the preview helper uses Python Pillow and keeps frames in memory only while the switcher is open. On Niri 25.11 and newer, Meta+Tab uses the system accent for the selection and the error color for urgent windows.
 
-Under **Settings → Wallpaper → Switcher → Style**, choose **Grid**, **Carousel**, **Cards**, or **CardPaper**. Cards keeps the overlapping wide previews previously called Stacked. In Cards and CardPaper, use the arrows to browse. Click a card or press **Space** to apply a wallpaper and keep browsing. In CardPaper, **Enter** applies the centered wallpaper and closes the switcher. Press **Esc** to close without applying another wallpaper.
+Under **Settings → Wallpaper → Switcher → Style**, choose **Grid**, **Carousel**, **Cards**, or **CardPaper**. Cards keeps the overlapping wide previews previously called Stacked. In all four styles, click a thumbnail to apply the wallpaper and close the switcher. In Cards and CardPaper, use the arrows to browse and press **Space** to apply a wallpaper and keep browsing. In CardPaper, **Enter** applies the centered wallpaper and closes the switcher. Press **Esc** to close without applying another wallpaper.
 
 ### Control center
 

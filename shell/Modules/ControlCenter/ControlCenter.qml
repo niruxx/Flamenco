@@ -13,7 +13,7 @@ Variants {
         id: panel
         name: "control"
         placement: Settings.data.control.placement || "bar"
-        cardPadding: Math.round(Theme.sp4 * panel.spacingScale)
+        cardPadding: Math.round((Theme.sp4 + Theme.sp1) * panel.spacingScale)
         hAlign: Settings.data.control.align === "auto" ? "right" : Settings.data.control.align
         followOrigin: Settings.data.control.align === "auto"
         readonly property bool dashboard: ["media", "weather", "wellbeing"].includes(detail)
@@ -76,6 +76,7 @@ Variants {
                     }
 
                     TileGrid {
+                        compact: panel.modelData.height < 1040 * Theme.scale
                         visible: panel.grid
                         Layout.fillWidth: true
                         screenName: panel.modelData.name

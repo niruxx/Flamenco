@@ -16,6 +16,7 @@ ColumnLayout {
     id: root
 
     property string screenName: ""
+    signal wallpaperApplied()
     property string query: ""
     property string sorting: "rating"       // rating | downloads | new
     property var results: []
@@ -44,6 +45,7 @@ ColumnLayout {
         const have = pathOf(r);
         if (have) {
             Wallpapers.set(have, screenName);
+            root.wallpaperApplied();
             return;
         }
         busy = r.id;
@@ -294,6 +296,7 @@ ColumnLayout {
                 root.pending = null;
                 Wallpapers.set(path, root.screenName);
                 Wallpapers.rescan();
+                root.wallpaperApplied();
             } else if (dl.phase === "discard") {
                 root.error = "";
             }

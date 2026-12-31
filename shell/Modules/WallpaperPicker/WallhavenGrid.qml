@@ -14,6 +14,7 @@ ColumnLayout {
     id: root
 
     property string screenName: ""
+    signal wallpaperApplied()
     property size minSize: Qt.size(1920, 1080)
     property string query: ""
     property string sorting: "toplist"
@@ -224,6 +225,7 @@ ColumnLayout {
                 root.pending = null;
                 Wallpapers.set(path, root.screenName);
                 Wallpapers.rescan();
+                root.wallpaperApplied();
                 return;
             }
             let result;

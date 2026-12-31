@@ -72,31 +72,46 @@ ColumnLayout {
     }
 
     // empty state, centered
-    ColumnLayout {
+    Item {
         visible: Notifs.history.count === 0
         Layout.fillWidth: true
-        Layout.topMargin: Theme.sp5
-        Layout.bottomMargin: Theme.sp5
-        spacing: 4
-        FIcon {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.bottomMargin: 6
-            icon: Notifs.dnd ? "notifications_paused" : "done_all"
-            size: 44
-            color: Theme.accent
-        }
-        FText {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            text: I18n.tr("You're all caught up")
-            font.pixelSize: Theme.fsLg
-            font.weight: Font.DemiBold
-        }
-        FText {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            text: Notifs.dnd ? I18n.tr("Do Not Disturb is on") : I18n.tr("New notifications will show up here")
-            dim: true
+        Layout.fillHeight: true
+        implicitHeight: emptyState.implicitHeight + 2 * Theme.sp5
+
+        ColumnLayout {
+            id: emptyState
+            anchors.centerIn: parent
+            width: parent.width
+            spacing: Theme.sp2
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.bottomMargin: Theme.sp2
+                implicitWidth: Math.round(64 * Theme.scale)
+                implicitHeight: implicitWidth
+                radius: width / 2
+                color: Theme.alpha(Theme.accent, 0.12)
+                FIcon {
+                    anchors.centerIn: parent
+                    icon: Notifs.dnd ? "notifications_paused" : "done_all"
+                    size: Math.round(32 * Theme.scale)
+                    color: Theme.accent
+                }
+            }
+            FText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: I18n.tr("You're all caught up")
+                font.pixelSize: Theme.fsLg
+                font.weight: Font.DemiBold
+            }
+            FText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: Notifs.dnd ? I18n.tr("Do Not Disturb is on") : I18n.tr("New notifications will show up here")
+                dim: true
+            }
         }
     }
 

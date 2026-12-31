@@ -16,8 +16,9 @@ Variants {
         name: "today"
         motionArea: "calendar"
         readonly property bool inbox: Notifs.own      // mako keeps no list to show
-        readonly property bool stacked: inbox && modelData.width < 800 * Theme.scale
-        cardWidth: Math.round((inbox && !stacked ? 760 : 400) * Theme.scale)
+        readonly property bool stacked: inbox && modelData.width < 860 * Theme.scale
+        cardWidth: Math.round((inbox && !stacked ? 836 : 440) * Theme.scale)
+        cardPadding: Theme.sp5
         onOpened: {
             resetScroll();
             if (inbox)
@@ -26,32 +27,31 @@ Variants {
 
         GridLayout {
             width: parent.width
-            columns: panel.stacked ? 1 : 3
-            columnSpacing: Theme.sp4
+            columns: panel.stacked ? 1 : 2
+            columnSpacing: Theme.sp5
             rowSpacing: Theme.sp4
 
             // made anew each time, so it opens on today
-            Loader {
-                id: days
+            Rectangle {
+                radius: Theme.rXl
+                color: Theme.surfaceHigh
+                implicitHeight: days.implicitHeight + Theme.sp4 * 2
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 Layout.alignment: Qt.AlignTop
-                active: panel.visible
-                sourceComponent: CalendarView {}
-            }
-            Rectangle {
-                visible: panel.inbox
-                Layout.fillWidth: panel.stacked
-                Layout.fillHeight: !panel.stacked
-                implicitWidth: 1
-                implicitHeight: 1
-                color: Theme.surfaceStroke
+                Loader {
+                    id: days
+                    anchors.fill: parent
+                    anchors.margins: Theme.sp4
+                    active: panel.visible
+                    sourceComponent: CalendarView {}
+                }
             }
             NotificationInbox {
                 visible: panel.inbox
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                Layout.alignment: Qt.AlignTop
+                Layout.fillHeight: !panel.stacked
                 // as tall as the calendar, then the list scrolls
                 maxListHeight: Math.max(260 * Theme.scale, days.implicitHeight - 120 * Theme.scale)
             }

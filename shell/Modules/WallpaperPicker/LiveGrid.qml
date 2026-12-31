@@ -15,6 +15,7 @@ ColumnLayout {
     id: root
 
     property string screenName: ""
+    signal wallpaperApplied()
     property string query: ""
     property var results: []
     property int page: 1
@@ -314,6 +315,7 @@ ColumnLayout {
                 Wallpapers.set(path, root.screenName);
                 Wallpapers.rescan();
                 link.text = "";
+                root.wallpaperApplied();
                 return;
             }
             let result;

@@ -69,6 +69,7 @@ Variants {
                 Layout.fillWidth: true
                 implicitHeight: 460
                 screenName: panel.modelData.name
+                onWallpaperApplied: if (panel.shouldShow) Panels.close()
             }
             Loader {
                 Layout.fillWidth: true
@@ -76,6 +77,7 @@ Variants {
                 visible: active
                 sourceComponent: WallhavenGrid {
                     screenName: panel.modelData.name
+                    onWallpaperApplied: if (panel.shouldShow) Panels.close()
                     minSize: Qt.size(panel.modelData.width, panel.modelData.height)
                 }
             }
@@ -85,6 +87,7 @@ Variants {
                 visible: active
                 sourceComponent: KdeStoreGrid {
                     screenName: panel.modelData.name
+                    onWallpaperApplied: if (panel.shouldShow) Panels.close()
                 }
             }
             Loader {
@@ -94,6 +97,7 @@ Variants {
                 visible: active
                 sourceComponent: LiveGrid {
                     screenName: panel.modelData.name
+                    onWallpaperApplied: if (panel.shouldShow) Panels.close()
                 }
             }
         }

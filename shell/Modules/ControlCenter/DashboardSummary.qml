@@ -20,10 +20,11 @@ ColumnLayout {
     readonly property StatsUse gpuUse: StatsUse { what: "gpuUsers"; active: summary.visible && summary.device === "gpu" }
     readonly property StatsUse tempUse: StatsUse { what: "tempUsers"; active: summary.visible && summary.thermal && summary.device !== "gpu" }
 
-    spacing: Theme.sp2
+    spacing: Theme.sp3
 
     RowLayout {
         Layout.fillWidth: true
+        FIcon { icon: "calendar_today"; size: Theme.fsLg; color: Theme.accent }
         FText {
             Layout.fillWidth: true
             text: Time.date
@@ -63,9 +64,10 @@ ColumnLayout {
         property real graphMax: 1
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        implicitHeight: Math.round(90 * Theme.scale)
-        radius: Theme.rLg
-        color: Theme.alpha(Theme.accent, 0.11)
+        implicitHeight: Math.round(96 * Theme.scale)
+        radius: Theme.rXl
+        readonly property color tint: section === "weather" ? Theme.accent2 : section === "wellbeing" ? Theme.accent3 : Theme.accent
+        color: Theme.mix(Theme.surfaceHigh, tint, Theme.dark ? 0.11 : 0.08)
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: title + " " + value
@@ -83,23 +85,24 @@ ColumnLayout {
         FocusRing {}
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: Theme.sp2
-            spacing: 1
+            anchors.margins: Theme.sp3
+            spacing: 3
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 FLineGraph {
+                    id: chart
                     anchors.fill: parent
-                    visible: tile.section === "system"
+                    visible: tile.section === "system" && tile.samples.length >= 2
                     values: visible ? tile.samples : []
                     max: tile.graphMax
                 }
                 FIcon {
                     anchors.centerIn: parent
-                    visible: tile.section !== "system"
+                    visible: !chart.visible
                     icon: tile.symbol
-                    color: Theme.accent
-                    size: 22
+                    color: tile.tint
+                    size: Math.round(24 * Theme.scale)
                 }
             }
             FText {
@@ -132,7 +135,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: Theme.sp2
+        spacing: Theme.sp3
         Summary {
             section: "system"
             samples: summary.history

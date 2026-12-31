@@ -25,25 +25,35 @@ ColumnLayout {
         gridAnim.restart();
     }
 
-    spacing: Theme.sp2
+    spacing: Theme.sp3
 
     RowLayout {
         Layout.fillWidth: true
         FText {
             Layout.fillWidth: true
             text: I18n.locale.toString(root.shown, "MMMM yyyy")
-            font.pixelSize: Theme.fsLg
+            font.pixelSize: Theme.fsXl
+            elide: Text.ElideRight
             font.weight: Font.Bold
         }
-        FIconButton { icon: "today"; size: 30; visible: root.monthOffset !== 0; onClicked: root.go(-root.monthOffset) }
-        FIconButton { icon: "chevron_left"; size: 30; onClicked: root.go(-1) }
-        FIconButton { icon: "chevron_right"; size: 30; onClicked: root.go(1) }
+        FIconButton {
+            icon: "today"
+            size: Theme.sp6
+            visible: root.monthOffset !== 0 || root.selected.toDateString() !== Time.now.toDateString()
+            onClicked: {
+                root.selected = Time.now;
+                if (root.monthOffset) root.go(-root.monthOffset);
+            }
+        }
+        FIconButton { icon: "chevron_left"; size: Theme.sp6; flat: false; onClicked: root.go(-1) }
+        FIconButton { icon: "chevron_right"; size: Theme.sp6; flat: false; onClicked: root.go(1) }
     }
 
     GridLayout {
         id: grid
         Layout.fillWidth: true
         columns: 7
+        uniformCellWidths: true
         rowSpacing: Math.round(Theme.sp1 * root.spacingScale)
         columnSpacing: Math.round(Theme.sp1 * root.spacingScale)
 
@@ -61,7 +71,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: modelData
-                dim: true
+                Layout.bottomMargin: Theme.sp1
+                color: Theme.mix(Theme.accent, Theme.text, 0.4)
                 font.pixelSize: Theme.fsXs
                 font.weight: Font.Bold
             }
@@ -81,7 +92,7 @@ ColumnLayout {
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.cellHeight
-                radius: Theme.buttonRadius(width, height)
+                radius: Math.min(width, height) / 2
                 color: today ? Theme.accent : picked ? Theme.alpha(Theme.accent, 0.22) : hover.hovered ? Theme.surfaceHighest : "transparent"
 
                 Behavior on color { CAnim { duration: Theme.durShort } }
@@ -90,7 +101,7 @@ ColumnLayout {
                     anchors.centerIn: parent
                     text: cell.day.getDate()
                     color: cell.today ? Theme.onAccent : cell.inMonth ? Theme.text : Theme.textDim
-                    opacity: cell.inMonth ? 1 : 0.45
+                    opacity: cell.inMonth || cell.today || cell.picked ? 1 : 0.55
                     font.weight: cell.today ? Font.Bold : Font.Normal
                     font.pixelSize: Theme.fsSm
                 }

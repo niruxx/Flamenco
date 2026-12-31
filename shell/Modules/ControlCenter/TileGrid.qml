@@ -87,8 +87,9 @@ Item {
     readonly property var missing: Object.keys(catalog).filter(id => !draft.some(t => t.id === id))
 
     // ── layout: two columns, a full-width tile starts a row of its own ──
-    readonly property int gap: Math.round(Theme.gap * (qs.panelSpacing ?? 1))
-    readonly property int tileH: Math.round(56 * Theme.scale)
+    property bool compact: false
+    readonly property int gap: Math.round((compact ? Theme.gap : 10 * Theme.scale) * (qs.panelSpacing ?? 1))
+    readonly property int tileH: Math.round((compact ? 56 : 60) * Theme.scale)
     readonly property int columns: width < 360 * Theme.scale ? 1 : 2
     readonly property real colW: Math.max(0, (width - gap * (columns - 1)) / columns)
     readonly property var slots: {
@@ -167,7 +168,7 @@ Item {
             Rectangle {
                 visible: root.editing
                 anchors.fill: parent
-                radius: Theme.rLg
+                radius: Theme.rXl
                 color: Theme.alpha(Theme.bg, 0.25)
                 border.width: 2
                 border.color: Theme.alpha(Theme.accent, cell.dragging ? 1 : 0.6)
@@ -272,7 +273,7 @@ Item {
         property bool hasDetail: false
         signal clicked
         signal detail
-        radius: Theme.rLg
+        radius: Theme.rXl
         color: on ? Theme.accentContainer : Theme.surfaceHigh
         border.width: 1
         border.color: on ? Theme.alpha(Theme.accent, 0.32) : Theme.alpha(Theme.text, 0.06)
@@ -302,20 +303,20 @@ Item {
         }
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: Theme.sp2
+            anchors.leftMargin: Theme.sp3
             anchors.rightMargin: pill.hasDetail ? Theme.sp1 : Theme.sp3
             spacing: Theme.sp2
             Rectangle {
                 Layout.preferredWidth: Math.round(32 * Theme.scale)
                 Layout.preferredHeight: Math.round(32 * Theme.scale)
-                radius: Theme.rMd
+                radius: width / 2
                 color: pill.on ? Theme.accent : Theme.alpha(Theme.text, 0.08)
                 Behavior on color { CAnim {} }
                 FIcon { anchors.centerIn: parent; icon: pill.icon; size: Math.round(18 * Theme.scale); fill: pill.on ? 1 : 0; color: pill.on ? Theme.onAccent : Theme.text }
             }
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 0
+                spacing: 2
                 FText { Layout.fillWidth: true; text: pill.title; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 FText { Layout.fillWidth: true; visible: text !== ""; text: pill.subtitle; dim: true; font.pixelSize: Theme.fsXs; elide: Text.ElideRight }
             }
@@ -336,12 +337,12 @@ Item {
     Component {
         id: profileC
         Rectangle {
-            radius: Theme.rLg
+            radius: Theme.rXl
             color: Theme.alpha(Theme.text, 0.06)
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 6
-                anchors.rightMargin: 12
+                anchors.leftMargin: Theme.sp3
+                anchors.rightMargin: Theme.sp3
                 spacing: 10
                 Avatar {
                     size: Math.round(36 * Theme.scale)
@@ -361,7 +362,7 @@ Item {
     Component {
         id: actionsC
         Rectangle {
-            radius: Theme.rLg
+            radius: Theme.rXl
             color: Theme.alpha(Theme.text, 0.06)
             RowLayout {
                 anchors.centerIn: parent

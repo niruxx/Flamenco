@@ -10,6 +10,7 @@ GridView {
 
     // the screen a click sets (per-screen mode); "" sets every screen
     property string screenName: ""
+    signal wallpaperApplied()
 
     readonly property int cols: Math.max(2, Math.floor(width / 220))
     cellWidth: width / cols
@@ -92,7 +93,10 @@ GridView {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Wallpapers.set(cell.modelData, grid.screenName)
+            onClicked: {
+                Wallpapers.set(cell.modelData, grid.screenName);
+                grid.wallpaperApplied();
+            }
         }
 
         // the star: a favorite (shown on hover, or always once starred)
