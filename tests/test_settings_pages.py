@@ -223,13 +223,12 @@ ShellRoot {
                 d.bar.position = "left";
                 d.apps.iconTheme = "demo";
                 d.appearance.palette = "nord";
-                d.appearance.customLayouts = [{id:"demo"}];
                 Settings.resetArea("layout");
                 console.log("LAYOUT", d.bar.position, d.apps.iconTheme, d.appearance.palette);
                 Settings.resetArea("icons");
                 console.log("ICONS", d.apps.iconTheme, d.appearance.palette);
                 Settings.resetArea("colors");
-                console.log("COLORS", d.appearance.palette, d.appearance.customLayouts.length, d.security.allowThemeScripts);
+                console.log("COLORS", d.appearance.palette, d.security.allowThemeScripts);
                 break;
             }
             case 5:
@@ -252,7 +251,7 @@ ShellRoot {
                            "ORDER personalization bluetooth", "CANCELED connections network",
                            "EDITING true 0", "SAVED_ACTIONS false false",
                            "REOPEN bluetooth personalization bluetooth", "RESTORED 0 connections network", "LAYOUT top demo nord",
-                           "ICONS Adwaita nord", "COLORS noir 1 true"):
+                           "ICONS Adwaita nord", "COLORS noir true"):
                 self.assertIn(marker, result.stdout)
             saved = json.loads((root / "config/flamenco/settings.json").read_text())
             self.assertEqual(saved["general"]["hiddenSettingsPages"], [])

@@ -64,17 +64,16 @@ Singleton {
             }
 
             property JsonObject appearance: JsonObject {
-                property string palette: LayoutPresets.defaults.appearance.palette  // see Palettes.qml, or "wallpaper"
-                property var customLayouts: []        // named Appearance → Layout presets
+                property string palette: LayoutDefaults.defaults.appearance.palette  // see Palettes.qml, or "wallpaper"
                 // a frame around the screen in the bar's color, rounding the desktop's corners
-                property bool screenFrame: LayoutPresets.defaults.appearance.screenFrame
-                property int frameWidth: LayoutPresets.defaults.appearance.frameWidth
-                property int frameRadius: LayoutPresets.defaults.appearance.frameRadius
-                property string mode: LayoutPresets.defaults.appearance.mode  // dark | light
-                property real roundness: LayoutPresets.defaults.appearance.roundness  // corner radius multiplier
+                property bool screenFrame: LayoutDefaults.defaults.appearance.screenFrame
+                property int frameWidth: LayoutDefaults.defaults.appearance.frameWidth
+                property int frameRadius: LayoutDefaults.defaults.appearance.frameRadius
+                property string mode: LayoutDefaults.defaults.appearance.mode  // dark | light
+                property real roundness: LayoutDefaults.defaults.appearance.roundness  // corner radius multiplier
                 // transparency (Appearance → Transparency): each part's opacity, all scaled by uiOpacity.
                 // -1 = the same as the panels (so older settings keep their look)
-                property real panelOpacity: LayoutPresets.defaults.appearance.panelOpacity
+                property real panelOpacity: LayoutDefaults.defaults.appearance.panelOpacity
                 property real uiOpacity: 1.0
                 property real barOpacity: -1
                 property real popupOpacity: -1          // notifications, OSD, menus, pop-ups
@@ -84,16 +83,16 @@ Singleton {
                 property string finish: "flat" // Fixed Material 3 surface style.
                 property real animSpeed: 1.0          // 0 disables animations
                 // motion style for every animation: expressive (springy) | smooth (no overshoot) | snappy | minimal
-                property string motionStyle: LayoutPresets.defaults.appearance.motionStyle
+                property string motionStyle: LayoutDefaults.defaults.appearance.motionStyle
                 property var panelEffects: ({})        // panel name → effect; empty inherits panelEffect
                 property var motionDurations: ({})     // role → milliseconds; unset roles use theme defaults
                 property real effectDistance: 1.0
                 property real springStrength: 0.65
-                property string pageEffect: LayoutPresets.defaults.appearance.pageEffect  // slide | fade | none
+                property string pageEffect: LayoutDefaults.defaults.appearance.pageEffect  // slide | fade | none
                 property bool ambientMotion: true
                 // speed per area (1 = normal, 2 = twice as fast, 0 = no animation)
                 property var motionAreas: ({ panels: 1, notifications: 1, bar: 1, workspaces: 1, dock: 1, launcher: 1, lock: 1 })
-                property string panelEffect: LayoutPresets.defaults.appearance.panelEffect  // how panels open: bloom | rise | fade | slide | zoom | none
+                property string panelEffect: LayoutDefaults.defaults.appearance.panelEffect  // how panels open: bloom | rise | fade | slide | zoom | none
                 property string notifEffect: "slide"    // how notifications arrive: slide | fade | pop
                 property bool ripple: true              // ripple where you click
                 property bool smoothScroll: false       // Flamenco's gliding wheel scrolling; off: standard (niri's settings)
@@ -105,7 +104,7 @@ Singleton {
                 // the shell's own icons: flamenco (Material Symbols, built in) | apps (the icon theme
                 // apps use, App Theming) | any installed icon theme's name
                 property string uiIcons: "apps"
-                property bool blendPanels: LayoutPresets.defaults.appearance.blendPanels  // panels connect to the bar, no gap (like DMS)
+                property bool blendPanels: LayoutDefaults.defaults.appearance.blendPanels  // panels connect to the bar, no gap (like DMS)
                 // switch dark ↔ light by itself: off | sun (sunset / sunrise) | schedule
                 property string autoMode: "off"
                 property string darkAt: "20:00"
@@ -115,33 +114,33 @@ Singleton {
                 property bool dimBehindPanels: true
                 property real textScale: 1.0          // text alone, on top of uiScale (Accessibility)
                 property bool highContrast: false     // stronger text and lines, no transparency
-                property string accentOverride: LayoutPresets.defaults.appearance.accentOverride  // "#rrggbb" replaces the palette's accent ("" = palette)
+                property string accentOverride: LayoutDefaults.defaults.appearance.accentOverride  // "#rrggbb" replaces the palette's accent ("" = palette)
                 property string textColor: ""         // "" = the palette's | "accent" | "#rrggbb"
                 property bool textColorApps: true     // apps get that text color too (App Theming)
                 property string caretColor: "accent"  // the text cursor: "accent" | "text" | "#rrggbb"
-                property string layoutPreset: "flamenco" // last preset picked in Appearance → Layout presets
+                property string layoutPreset: ""     // no longer used; read to upgrade older files
             }
 
             property JsonObject bar: JsonObject {
-                property string position: LayoutPresets.defaults.bar.position  // top | bottom | left | right | top-left | top-right | bottom-left | bottom-right | free
-                property string length: LayoutPresets.defaults.bar.length  // full (edge to edge) | fit (just around its widgets)
-                property string align: LayoutPresets.barDefaults.align  // fit: where on its edge: start | center | end
-                property int endMargin: LayoutPresets.defaults.bar.endMargin  // notch: one notch along the edge, this far from both ends (0: one per section)
-                property real iconScale: LayoutPresets.barDefaults.iconScale  // bar icons: 0.8 small … 1.4 large
-                property string arrange: LayoutPresets.defaults.bar.arrange  // full: spread (sections at the ends and middle) | start | center | end (packed together)
+                property string position: LayoutDefaults.defaults.bar.position  // top | bottom | left | right | top-left | top-right | bottom-left | bottom-right | free
+                property string length: LayoutDefaults.defaults.bar.length  // full (edge to edge) | fit (just around its widgets)
+                property string align: LayoutDefaults.barDefaults.align  // fit: where on its edge: start | center | end
+                property int endMargin: LayoutDefaults.defaults.bar.endMargin  // notch: one notch along the edge, this far from both ends (0: one per section)
+                property real iconScale: LayoutDefaults.barDefaults.iconScale  // bar icons: 0.8 small … 1.4 large
+                property string arrange: LayoutDefaults.defaults.bar.arrange  // full: spread (sections at the ends and middle) | start | center | end (packed together)
                 // floating | attached | islands | framed (a solid bar with pill groups)
                 // | notch (each section a tab growing out of the screen's edge or frame)
                 // | capsule (one pill hugging the widgets) | minimal (no bar, a soft shade) | outline (see-through, outlined)
-                property string style: LayoutPresets.defaults.bar.style
+                property string style: LayoutDefaults.defaults.bar.style
                 property var freePos: ({ x: 0.3, y: 0.04 }) // freeroam: where the bar is (top-left, as shares of the screen)
-                property int margin: LayoutPresets.defaults.bar.margin  // px from the screen edge (-1: the windows' gap, so they line up)
+                property int margin: LayoutDefaults.defaults.bar.margin  // px from the screen edge (-1: the windows' gap, so they line up)
                 property int islandRadius: 15
-                property int radius: LayoutPresets.defaults.bar.radius  // corner radius in px (-1: the theme's roundness)
+                property int radius: LayoutDefaults.defaults.bar.radius  // corner radius in px (-1: the theme's roundness)
                 property real spacing: 1              // between widgets: 0.6 compact · 1 normal · 1.5 roomy
-                property bool border: LayoutPresets.defaults.bar.border  // a thin outline (floating, islands)
+                property bool border: LayoutDefaults.defaults.bar.border  // a thin outline (floating, islands)
                 property bool shadow: true            // a drop shadow (with Appearance → Drop shadows on)
-                property int height: LayoutPresets.defaults.bar.height
-                property string workspaceStyle: LayoutPresets.defaults.bar.workspaceStyle  // pills | numbers | dots | apps (each workspace's app icons)
+                property int height: LayoutDefaults.defaults.bar.height
+                property string workspaceStyle: LayoutDefaults.defaults.bar.workspaceStyle  // pills | numbers | dots | apps (each workspace's app icons)
                 property bool trayHidePassive: false  // hide tray icons whose app reports "passive"
                 property bool trayNativeMenus: false  // use Qt's native menus instead of themed ones
                 property int trayMaxVisible: 6        // extra icons go into an overflow drawer
@@ -150,8 +149,8 @@ Singleton {
                 property string micStyle: "icon"      // microphone widget: icon | dot | pill | ring | text
                 property var perScreen: ({})          // screens with their own widgets: { "DP-1": { left, center, right } }
                 property bool taskbarTitles: false    // window titles next to the taskbar's icons
-                property string clockLayout: LayoutPresets.defaults.bar.clockLayout  // clock: inline (time • date) | stacked (time over date) | time
-                property string clockAlign: LayoutPresets.defaults.bar.clockAlign  // clock text: left | center | right
+                property string clockLayout: LayoutDefaults.defaults.bar.clockLayout  // clock: inline (time • date) | stacked (time over date) | time
+                property string clockAlign: LayoutDefaults.defaults.bar.clockAlign  // clock text: left | center | right
                 // hiding: never | auto (until the pointer reaches the edge) | windows (while windows are open on the workspace)
                 property string hide: "never"
                 property int hideDelay: 600         // ms after the pointer leaves before it hides
@@ -172,27 +171,27 @@ Singleton {
                 property int revealSize: 3          // px strip at the edge that brings it back
                 property bool hideKeepSpace: false  // windows keep the bar's space while it's hidden
                 // battery indicator theme: icon | battery (shape, percent inside) | outline | cells | vertical | ring | pill | dot | text
-                property string batteryStyle: LayoutPresets.defaults.bar.batteryStyle
+                property string batteryStyle: LayoutDefaults.defaults.bar.batteryStyle
                 property string batteryColors: "theme"  // theme (accent) | level (red → amber → green) | mono
-                property bool batteryPercent: LayoutPresets.defaults.bar.batteryPercent  // show the percent
+                property bool batteryPercent: LayoutDefaults.defaults.bar.batteryPercent  // show the percent
                 property int batteryLow: 15             // percent at which it turns red
                 property bool batteryBlink: true        // blink when nearly empty (10% below low) and not charging
                 property bool batteryChargeAnim: true
                 property string batteryChargeEffect: "classic"  // classic | line | pulse | dots
-                property string statsStyle: LayoutPresets.defaults.bar.statsStyle  // CPU / RAM widget: text | rings (circular gauges) | gauges (the rings alone)
-                property bool statsTemp: LayoutPresets.defaults.bar.statsTemp  // CPU / RAM widget: the temperature too
+                property string statsStyle: LayoutDefaults.defaults.bar.statsStyle  // CPU / RAM widget: text | rings (circular gauges) | gauges (the rings alone)
+                property bool statsTemp: LayoutDefaults.defaults.bar.statsTemp  // CPU / RAM widget: the temperature too
                 // the start button (widget "launcher")
-                property string startIcon: LayoutPresets.defaults.bar.startIcon  // apps | distro | flamenco | custom
+                property string startIcon: LayoutDefaults.defaults.bar.startIcon  // apps | distro | flamenco | custom
                 property string startCustom: ""       // custom: a Material Symbols name, or a picture file
-                property string startLabel: LayoutPresets.defaults.bar.startLabel  // text beside the icon, e.g. "Start"
+                property string startLabel: LayoutDefaults.defaults.bar.startLabel  // text beside the icon, e.g. "Start"
                 // Widget order for the default Flamenco layout
-                property var left: LayoutPresets.defaults.bar.left.slice()
-                property var center: LayoutPresets.defaults.bar.center.slice()
-                property var right: LayoutPresets.defaults.bar.right.slice()
+                property var left: LayoutDefaults.defaults.bar.left.slice()
+                property var center: LayoutDefaults.defaults.bar.center.slice()
+                property var right: LayoutDefaults.defaults.bar.right.slice()
             }
 
             property JsonObject dock: JsonObject {
-                property bool enabled: LayoutPresets.defaults.dock.enabled
+                property bool enabled: LayoutDefaults.defaults.dock.enabled
                 // classic (app icons) | panel (also a start button, the overview, a clock and the weather, as pills)
                 property string style: "classic"
                 property var parts: ({ launcher: true, overview: true, clock: true, weather: true })
@@ -245,18 +244,17 @@ Singleton {
             property JsonObject control: JsonObject {
                 property string monitorDevice: "cpu"
                 property string monitorMetric: "usage"
-                property string placement: LayoutPresets.defaults.control.placement  // bar | center | top/bottom and their corners
-                property real panelSpacing: LayoutPresets.defaults.control.panelSpacing
-                property string activityPlacement: LayoutPresets.defaults.control.activityPlacement  // the activity panel: bar | center-left | center-right
-                // the wallpaper switcher's grid: bar | center | bottom. Here, not in `wallpaper`,
-                // because saved layouts copy whole sections and shouldn't carry wallpaper paths.
-                property string wallpaperPlacement: LayoutPresets.defaults.control.wallpaperPlacement
-                property string align: LayoutPresets.defaults.control.align  // auto (next to its bar button) | left | center | right
+                property string placement: LayoutDefaults.defaults.control.placement  // bar | center | top/bottom and their corners
+                property real panelSpacing: LayoutDefaults.defaults.control.panelSpacing
+                property string activityPlacement: LayoutDefaults.defaults.control.activityPlacement  // the activity panel: bar | center-left | center-right
+                // the wallpaper switcher's grid: bar | center | bottom
+                property string wallpaperPlacement: LayoutDefaults.defaults.control.wallpaperPlacement
+                property string align: LayoutDefaults.defaults.control.align  // auto (next to its bar button) | left | center | right
                 // pills | grid (editable) | cards | classic
-                property string style: LayoutPresets.defaults.control.style
+                property string style: LayoutDefaults.defaults.control.style
                 property var grid: []                 // the grid's tiles in order: [{ id, w }] (w: 1 half, 2 whole row); [] = the default
-                property int width: LayoutPresets.defaults.control.width
-                property int columns: LayoutPresets.defaults.control.columns
+                property int width: LayoutDefaults.defaults.control.width
+                property int columns: LayoutDefaults.defaults.control.columns
                 property var sections: ({ header: true, sliders: true, tiles: true, media: true })
                 property var tiles: []                // shown tiles in order; [] = all, in the default order
             }
@@ -301,11 +299,11 @@ Singleton {
             }
 
             property JsonObject launcher: JsonObject {
-                property string placement: LayoutPresets.defaults.launcher.placement
+                property string placement: LayoutDefaults.defaults.launcher.placement
                 property string superKeyAction: "launcher" // launcher | off
                 property real superHold: 0.6          // s: Super held longer than this isn't a tap
-                property int maxResults: LayoutPresets.defaults.launcher.maxResults
-                property int width: LayoutPresets.defaults.launcher.width
+                property int maxResults: LayoutDefaults.defaults.launcher.maxResults
+                property int width: LayoutDefaults.defaults.launcher.width
                 property bool calculator: true
                 property bool clipboard: true
                 property bool emoji: true             // ":" searches emoji
@@ -318,8 +316,8 @@ Singleton {
                 property bool webSearch: true         // "search the web for …" last
                 property string webEngine: "duckduckgo" // duckduckgo | google | bing | brave | startpage | ecosia | a URL with %s
                 property bool files: true             // "/" searches files in your home folder
-                property string view: LayoutPresets.defaults.launcher.view          // grid | list (apps as a grid with categories, until you type)
-                property bool startMenu: LayoutPresets.defaults.launcher.startMenu   // a card with search on top and the session below, and a filled start button
+                property string view: LayoutDefaults.defaults.launcher.view          // grid | list (apps as a grid with categories, until you type)
+                property bool startMenu: LayoutDefaults.defaults.launcher.startMenu   // a card with search on top and the session below, and a filled start button
                 property string sortOrder: "default"
                 property var folders: []              // [{ id, name, apps: [desktop ids] }]
                 property var pinned: []               // desktop ids, first when nothing's typed (Ctrl+P pins)
@@ -396,14 +394,13 @@ Singleton {
                 property bool dndScheduled: false     // the schedule has turned it on for this stretch
                 // who shows notifications: flamenco (the shell's own, with history) | mako (themed from the shell's colors)
                 property string backend: "flamenco"
-                property string position: LayoutPresets.defaults.notifications.position  // top-right | top-left | top-center | bottom-right | bottom-left
+                property string position: LayoutDefaults.defaults.notifications.position  // top-right | top-left | top-center | bottom-right | bottom-left
                 property int timeout: 6
                 // per-app rules (Settings → Notifications → App rules):
                 // [{ app, contains, popup: default|never|always, sound: bool, urgency: default|low|normal|critical,
                 //    timeout: 0 (as usual) | seconds | -1 (stays), history: bool }]
                 property var rules: []
                 property string style: "panel"        // the notification center: panel (drop-down) | shade (a full-height sheet from a side)
-                property string panelPlacement: "bar" // bar | center-right | center-left
                 property string shadeSide: "auto"     // shade: auto (the bell's side of the bar) | left | right
                 property bool shadeCalendar: true     // shade: the month above the notifications
             }
@@ -680,11 +677,11 @@ Singleton {
 
             // Dashboard: the clock/calendar popout
             property JsonObject dashboard: JsonObject {
-                property int width: LayoutPresets.defaults.dashboard.width  // compact calendar width
-                property string placement: LayoutPresets.defaults.dashboard.placement  // bar | center | top/bottom and their corners
-                property real panelSpacing: LayoutPresets.defaults.dashboard.panelSpacing
-                property string style: LayoutPresets.defaults.dashboard.style  // hub (wide, a rail on the left, Home first) | tabs (compact)
-                property string defaultTab: LayoutPresets.defaults.dashboard.defaultTab  // tabs layout: overview | media | wallpapers | weather
+                property int width: LayoutDefaults.defaults.dashboard.width  // compact calendar width
+                property string placement: LayoutDefaults.defaults.dashboard.placement  // bar | center | top/bottom and their corners
+                property real panelSpacing: LayoutDefaults.defaults.dashboard.panelSpacing
+                property string style: LayoutDefaults.defaults.dashboard.style  // hub (wide, a rail on the left, Home first) | tabs (compact)
+                property string defaultTab: LayoutDefaults.defaults.dashboard.defaultTab  // tabs layout: overview | media | wallpapers | weather
                 property bool showMedia: true
             }
 
@@ -692,21 +689,21 @@ Singleton {
             // The audio visualizer (cava): the bar's, the desktop widget's, the dashboard's and the big band's
             property JsonObject visualizer: JsonObject {
                 property bool enabled: true
-                property string style: LayoutPresets.defaults.visualizer.style  // ribbon | bars | mirror | wave | dots | radial | peaks | orbit | spark
-                property string colors: LayoutPresets.defaults.visualizer.colors  // accent | palette | rainbow | fire | mono
-                property string motion: LayoutPresets.defaults.visualizer.motion  // smooth | snappy | bouncy | gravity
+                property string style: LayoutDefaults.defaults.visualizer.style  // ribbon | bars | mirror | wave | dots | radial | peaks | orbit | spark
+                property string colors: LayoutDefaults.defaults.visualizer.colors  // accent | palette | rainbow | fire | mono
+                property string motion: LayoutDefaults.defaults.visualizer.motion  // smooth | snappy | bouncy | gravity
                 property real gain: 1.0
                 property real response: 1.0
                 property real decay: 0.45
                 property real intensity: 0.65
-                property bool symmetric: LayoutPresets.defaults.visualizer.symmetric
+                property bool symmetric: LayoutDefaults.defaults.visualizer.symmetric
                 property int bars: 24                 // how finely cava splits the sound (8–64)
                 property int fps: 60                  // 30 | 60
                 // the big one: a band across the desktop (under windows) while something plays
-                property bool band: LayoutPresets.defaults.visualizer.band
-                property int bandHeight: LayoutPresets.defaults.visualizer.bandHeight
-                property string bandPosition: LayoutPresets.defaults.visualizer.bandPosition  // bottom | center | top
-                property real bandOpacity: LayoutPresets.defaults.visualizer.bandOpacity
+                property bool band: LayoutDefaults.defaults.visualizer.band
+                property int bandHeight: LayoutDefaults.defaults.visualizer.bandHeight
+                property string bandPosition: LayoutDefaults.defaults.visualizer.bandPosition  // bottom | center | top
+                property real bandOpacity: LayoutDefaults.defaults.visualizer.bandOpacity
             }
 
             // Digital wellbeing: screen time per app (kept on this computer only), limits and breaks
@@ -781,20 +778,20 @@ Singleton {
     }
 
     function resetArea(area) {
-        const preset = LayoutPresets.defaults;
+        const preset = LayoutDefaults.defaults;
         const a = adapter.appearance;
         if (area === "sidebar") {
             adapter.general.hiddenSettingsPages = [];
             adapter.general.settingsSidebarOrder = {};
         } else if (area === "layout") {
-            const bar = Object.assign({}, LayoutPresets.barDefaults, preset.bar, {
+            const bar = Object.assign({}, LayoutDefaults.barDefaults, preset.bar, {
                 hide: "never", hideOnOverview: false, perScreen: {}, spacing: 1
             });
             // The start icon belongs to the independent icon reset.
             delete bar.startIcon;
             delete bar.iconScale;
-            LayoutPresets.clearPlaced(adapter);
-            LayoutPresets.applySections(adapter, {
+            LayoutDefaults.clearPlaced(adapter);
+            LayoutDefaults.applySections(adapter, {
                 bar, dock: { enabled: false, style: "classic", position: "bottom" },
                 control: Object.assign({}, preset.control, { grid: [], tiles: [], sections: { header: true, sliders: true, tiles: true, media: true } }),
                 launcher: preset.launcher, dashboard: preset.dashboard, visualizer: preset.visualizer, notifications: preset.notifications
@@ -803,13 +800,12 @@ Singleton {
             a.frameWidth = preset.appearance.frameWidth;
             a.frameRadius = preset.appearance.frameRadius;
             a.blendPanels = preset.appearance.blendPanels;
-            a.layoutPreset = "flamenco";
         } else if (area === "icons") {
             a.uiIcons = "apps";
             a.iconStyle = "filled";
             a.iconWeight = 500;
             adapter.apps.iconTheme = "Adwaita";
-            adapter.bar.iconScale = LayoutPresets.barDefaults.iconScale;
+            adapter.bar.iconScale = LayoutDefaults.barDefaults.iconScale;
             adapter.bar.startIcon = preset.bar.startIcon;
             adapter.bar.startCustom = "";
         } else if (area === "colors") {
@@ -830,7 +826,7 @@ Singleton {
         onTriggered: file.writeAdapter()
     }
 
-    readonly property int currentVersion: 28
+    readonly property int currentVersion: 29
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -960,7 +956,7 @@ Singleton {
         if (v < 22 && adapter.appearance.layoutPreset === "flamenco") {
             // Upgrade the previous centered layout without moving custom edge placements.
             const l = adapter.launcher;
-            const defaults = LayoutPresets.defaults.launcher;
+            const defaults = LayoutDefaults.defaults.launcher;
             if (l.placement === "center") {
                 l.placement = defaults.placement;
                 l.view = defaults.view;
@@ -976,20 +972,14 @@ Singleton {
             adapter.switcher.previews = true;
         if (v < 26 && adapter.appearance.layoutPreset === "classic")
             adapter.launcher.startMenu = true;
-        if (v < 27) {
-            // Modern - Full became Flamenco, and the Flamenco before it Flamenco 2.0; the
-            // other presets were retired. A retired preset leaves its configured values intact as a custom look.
+        if (v < 29) {
+            // Flamenco 2.0 is the only layout now. The notch layout was called Modern - Full
+            // before 27, and Modern in 27's test builds; before 27, "flamenco" meant 2.0.
             // Last, as the upgrades above go by the old ids.
             const a = adapter.appearance;
-            if (a.layoutPreset === "modern-full")
-                a.layoutPreset = "flamenco";
-            else if (a.layoutPreset === "flamenco")
-                a.layoutPreset = "flamenco-legacy";
-            else if (!(a.customLayouts || []).some(p => p.id === a.layoutPreset))
-                a.layoutPreset = "";
-        } else if (v < 28 && adapter.appearance.layoutPreset === "modern") {
-            // test builds called the new Flamenco Modern
-            adapter.appearance.layoutPreset = "flamenco";
+            if (v < 27 ? a.layoutPreset === "modern-full" : ["flamenco", "modern"].includes(a.layoutPreset))
+                LayoutDefaults.leaveNotch(adapter);
+            a.layoutPreset = "";
         }
         adapter.configVersion = currentVersion;
     }

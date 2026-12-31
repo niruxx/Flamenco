@@ -30,9 +30,7 @@ ShellRoot {
         running: Settings.ready
         interval: 700 // allow the debounced settings write to finish
         onTriggered: {
-            const presets = LayoutPresets.choices();
-            console.log("LAYOUTS", JSON.stringify(presets.map(p => p.id)));
-            console.log("BASE", JSON.stringify(LayoutPresets.defaults));
+            console.log("BASE", JSON.stringify(LayoutDefaults.defaults));
             Qt.quit();
         }
     }
@@ -45,19 +43,18 @@ ShellRoot {
         result = subprocess.run([QS, "-p", str(self.root / "shell.qml")], env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn('LAYOUTS ["flamenco","flamenco-legacy"]', result.stdout)
         self.base = json.JSONDecoder().raw_decode(result.stdout.split("BASE ", 1)[1])[0]
         return json.loads(self.settings.read_text())
 
-    def test_first_login_matches_flamenco(self):
+    def test_first_login_uses_flamenco_2(self):
         settings = self.launch()
-        self.assertEqual(settings["appearance"]["layoutPreset"], "flamenco")
         self.assertFalse(settings["general"]["use24h"])
-        self.assertEqual(settings["bar"]["clockLayout"], "time")
-        self.assertEqual(settings["bar"]["batteryStyle"], "icon")
-        self.assertTrue(settings["bar"]["batteryPercent"])
-        self.assertEqual(settings["bar"]["right"][-2:], ["quicksettings", "power"])
-        self.assertEqual(settings["bar"]["startIcon"], "flamenco")
+        self.assertTrue(settings["appearance"]["screenFrame"])
+        self.assertEqual(settings["bar"]["style"], "attached")
+        self.assertEqual(settings["bar"]["height"], 36)
+        self.assertEqual(settings["bar"]["center"], ["media"])
+        self.assertEqual(settings["bar"]["startIcon"], "distro")
+        self.assertFalse(settings["visualizer"]["band"])
         self.assertNotIn("startAction", settings["bar"])
         self.assertEqual(settings["wallpaper"]["picker"], "grid")
         self.assertEqual(settings["wallpaper"]["transition"], "ripple")
@@ -95,74 +92,52 @@ ShellRoot {
                 self.assertEqual(updated["bar"]["height"], 39)
                 self.assertEqual(updated["launcher"]["width"], 680)
 
-    def test_renamed_layouts_stay_selected(self):
-        self.settings.parent.mkdir(parents=True)
-        for version, preset, expected in ((26, "modern-full", "flamenco"), (26, "flamenco", "flamenco-legacy"),
-                                          (27, "modern", "flamenco"), (28, "flamenco", "flamenco"),
-                                          (28, "flamenco-legacy", "flamenco-legacy")):
-            with self.subTest(version=version, preset=preset):
-                self.settings.write_text(json.dumps({"configVersion": version, "appearance": {"layoutPreset": preset}, "bar": {"height": 39}}))
-                updated = self.launch()
-                self.assertEqual(updated["appearance"]["layoutPreset"], expected)
-                self.assertEqual(updated["bar"]["height"], 39)
-
-    def test_upgrade_keeps_layout_and_customizations(self):
-        self.settings.parent.mkdir(parents=True)
-        for selected in ("retired", "custom-demo", "modern-full"):
-            with self.subTest(selected=selected):
-                saved = [{"id": "custom-demo", "name": "Mine", "bar": {"height": 53}}]
-                data = {"configVersion": 11, "appearance": {"layoutPreset": selected, "customLayouts": saved},
-                        "bar": {"height": 51, "style": "framed"}, "control": {"style": "grid"}}
-                self.settings.write_text(json.dumps(data))
-                updated = self.launch()
-                self.assertGreater(updated["configVersion"], 11)
-                self.assertEqual(updated["appearance"]["layoutPreset"], {"retired": "", "modern-full": "flamenco"}.get(selected, selected))
-                self.assertEqual(updated["appearance"]["customLayouts"], saved)
-                self.assertEqual(updated["bar"]["height"], 51)
-                self.assertEqual(updated["bar"]["style"], "framed")
-                self.assertEqual(updated["control"]["style"], "grid")
-
-    def test_switching_between_the_layouts(self):
-        shell = self.root / "shell.qml"
-        shell.write_text("""
-import QtQuick
-import Quickshell
-import qs.Commons
-
-ShellRoot {
-    Timer {
-        running: Settings.ready
-        interval: 100
-        onTriggered: {
-            const d = Settings.data;
-            const [flamenco, legacy] = LayoutPresets.choices();
-            const state = () => JSON.stringify([d.bar.style, d.bar.endMargin, d.launcher.width, d.visualizer.band, d.appearance.palette, Array.from(d.desktop.widgets).map(w => w.type)]);
-            const note = { id: "mine", type: "note", screen: "", x: 0.1, y: 0.1, size: "m", text: "hi" };
-
-            // a changed setup; the widget an early Flamenco placed goes, somebody's own stays
-            d.appearance.palette = "nord";
-            d.bar.style = "attached";
-            d.bar.endMargin = 0;
-            d.launcher.width = 500;
-            d.visualizer.band = false;
-            d.desktop.widgets = [note, Object.assign({}, note, { id: "modern-full-timer", type: "timer", layout: "modern-full" })];
-            LayoutPresets.apply(d, "", flamenco);
-            console.log("FLAMENCO", state());
-            LayoutPresets.apply(d, "flamenco", legacy);
-            console.log("LEGACY", d.bar.style, d.bar.height, d.visualizer.style, d.visualizer.band);
-            // a visualizer set up under Legacy isn't touched by picking it again
-            d.visualizer.band = true;
-            LayoutPresets.apply(d, "flamenco-legacy", legacy);
-            console.log("BAND", d.visualizer.band);
-            Qt.quit();
-        }
+    # what the removed notch layout wrote
+    NOTCH = {
+        "appearance": {"screenFrame": False, "panelOpacity": 1, "palette": "nord"},
+        "bar": {"style": "notch", "endMargin": 180, "height": 34, "radius": 12, "workspaceStyle": "numbers",
+                "batteryStyle": "icon", "batteryPercent": True, "statsTemp": True, "clockAlign": "center",
+                "startIcon": "flamenco", "left": ["launcher", "wallpaper", "workspaces"], "center": ["clock"],
+                "right": ["recording", "privacy", "media", "tray", "notifications", "clipboard", "network",
+                          "bluetooth", "audio", "brightness", "battery", "quicksettings", "power"]},
+        "visualizer": {"style": "bars", "band": True, "bandPosition": "top", "bandHeight": 120, "symmetric": True},
     }
-}
-""")
-        env = dict(os.environ, XDG_CONFIG_HOME=str(self.root / "config"),
-                   XDG_CACHE_HOME=str(self.root / "cache"), QT_QPA_PLATFORM="offscreen")
-        result = subprocess.run([QS, "-p", str(shell)], env=env, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True, timeout=10)
-        self.assertIn('FLAMENCO ["notch",180,672,true,"nord",["note"]]', result.stdout)
-        self.assertIn("LEGACY attached 36 ribbon false", result.stdout)
-        self.assertIn("BAND true", result.stdout)
+
+    def upgrade(self, version, preset, **bar):
+        data = json.loads(json.dumps(self.NOTCH))
+        data["configVersion"] = version
+        data["appearance"]["layoutPreset"] = preset
+        data["bar"].update(bar)
+        self.settings.parent.mkdir(parents=True, exist_ok=True)
+        self.settings.write_text(json.dumps(data))
+        return self.launch()
+
+    def test_notch_layout_moves_to_flamenco_2(self):
+        for version, preset in ((26, "modern-full"), (27, "modern"), (27, "flamenco"), (28, "flamenco")):
+            with self.subTest(version=version, preset=preset):
+                updated = self.upgrade(version, preset)
+                self.assertEqual(updated["appearance"]["palette"], "nord")
+                self.assertEqual(updated["appearance"]["layoutPreset"], "")
+                for section, values in self.NOTCH.items():
+                    for key in values:
+                        if key != "palette":
+                            self.assertEqual(updated[section][key], self.base[section][key], f"{section}.{key}")
+
+    def test_notch_upgrade_keeps_user_edits(self):
+        updated = self.upgrade(28, "flamenco", style="floating", left=["clock"], batteryStyle="ring")
+        self.assertEqual(updated["bar"]["style"], "floating")
+        self.assertEqual(updated["bar"]["radius"], 12)
+        self.assertEqual(updated["bar"]["batteryStyle"], "ring")
+        self.assertEqual(updated["bar"]["left"], ["clock"])
+        self.assertEqual(updated["bar"]["center"], ["clock"])
+        self.assertEqual(updated["bar"]["workspaceStyle"], "pills")
+
+    def test_other_layouts_keep_their_settings(self):
+        # before 27, "flamenco" was Flamenco 2.0
+        for version, preset in ((26, "flamenco"), (28, "flamenco-legacy"), (28, ""), (28, "custom-demo"), (11, "retired")):
+            with self.subTest(version=version, preset=preset):
+                updated = self.upgrade(version, preset)
+                self.assertEqual(updated["appearance"]["layoutPreset"], "")
+                self.assertEqual(updated["bar"]["style"], "notch")
+                self.assertEqual(updated["bar"]["height"], 34)
+                self.assertTrue(updated["visualizer"]["band"])

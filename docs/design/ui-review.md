@@ -74,7 +74,7 @@ Validation: 574 QML files pass the static checker; `git diff --check` passes. Ev
 
 ## Flamenco layout and Effects settings
 
-New installations use **Flamenco** on first login. The preset in **Settings → Appearance → Layout** shares its defaults with the settings adapter. Saved configurations keep their visual settings when a layout is retired.
+Flamenco has one layout, Flamenco 2.0. The settings adapter and **Settings → Reset** share its defaults. Upgrades move the retired notch layout to it and keep settings changed by hand.
 
 The base layout combines floating bar sections, lavender on charcoal, compact two-column toggles and a tabbed calendar. Cards, Classic, the editable Grid and the wide calendar Hub remain available independently.
 

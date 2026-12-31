@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Io
 import qs.Commons
 import qs.Services
 import qs.Widgets
@@ -10,11 +9,6 @@ Page {
     title: I18n.tr("Appearance")
     subtitle: I18n.tr("Choose a palette, adjust surfaces and spacing, or change fonts and motion.")
     readonly property var a: Settings.data.appearance
-    readonly property var customLayouts: a.customLayouts || []
-    property string customName: ""
-    property string customStatus: ""
-    property string importPath: ""
-    property var exportingLayout: null
 
     Component.onCompleted: { Sounds.load(); Qt.callLater(page.showMatch); }
 
@@ -31,140 +25,10 @@ Page {
         a.accentOverride = (v.startsWith("#") ? v : "#" + v).toLowerCase();
     }
 
-    function copyJson(v) { return JSON.parse(JSON.stringify(v)); }
-    function captureLayout() {
-        const d = Settings.data;
-        const layout = {};
-        for (const section of LayoutPresets.sections) {
-            layout[section] = {};
-            const keys = section === "appearance" ? LayoutPresets.appearanceKeys : Object.keys(d[section]);
-            for (const key of keys)
-                if (d[section][key] !== undefined)
-                    layout[section][key] = copyJson(d[section][key]);
-        }
-        return layout;
-    }
-    function addCustomLayout(name, data) {
-        const cleanName = String(name || "").trim().slice(0, 48);
-        if (!cleanName) { customStatus = I18n.tr("Enter a name for this layout."); return false; }
-        const id = "custom-" + Date.now().toString(36);
-        const layout = { id, name: cleanName };
-        for (const section of LayoutPresets.sections) {
-            const input = data?.[section];
-            if (!input || typeof input !== "object" || Array.isArray(input)) continue;
-            layout[section] = {};
-            for (const key of Object.keys(input)) {
-                if (key === "__proto__" || (section === "appearance" && !LayoutPresets.appearanceKeys.includes(key))) continue;
-                if (section !== "appearance" && Settings.data[section][key] === undefined) continue;
-                layout[section][key] = copyJson(input[key]);
-            }
-        }
-        if (!layout.bar || !Object.keys(layout.bar).length) { customStatus = I18n.tr("That file is not a valid Flamenco layout."); return false; }
-        a.customLayouts = (customLayouts || []).concat([layout]);
-        customStatus = I18n.tr("Layout saved.");
-        return true;
-    }
-    function saveCustomLayout() {
-        if (addCustomLayout(customName, captureLayout())) customName = "";
-    }
-    function renameCustomLayout(id, name) {
-        const cleanName = String(name || "").trim().slice(0, 48);
-        if (!cleanName) { customStatus = I18n.tr("Enter a name for this layout."); return; }
-        a.customLayouts = customLayouts.map(layout => layout.id === id ? Object.assign({}, layout, { name: cleanName }) : layout);
-        customStatus = I18n.tr("Layout renamed.");
-    }
-    function deleteCustomLayout(id) {
-        a.customLayouts = customLayouts.filter(layout => layout.id !== id);
-        if (a.layoutPreset === id)
-            a.layoutPreset = "";
-        customStatus = I18n.tr("Layout deleted.");
-    }
-    function importLayout(path) {
-        importPath = path;
-        Qt.callLater(() => importFile.reload());
-    }
-    function exportLayout(layout) {
-        exportingLayout = layout;
-        exportPicker.command = [Paths.bin, "pick", "save", Paths.home];
-        exportPicker.running = true;
-    }
-
-    FileView {
-        id: importFile
-        path: page.importPath
-        blockLoading: true
-        onLoaded: {
-            try {
-                const file = JSON.parse(text());
-                const data = file.format === "flamenco-layout" ? file.layout : file;
-                if (page.addCustomLayout(data?.name, data)) page.customStatus = I18n.tr("Layout imported.");
-            } catch (e) { page.customStatus = I18n.tr("Could not read that layout file."); }
-            page.importPath = "";
-        }
-        onLoadFailed: { page.customStatus = I18n.tr("Could not read that layout file."); page.importPath = ""; }
-    }
-    FileView { id: exportFile; blockLoading: true }
-    Process {
-        id: importPicker
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const path = text.trim();
-                if (path === "@none") page.customStatus = I18n.tr("No file chooser is available.");
-                else if (path) page.importLayout(path);
-            }
-        }
-    }
-    Process {
-        id: exportPicker
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const path = text.trim();
-                if (path === "@none") { page.customStatus = I18n.tr("No file chooser is available."); return; }
-                if (!path || !page.exportingLayout) return;
-                exportFile.path = path.endsWith(".json") ? path : path + ".json";
-                Qt.callLater(() => {
-                    exportFile.setText(JSON.stringify({ format: "flamenco-layout", version: 1, layout: page.exportingLayout }, null, 2) + "\n");
-                    page.customStatus = I18n.tr("Layout exported.");
-                    page.exportingLayout = null;
-                });
-            }
-        }
-    }
-
-    readonly property var presets: LayoutPresets.choices()
-
-    function applyPreset(p) {
-        const d = Settings.data;
-        // leaving the look of the retired Unity preset: its dock and fonts aren't part of other layouts
-        if (d.dock.style === "unity" && p.dock?.style === undefined) {
-            d.dock.style = "classic";
-            d.dock.position = "bottom";
-            if (["Ubuntu", "Ubuntu Sans"].includes(a.fontFamily))
-                a.fontFamily = "Google Sans Flex";
-            if (["Ubuntu Mono", "Ubuntu Sans Mono"].includes(a.monoFamily))
-                a.monoFamily = "Google Sans Code";
-        }
-        // the bar's shape options go back to their defaults unless the layout sets them
-        const barDefaults = LayoutPresets.barDefaults;
-        for (const k in barDefaults)
-            if ((p.bar ?? {})[k] === undefined)
-                d.bar[k] = barDefaults[k];
-        LayoutPresets.apply(d, a.layoutPreset, p);
-        // Reset visual overrides when the next layout leaves them unspecified.
-        const look = p.appearance ?? {};
-        if (look.screenFrame === undefined)
-            a.screenFrame = false;
-        a.finish = "flat";
-        if (look.roundness === undefined)
-            a.roundness = LayoutPresets.defaults.appearance.roundness;
-        a.layoutPreset = p.id;
-    }
-
     property string section: "colors"
     readonly property var sections: [
         { value: "colors", label: I18n.tr("Colors") },
         { value: "surfaces", label: I18n.tr("Surfaces") },
-        { value: "layout", label: I18n.tr("Layout") },
         { value: "text", label: I18n.tr("Text & icons") },
         { value: "motion", label: I18n.tr("Motion") }
     ]
@@ -448,7 +312,7 @@ Page {
                 variant: "text"
                 onClicked: {
                     page.a.uiOpacity = 1;
-                    page.a.panelOpacity = LayoutPresets.defaults.appearance.panelOpacity;
+                    page.a.panelOpacity = LayoutDefaults.defaults.appearance.panelOpacity;
                     page.a.barOpacity = -1;
                     page.a.popupOpacity = -1;
                     page.a.switcherOpacity = -1;
@@ -461,138 +325,7 @@ Page {
     }
 
     Group {
-        readonly property string category: "layout"
-        visible: page.section === category
-        title: I18n.tr("Layout presets")
-        FText {
-            Layout.fillWidth: true
-            Layout.margins: 12
-            text: I18n.tr("Sets up the bar, dock, launcher and notifications in one go. You can still change each part afterwards.")
-            dim: true
-            wrapMode: Text.Wrap
-        }
-        GridLayout {
-            Layout.fillWidth: true
-            Layout.margins: 12
-            Layout.topMargin: 0
-            columns: width >= 2 * 190 * Theme.scale + columnSpacing ? 2 : 1
-            uniformCellWidths: true
-            uniformCellHeights: true
-            rowSpacing: 10
-            columnSpacing: 10
-            Repeater {
-                model: page.presets
-                Rectangle {
-                    id: pr
-                    required property var modelData
-                    readonly property bool sel: page.a.layoutPreset === modelData.id
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    implicitHeight: presetText.implicitHeight + Theme.sp4 * 2
-                    radius: Theme.rLg
-                    color: sel ? Theme.alpha(Theme.accent, 0.14) : Theme.surfaceHigh
-                    border.width: sel ? 2 : 1
-                    border.color: sel ? Theme.accent : Theme.border
-                    Column {
-                        id: presetText
-                        x: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 24
-                        spacing: 2
-                        RowLayout {
-                            width: parent.width
-                            spacing: 8
-                            FIcon { icon: pr.modelData.icon; color: pr.sel ? Theme.accent : Theme.textDim }
-                            FText { Layout.fillWidth: true; text: pr.modelData.label; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                        }
-                        FText {
-                            width: parent.width
-                            text: pr.modelData.hint
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 3
-                            dim: true
-                            font.pixelSize: Theme.fsSm
-                            elide: Text.ElideRight
-                        }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.applyPreset(pr.modelData)
-                    }
-                }
-            }
-        }
-        SettingRow {
-            id: savedLayouts
-            title: I18n.tr("Your layouts")
-            subtitle: I18n.tr("Save the current layout, or import and export layouts to share them.")
-            icon: "bookmark"
-            ColumnLayout {
-                width: savedLayouts.controlWidth
-                spacing: 10
-                RowLayout {
-                    spacing: 8
-                    FTextField {
-                        id: customLayoutName
-                        Layout.fillWidth: true
-                        placeholder: I18n.tr("Layout name")
-                        text: page.customName
-                        onTextChanged: page.customName = text
-                        onAccepted: page.saveCustomLayout()
-                    }
-                    FButton { text: I18n.tr("Save current"); icon: "save"; variant: "tonal"; disabled: !page.customName.trim(); onClicked: page.saveCustomLayout() }
-                }
-                RowLayout {
-                    spacing: 8
-                    FButton {
-                        text: I18n.tr("Import layout")
-                        icon: "file_open"
-                        variant: "tonal"
-                        onClicked: { importPicker.command = [Paths.bin, "pick", "file", Paths.home]; importPicker.running = true; }
-                    }
-                    Item { Layout.fillWidth: true }
-                }
-                Repeater {
-                    model: page.customLayouts
-                    delegate: Rectangle {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        implicitHeight: actions.implicitHeight + 20
-                        radius: Theme.rMd
-                        color: Theme.surfaceHigh
-                        border.width: 1
-                        border.color: Theme.border
-                        ColumnLayout {
-                            id: actions
-                            anchors.fill: parent
-                            anchors.margins: 10
-                            spacing: 8
-                            RowLayout {
-                                FTextField {
-                                    id: renameField
-                                    Layout.fillWidth: true
-                                    text: modelData.name
-                                    placeholder: I18n.tr("Layout name")
-                                    onAccepted: page.renameCustomLayout(modelData.id, text)
-                                }
-                                FButton { text: I18n.tr("Rename"); icon: "edit"; variant: "tonal"; onClicked: page.renameCustomLayout(modelData.id, renameField.text) }
-                            }
-                            RowLayout {
-                                FButton { text: I18n.tr("Apply"); icon: "check"; variant: "tonal"; onClicked: page.applyPreset(modelData) }
-                                FButton { text: I18n.tr("Export"); icon: "file_upload"; variant: "tonal"; onClicked: page.exportLayout(modelData) }
-                                FButton { text: I18n.tr("Delete"); icon: "delete"; variant: "tonal"; onClicked: page.deleteCustomLayout(modelData.id) }
-                            }
-                        }
-                    }
-                }
-                FText { visible: page.customStatus !== ""; text: page.customStatus; dim: true; wrapMode: Text.Wrap }
-            }
-        }
-    }
-
-    Group {
-        readonly property string category: "layout"
+        readonly property string category: "surfaces"
         visible: page.section === category
         title: I18n.tr("Screen frame")
         SwitchRow { title: I18n.tr("Frame the screen"); subtitle: I18n.tr("A band in the bar's color around the screen's edges, rounding the desktop's corners"); icon: "crop_free"; target: page.a; key: "screenFrame" }

@@ -5,7 +5,7 @@ import qs.Widgets
 CompactPage {
     id: page
     title: I18n.tr("Reset")
-    subtitle: I18n.tr("Restore one area at a time. Saved layouts, installed themes and security preferences are kept.")
+    subtitle: I18n.tr("Restore one area at a time. Installed themes and security preferences are kept.")
     property string feedback
 
     SettingsPrompt {

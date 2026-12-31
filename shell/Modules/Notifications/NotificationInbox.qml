@@ -8,7 +8,6 @@ import qs.Widgets
 // (NotificationCenter) and beside the calendar (Modules/Calendar/TodayPanel).
 ColumnLayout {
     id: inbox
-    property bool fill: false                 // as tall as it's given, instead of as its content
     property real maxListHeight: 480          // the list scrolls past this
     spacing: Theme.sp3
 
@@ -133,7 +132,4 @@ ColumnLayout {
             Anim { properties: "y"; area: "notifications"; easing.bezierCurve: Theme.curves.emphasizedDecel }
         }
     }
-
-    // keeps everything at the top of a taller page
-    Item { visible: inbox.fill; Layout.fillHeight: true }
 }
