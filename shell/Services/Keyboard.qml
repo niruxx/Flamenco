@@ -64,6 +64,13 @@ Singleton {
     }
 
     function load() {
+        // First import must have defaults before the one-time key additions run.
+        // Otherwise those four additions can become the entire saved shortcut list.
+        if (!cfg.imported && !defaults.length) {
+            if (!defProc.running)
+                defProc.running = true;
+            return;
+        }
         if (!getter.running)
             getter.running = true;
         if (functions.length === 0 && !fnProc.running)
@@ -227,7 +234,8 @@ Singleton {
                 try {
                     root.functions = JSON.parse(text);
                 } catch (e) {}
-                defProc.running = true;
+                if (!root.defaults.length && !defProc.running)
+                    defProc.running = true;
             }
         }
     }
@@ -239,6 +247,8 @@ Singleton {
             onStreamFinished: {
                 try {
                     root.defaults = JSON.parse(text);
+                    if (!root.cfg.imported && root.defaults.length)
+                        root.load();
                     if (root.cfg.imported && root.cfg.shortcuts.length === 0 && !root.pendingShortcuts)
                         root.cfg.shortcuts = root.defaults.map(d => Object.assign({}, d));
                 } catch (e) {}

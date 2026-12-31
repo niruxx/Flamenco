@@ -114,7 +114,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "1.0.0-RC2"
+VERSION = "1.0.0"
 MARKER = "flamenco-generated"
 
 HOME = Path.home()
@@ -13164,7 +13164,15 @@ def wm_seed() -> dict:
 def cmd_wm_config(name: str, args: list[str]) -> int:
     import time
     wm = WMS[name]()
-    st = {**wm_seed(), **wm.state()}
+    previous = wm.state()
+    st = {**wm_seed(), **previous}
+    # Older first imports could save only the four automatic shortcut additions.
+    # Repair that exact seed once, leaving compositor-specific edits alone.
+    if name == "umbriel" and "shortcuts" not in previous:
+        automatic = ("Mod+L", "Alt+Tab", "Alt+Shift+Tab", "Mod+Ctrl+V")
+        by_key = {sc["key"]: sc for sc in DEFAULT_SHORTCUTS}
+        if st["shortcuts"] == [by_key[k] for k in automatic]:
+            st["shortcuts"] = DEFAULT_SHORTCUTS
     if "--print" in args:
         print("\n".join(wm.render(st)).lstrip("\n"))
         return 0

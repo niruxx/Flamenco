@@ -115,6 +115,21 @@ class ConfigTests(Case):
                              {"key": "Super+Q", "type": "none"}])
         return wm.file.read_text()
 
+    def test_umbriel_first_import_shortcuts(self):
+        saved = {s["key"]: s for s in flamenco.DEFAULT_SHORTCUTS}
+        keys = ["Mod+L", "Alt+Tab", "Alt+Shift+Tab", "Mod+Ctrl+V"]
+        shortcuts = [saved[k] for k in keys]
+        flamenco.CONFIG_DIR.mkdir()
+        (flamenco.CONFIG_DIR / "settings.json").write_text(json.dumps({"keyboard": {"shortcuts": shortcuts}}))
+        wm = self.configured("umbriel")
+        binds = tomllib.loads(wm.file.read_text())["keybinds"]
+        self.assertEqual(binds["Mod+Comma"]["action"], "spawn flamenco settings")
+        self.assertEqual(wm.state()["shortcuts"], flamenco.DEFAULT_SHORTCUTS)
+        wm.update(shortcuts=shortcuts)
+        with patch("builtins.print"):
+            flamenco.cmd_wm_config("umbriel", [])
+        self.assertEqual(wm.state()["shortcuts"], shortcuts)
+
     def test_umbriel(self):
         wm = self.configured("umbriel")
         self.assertEqual(tomllib.loads(wm.config.read_text())["include"]["files"], ["flamenco.toml"])
