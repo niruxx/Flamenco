@@ -6,7 +6,7 @@ import qs.Widgets
 import "PageContext.js" as PageContext
 
 // A titled card holding rows.
-ColumnLayout {
+Rectangle {
     id: root
     readonly property var settingsHost: PageContext.owner(root)
     readonly property bool dense: settingsHost?.compactSettings ?? false
@@ -17,7 +17,10 @@ ColumnLayout {
     default property alias rows: card.data
 
     Layout.fillWidth: true
-    spacing: dense ? Theme.sp1 : Theme.sp2
+    implicitHeight: content.implicitHeight
+    radius: Theme.rMd
+    color: Theme.alpha(Theme.surface, Theme.settingsOp)
+    border.color: Theme.alpha(Theme.text, 0.06)
 
     // fine-tuning: only shown with "Show advanced options" on (or when searched for)
     property bool advanced: false
@@ -66,48 +69,46 @@ ColumnLayout {
         onTriggered: if (!root.dense || root.visible) root.reveal()
     }
 
-    FText {
-        id: heading
-        visible: root.title !== ""
-        // GNOME / macOS: a quiet title over a rounded list
-        text: root.title
-        color: Theme.accent
-        font.pixelSize: Theme.fsMd
-        font.weight: Font.Medium
-        Layout.leftMargin: root.dense ? Theme.sp3 : 8
-        Layout.topMargin: root.dense ? Theme.sp1 : Theme.sp2
+    ColumnLayout {
+        id: content
+        width: parent.width
+        spacing: Theme.sp1
 
-        Rectangle {
-            id: hl
-            anchors.fill: parent
-            anchors.margins: -4
-            radius: Theme.rSm
-            color: Theme.accent
-            opacity: 0
-            z: -1
-            SequentialAnimation {
-                id: flash
-                loops: 2
-                NumberAnimation { target: hl; property: "opacity"; to: 0.25; duration: Theme.motionDuration("fade", "panels") }
-                NumberAnimation { target: hl; property: "opacity"; to: 0; duration: Theme.motionDuration("enter", "panels") }
+        FText {
+            id: heading
+            visible: root.title !== ""
+            Layout.fillWidth: true
+            Layout.rightMargin: Theme.sp3
+            wrapMode: Text.Wrap
+            text: root.title
+            color: Theme.text
+            font.pixelSize: Theme.fsMd
+            font.weight: Font.DemiBold
+            Layout.leftMargin: root.dense ? Theme.sp3 : Theme.sp4
+            Layout.topMargin: Theme.sp3
+
+            Rectangle {
+                id: hl
+                anchors.fill: parent
+                anchors.margins: -4
+                radius: Theme.rSm
+                color: Theme.accent
+                opacity: 0
+                z: -1
+                SequentialAnimation {
+                    id: flash
+                    loops: 2
+                    NumberAnimation { target: hl; property: "opacity"; to: 0.25; duration: Theme.motionDuration("fade", "panels") }
+                    NumberAnimation { target: hl; property: "opacity"; to: 0; duration: Theme.motionDuration("enter", "panels") }
+                }
             }
         }
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        // the rows draw themselves (rounded at the ends of the list, 2 px apart);
-        // anything else in a group sits on this faint backing
-        implicitHeight: card.implicitHeight
-        radius: Theme.rLg
-        color: Theme.alpha(Theme.text, 0.02)
 
         ColumnLayout {
             id: card
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            spacing: 2
+            Layout.fillWidth: true
+            readonly property bool groupedRows: true
+            spacing: 0
         }
     }
 }

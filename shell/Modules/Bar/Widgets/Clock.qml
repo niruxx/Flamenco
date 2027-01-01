@@ -28,7 +28,8 @@ BarChip {
         id: flowC
 
         BarFlow {
-            spacing: Theme.barVertical ? -2 : 8
+            // A Grid with hidden date items still reserves a trailing gap.
+            spacing: root.layout === "inline" ? Theme.sp2 : Theme.barVertical ? -Math.round(2 * Theme.scale) : 0
 
             FText {
                 text: Theme.barVertical ? Time.hours : Time.time
@@ -36,7 +37,7 @@ BarChip {
             }
             Rectangle {
                 visible: root.layout === "inline"
-                width: 4; height: 4; radius: 2
+                width: Theme.sp1; height: width; radius: width / 2
                 color: Theme.accent
             }
             FText {
@@ -55,7 +56,7 @@ BarChip {
         id: stackedC
 
         Column {
-            spacing: -3
+            spacing: -Math.round(3 * Theme.scale)
             readonly property real w: Math.max(timeText.implicitWidth, dateText.implicitWidth)
 
             FText {

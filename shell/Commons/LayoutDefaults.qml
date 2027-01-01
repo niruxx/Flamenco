@@ -13,8 +13,8 @@ Singleton {
     })
 
     readonly property var defaults: ({
-        appearance: { palette: "noir", mode: "dark", accentOverride: "#897bff", screenFrame: true, frameWidth: 6, frameRadius: 15, blendPanels: true, roundness: 1, panelOpacity: 0.98, motionStyle: "expressive", panelEffect: "bloom", pageEffect: "slide" },
-        bar: { position: "top", style: "attached", length: "full", arrange: "spread", endMargin: 0, height: 36, margin: 0, radius: 0, border: false,
+        appearance: { palette: "noir", mode: "dark", accentOverride: "", screenFrame: true, frameWidth: 6, frameRadius: 15, blendPanels: true, roundness: 1, panelOpacity: 0.98, motionStyle: "expressive", panelEffect: "bloom", pageEffect: "slide" },
+        bar: { position: "top", style: "attached", length: "full", arrange: "spread", endMargin: 0, height: 36, spacing: 0.6, margin: 0, radius: 0, border: false,
                workspaceStyle: "numbers", batteryStyle: "outline", batteryPercent: false, statsStyle: "text", statsTemp: false, clockLayout: "time", clockAlign: "center",
                startIcon: "distro", startLabel: "",
                left: ["launcher", "wallpaper", "workspaces"], center: ["clock"],

@@ -70,7 +70,7 @@ LazyLoader {
         readonly property var pages: [
             { id: "network", icon: "wifi", label: I18n.tr("Wi-Fi & Network"), comp: networkC },
             { id: "bluetooth", icon: "bluetooth", label: I18n.tr("Bluetooth"), comp: bluetoothC },
-            { id: "displays", icon: "monitor", label: I18n.tr("Displays"), comp: displaysC },
+            { id: "displays", icon: "monitor", label: I18n.tr("Display & Theme"), comp: displaysC },
             { id: "sound", icon: "volume_up", label: I18n.tr("Sound"), comp: soundC },
             { id: "power", icon: "battery_charging_full", label: I18n.tr("Power"), comp: powerC },
             { id: "effects", icon: "auto_awesome", label: I18n.tr("Effects"), comp: effectsC },
@@ -116,7 +116,7 @@ LazyLoader {
             { id: "keyring", icon: "key", label: I18n.tr("Keyring"), comp: keyringC },
             { id: "tools", icon: "handyman", label: I18n.tr("System tools"), comp: toolsC },
             { id: "system", icon: "health_and_safety", label: I18n.tr("System check"), comp: systemC },
-            { id: "about", icon: "info", label: I18n.tr("About"), comp: aboutC }
+            { id: "about", icon: "info", label: I18n.tr("System & About"), comp: aboutC }
         ].concat(Biri.available ? [{ id: "biri", icon: "view_carousel", label: "Biri", comp: biriC }] : [])
         readonly property int index: Math.max(0, pages.findIndex(p => p.id === (Panels.settingsPage === "overview" ? "app-switcher" : Panels.settingsPage)))
         readonly property var page: pages[index]
@@ -268,6 +268,10 @@ LazyLoader {
         }
         Component.onCompleted: remember(page.id)
 
+        readonly property int railWidth: Math.round(250 * Theme.scale)
+        readonly property color railColor: Theme.alpha(Theme.surface, Theme.settingsOp)
+        readonly property string sectionLabel: sections.find(s => s.ids.includes(toolPages.includes(page.id) ? "tools" : page.id))?.label ?? I18n.tr("Settings")
+
         // narrow: the sidebar and the page take turns
         readonly property bool compact: width < Math.round(758 * Theme.scale)
         property bool listOpen: false
@@ -392,7 +396,7 @@ LazyLoader {
             anchors.fill: parent
             spacing: 0
 
-            // ── the title bar: back / forward, "Settings" centered, maximize and close; drag it to move ──
+            // ── the title bar: navigation and breadcrumb, maximize and close; drag it to move ──
             Item {
                 id: titleBar
                 // Only Settings draws a custom title bar. Keep Qt decorations for other windows.
@@ -401,7 +405,7 @@ LazyLoader {
                         Window.window.flags |= Qt.FramelessWindowHint;
                 }
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(44, Theme.controlHeight + Theme.sp1)
+                Layout.preferredHeight: Math.max(Math.round(44 * Theme.scale), Theme.controlHeight + Theme.sp1)
                 DragHandler {
                     target: null
                     onActiveChanged: {
@@ -410,47 +414,61 @@ LazyLoader {
                             w.startSystemMove();
                     }
                 }
+                Rectangle {
+                    visible: !win.compact || win.listOpen
+                    width: win.compact ? parent.width : win.railWidth
+                    height: parent.height
+                    color: win.railColor
+                    RowLayout {
+                        visible: !win.compact
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.sp4
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.sp2
+                        FIcon { icon: "settings"; size: Math.round(28 * Theme.scale); color: Theme.accent }
+                        FText { text: I18n.tr("Settings"); font.pixelSize: Theme.fsLg; font.weight: Font.DemiBold }
+                    }
+                }
                 RowLayout {
                     id: historyButtons
                     anchors.left: parent.left
-                    anchors.leftMargin: 12
+                    anchors.leftMargin: (win.compact ? 0 : win.railWidth) + Theme.sp2
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
+                    spacing: Math.round(2 * Theme.scale)
                     FIconButton {
                         visible: win.compact
                         icon: "menu"
-                        size: 34
                         onClicked: win.listOpen = !win.listOpen
                     }
-                    FIconButton { icon: "chevron_left"; size: 34; iconSize: 22; disabled: win.histPos <= 0; opacity: disabled ? 0.3 : 1; onClicked: win.step(-1) }
-                    FIconButton { icon: "chevron_right"; size: 34; iconSize: 22; disabled: win.histPos >= win.history.length - 1; opacity: disabled ? 0.3 : 1; onClicked: win.step(1) }
+                    FIconButton { icon: "chevron_left"; iconSize: Math.round(22 * Theme.scale); disabled: win.histPos <= 0; opacity: disabled ? 0.3 : 1; onClicked: win.step(-1) }
+                    FIconButton { icon: "chevron_right"; iconSize: Math.round(22 * Theme.scale); disabled: win.histPos >= win.history.length - 1; opacity: disabled ? 0.3 : 1; onClicked: win.step(1) }
                 }
                 FText {
-                    anchors.centerIn: parent
-                    width: Math.max(0, parent.width - 2 * (12 + Math.max(historyButtons.width, windowButtons.width) + Theme.sp2))
-                    text: I18n.tr("Settings")
-                    horizontalAlignment: Text.AlignHCenter
+                    anchors.left: historyButtons.right
+                    anchors.leftMargin: Theme.sp2
+                    anchors.right: windowButtons.left
+                    anchors.rightMargin: Theme.sp2
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: win.compact ? I18n.tr("Settings") : win.sectionLabel + "   ›   " + win.page.label
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.fsLg
-                    font.weight: Font.Medium
+                    dim: true
+                    font.pixelSize: Theme.fsSm
                 }
                 RowLayout {
                     id: windowButtons
                     anchors.right: parent.right
-                    anchors.rightMargin: 12
+                    anchors.rightMargin: Theme.sp3
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 6
+                    spacing: Math.round(6 * Theme.scale)
                     // maximize: the compositor's own (niri: the column, Hyprland: the window)
                     FIconButton {
                         icon: "fullscreen"
-                        size: 34
-                        iconSize: 18
+                        iconSize: Math.round(18 * Theme.scale)
                         onClicked: Niri.action(!Niri.hasColumns ? "fullscreen-window" : "maximize-column")
                     }
                     FIconButton {
                         icon: "close"
-                        size: 34
-                        iconSize: 18
+                        iconSize: Math.round(18 * Theme.scale)
                         flat: false
                         iconColor: hovered ? Theme.onAccent : Theme.text
                         activeColor: Theme.error
@@ -463,10 +481,7 @@ LazyLoader {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.leftMargin: 12
-                Layout.rightMargin: 12
-                Layout.bottomMargin: 12
-                spacing: 12
+                spacing: 0
 
                 // ───────────────────────────── sidebar ─────────────────────────────
                 Rectangle {
@@ -474,15 +489,13 @@ LazyLoader {
                     visible: win.showList
                     Layout.fillHeight: true
                     Layout.fillWidth: win.compact
-                    Layout.preferredWidth: win.compact ? -1 : Math.round(252 * Theme.scale)
-                    radius: Theme.rXl
-                    color: Theme.alpha(Theme.mix(Theme.surfaceHigh, Theme.accent, 0.07), Theme.settingsOp)
-                    border.color: Theme.alpha(Theme.accent, 0.16)
+                    Layout.preferredWidth: win.compact ? -1 : win.railWidth
+                    color: win.railColor
 
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: Theme.sp2
-                        spacing: 12
+                        spacing: Theme.sp3
 
                         FText {
                             Layout.fillWidth: true
@@ -501,21 +514,22 @@ LazyLoader {
                             Layout.fillWidth: true
                             visible: !win.editingSidebar
                             implicitHeight: Theme.controlHeight + Theme.sp2
-                            radius: Theme.rLg
+                            radius: Theme.rMd
                             color: Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
                             border.width: search.input.activeFocus ? 2 : 1
                             border.color: search.input.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.12)
                             Behavior on border.color { CAnim {} }
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 8
-                                spacing: 4
+                                anchors.leftMargin: Math.round(6 * Theme.scale)
+                                anchors.rightMargin: Theme.sp2
+                                spacing: Theme.sp1
                                 FTextField {
                                     id: search
                                     Layout.fillWidth: true
                                     implicitHeight: Theme.controlHeight
-                                    radius: Theme.rMd
+                                    color: "transparent"
+                                    border.width: 0
                                     icon: "search"
                                     placeholder: I18n.tr("Search settings")
                                     onTextChanged: win.query = text
@@ -572,19 +586,19 @@ LazyLoader {
                                         required property var modelData
                                         required property int index
                                         width: resultCol.width
-                                        height: hitRow.implicitHeight + 16
+                                        height: hitRow.implicitHeight + Theme.sp4
                                         radius: Theme.rMd
                                         color: hit.index === 0 ? Theme.alpha(Theme.accent, 0.18) : Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
                                         RowLayout {
                                             id: hitRow
                                             anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 10
-                                            spacing: 12
+                                            anchors.leftMargin: Theme.sp3
+                                            anchors.rightMargin: Math.round(10 * Theme.scale)
+                                            spacing: Theme.sp3
                                             Badge {
-                                                tint: win.tint(hit.modelData.page)
+                                                tint: Theme.charcoal ? Theme.accent : win.tint(hit.modelData.page)
                                                 glyph: hit.modelData.kind === "page" ? hit.modelData.icon : win.pageOf(hit.modelData.page)?.icon ?? "settings"
-                                                size: 30
+                                                size: Math.round(30 * Theme.scale)
                                             }
                                             ColumnLayout {
                                                 Layout.fillWidth: true
@@ -628,6 +642,9 @@ LazyLoader {
                                         required property var modelData
                                         width: nav.width
                                         readonly property bool allHidden: modelData.ids.every(id => win.excluded.includes(id))
+                                        property bool folded: false
+                                        readonly property bool currentSection: modelData.ids.includes(win.toolPages.includes(win.page.id) ? "tools" : win.page.id)
+                                        onCurrentSectionChanged: if (currentSection) folded = false
                                         visible: win.editingSidebar || !allHidden
                                         spacing: 2
                                         Rectangle {
@@ -647,17 +664,31 @@ LazyLoader {
                                                 bottomPadding: Theme.sp1
                                                 text: category.modelData.label
                                                 opacity: category.allHidden ? 0.5 : 1
-                                                activeFocusOnTab: win.editingSidebar
-                                                Keys.onSpacePressed: win.editSidebar(category.modelData.ids)
-                                                Keys.onReturnPressed: win.editSidebar(category.modelData.ids)
-                                                FocusRing {}
-                                                TapHandler {
-                                                    onTapped: if (win.editingSidebar) win.editSidebar(category.modelData.ids)
+                                                function toggle() {
+                                                    if (win.editingSidebar)
+                                                        win.editSidebar(category.modelData.ids);
+                                                    else
+                                                        category.folded = !category.folded;
                                                 }
+                                                activeFocusOnTab: true
+                                                Accessible.role: Accessible.Button
+                                                Accessible.name: text
+                                                Accessible.onPressAction: toggle()
+                                                Keys.onSpacePressed: toggle()
+                                                Keys.onReturnPressed: toggle()
+                                                FocusRing {}
+                                                TapHandler { onTapped: parent.toggle() }
                                                 dim: true
                                                 font.pixelSize: Theme.fsSm
                                                 font.weight: Font.DemiBold
                                                 elide: Text.ElideRight
+                                            }
+                                            FIconButton {
+                                                visible: !win.editingSidebar
+                                                icon: category.folded ? "chevron_right" : "expand_more"
+                                                accessibleName: category.modelData.label
+                                                size: Math.round(26 * Theme.scale)
+                                                onClicked: category.folded = !category.folded
                                             }
                                             MoveButtons {
                                                 visible: win.editingSidebar
@@ -673,15 +704,13 @@ LazyLoader {
                                                 required property int index
                                                 required property var modelData
                                                 readonly property bool excluded: win.excluded.includes(modelData.id)
-                                                visible: win.editingSidebar || !excluded
+                                                visible: win.editingSidebar || (!excluded && !category.folded)
                                                 opacity: excluded ? 0.45 : 1
                                                 readonly property bool sel: !win.editingSidebar && (win.page.id === modelData.id || modelData.id === "tools" && win.toolPages.includes(win.page.id))
                                                 width: category.width
-                                                height: Math.max(36, Theme.controlHeight)
-                                                radius: Theme.buttonRadius(width, height)
+                                                height: Math.max(Math.round(34 * Theme.scale), Theme.controlHeight)
+                                                radius: Theme.rSm
                                                 color: sel ? Theme.accentContainer : "transparent"
-                                                border.width: sel ? 1 : 0
-                                                border.color: Theme.alpha(Theme.accent, 0.32)
                                                 Behavior on color { CAnim {} }
                                                 activeFocusOnTab: true
                                                 Accessible.role: Accessible.Button
@@ -715,13 +744,19 @@ LazyLoader {
                                                     anchors.leftMargin: Theme.sp2
                                                     anchors.rightMargin: movePage.visible ? movePage.width + Theme.sp1 : Theme.sp2
                                                     spacing: Theme.sp2
-                                                    Badge { visible: !win.editingSidebar; tint: item.excluded ? Theme.textDim : item.sel ? Theme.accent : category.modelData.tint; glyph: item.modelData.icon }
+                                                    FIcon {
+                                                        visible: !win.editingSidebar
+                                                        icon: item.modelData.icon
+                                                        size: Math.round(18 * Theme.scale)
+                                                        fill: item.sel ? 1 : 0
+                                                        color: Theme.textDim
+                                                    }
                                                     FText {
                                                         Layout.fillWidth: true
                                                         text: item.modelData.label
                                                         elide: Text.ElideRight
                                                         font.weight: item.sel ? Font.DemiBold : Font.Medium
-                                                        color: item.sel ? Theme.onAccentContainer : Theme.text
+                                                        color: Theme.text
                                                     }
                                                     FIcon {
                                                         visible: win.editingSidebar || win.compact
@@ -773,41 +808,32 @@ LazyLoader {
                     }
                 }
 
-                // ───────────────────────────── the page, on its panel ─────────────────────────────
-                Rectangle {
+                Item {
                     visible: win.showPage
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: Theme.rXl
-                    color: Theme.alpha(Theme.surface, Theme.settingsOp)
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.text, 0.04)
 
-                    Item {
+                    clip: true
+
+                    Loader {
+                        id: loader
                         anchors.fill: parent
-                        anchors.margins: 1
-                        clip: true
-
-                        Loader {
-                            id: loader
-                            anchors.fill: parent
-                            sourceComponent: win.page.comp
-                            property real enter: 1
-                            opacity: enter
-                            transform: Translate { y: Theme.pageSlide ? (1 - loader.enter) * Theme.travel(Theme.sp4) : 0 }
-                            onSourceComponentChanged: {
-                                enter = 0;
-                                enterAnim.restart();
-                            }
-                            NumberAnimation {
-                                id: enterAnim
-                                target: loader
-                                property: "enter"
-                                to: 1
-                                duration: Theme.pageDuration()
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.curves.emphasizedDecel
-                            }
+                        sourceComponent: win.page.comp
+                        property real enter: 1
+                        opacity: enter
+                        transform: Translate { y: Theme.pageSlide ? (1 - loader.enter) * Theme.travel(Theme.sp4) : 0 }
+                        onSourceComponentChanged: {
+                            enter = 0;
+                            enterAnim.restart();
+                        }
+                        NumberAnimation {
+                            id: enterAnim
+                            target: loader
+                            property: "enter"
+                            to: 1
+                            duration: Theme.pageDuration()
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.curves.emphasizedDecel
                         }
                     }
                 }

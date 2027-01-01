@@ -111,7 +111,8 @@ Singleton {
     readonly property color caret: a.caretColor === "text" ? text : /^#[0-9a-fA-F]{6}$/.test(a.caretColor || "") ? a.caretColor : accent
 
     // Tonal containers keep selected controls quieter than primary actions.
-    readonly property color accentContainer: mix(surfaceHigh, accent, dark ? 0.24 : 0.16)
+    readonly property bool charcoal: dark && paletteName === "noir" && !a.highContrast
+    readonly property color accentContainer: charcoal ? mix(surface, accent, 0.16) : mix(surfaceHigh, accent, dark ? 0.24 : 0.16)
     readonly property color containerText: contrast(text, accentContainer) >= 4.5 ? text : onColor(accentContainer)
     readonly property alias onAccentContainer: root.containerText
 
@@ -276,7 +277,7 @@ Singleton {
     // bar icons (Settings → Bar → Icon size), never bigger than the item they sit in
     readonly property int barIcon: Math.min(barItem, Math.round(18 * (barCfg.iconScale ?? 1)))
     readonly property int barIconSm: Math.min(barItem, Math.round(16 * (barCfg.iconScale ?? 1)))
-    readonly property int barSpacing: Math.round(Math.max(2, barInset * 0.8) * ((barCfg.spacing ?? 1) > 0 ? barCfg.spacing : 1))
+    readonly property int barSpacing: Math.round(Math.max(2, barInset * 0.8) * (barCfg.spacing > 0 ? barCfg.spacing : LayoutDefaults.defaults.bar.spacing))
     // the bar's own corner radius: its setting (px), else the theme's, never more than a full round end
     readonly property int barRadiusSetting: barStyle === "islands" ? (barCfg.islandRadius ?? 15) : (barCfg.radius ?? -1)
     readonly property int barRadius: Math.min(barRadiusSetting >= 0 ? Math.round(barRadiusSetting * scale) : rLg, Math.floor(barHeight / 2))

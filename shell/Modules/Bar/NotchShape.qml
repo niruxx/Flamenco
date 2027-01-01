@@ -1,42 +1,77 @@
 import QtQuick
+import QtQuick.Shapes
 import qs.Commons
-import qs.Widgets
 
-// The notch bar style: one tab growing out of the screen frame (or the bare edge
-// without one), rounded on the inside and joined to the edge by concave curves.
-// `from` / `to` are along the bar. At an end of it the tab fills that corner.
-Rectangle {
+// The tab and its concave shoulders share one outline. Separate antialiased
+// edges can expose a hairline of wallpaper at fractional display scales.
+Item {
     id: notch
 
     property real from: 0
     property real to: 0
     property bool atStart: false
     property bool atEnd: false
-    property bool open: false                  // goes on into a panel: no rounding on the inside
-    property int band: 0                       // the frame's band at the edge, which it runs across
+    property bool open: false
+    property int band: 0
+    property color color: Theme.barBg
 
-    // read by FrameFillet
     readonly property string edge: Theme.barPos
     readonly property bool alongTop: !Theme.barVertical
-    readonly property int fillet: Theme.notchRadius
+    readonly property real span: Math.max(0, to - from)
+    readonly property real depth: Theme.barHeight
+    readonly property bool reversed: edge === "bottom" || edge === "left"
+    readonly property real radius: Math.min(Theme.notchRadius, span / 2, Math.max(0, (depth - band) / 2))
+    readonly property real start: (reversed ? atEnd : atStart) ? 0 : radius
+    readonly property real end: (reversed ? atStart : atEnd) ? 0 : radius
+    readonly property real innerStart: open ? 0 : start
+    readonly property real innerEnd: open ? 0 : end
 
     x: alongTop ? from : 0
     y: alongTop ? 0 : from
-    width: Math.max(0, alongTop ? to - from : Theme.barHeight)
-    height: Math.max(0, alongTop ? Theme.barHeight : to - from)
-    color: Theme.barBg
+    width: alongTop ? span : depth
+    height: alongTop ? depth : span
 
-    function corner(outer, end) {
-        return outer || end || open ? 0 : Theme.notchRadius;
+    // Draw the top edge once and rotate it for the other three edges.
+    Shape {
+        anchors.centerIn: parent
+        anchors.alignWhenCentered: false
+        width: notch.span
+        height: notch.depth
+        rotation: notch.edge === "right" ? 90 : notch.edge === "bottom" ? 180 : notch.edge === "left" ? -90 : 0
+        preferredRendererType: Shape.CurveRenderer
+        visible: notch.span > 0
+
+        ShapePath {
+            strokeWidth: -1
+            fillColor: notch.color
+            startX: -notch.start
+            startY: 0
+            PathLine { x: -notch.start; y: notch.band }
+            PathArc {
+                x: 0; y: notch.band + notch.start
+                radiusX: notch.start; radiusY: notch.start
+                direction: PathArc.Clockwise
+            }
+            PathLine { x: 0; y: notch.depth - notch.innerStart }
+            PathArc {
+                x: notch.innerStart; y: notch.depth
+                radiusX: notch.innerStart; radiusY: notch.innerStart
+                direction: PathArc.Counterclockwise
+            }
+            PathLine { x: notch.span - notch.innerEnd; y: notch.depth }
+            PathArc {
+                x: notch.span; y: notch.depth - notch.innerEnd
+                radiusX: notch.innerEnd; radiusY: notch.innerEnd
+                direction: PathArc.Counterclockwise
+            }
+            PathLine { x: notch.span; y: notch.band + notch.end }
+            PathArc {
+                x: notch.span + notch.end; y: notch.band
+                radiusX: notch.end; radiusY: notch.end
+                direction: PathArc.Clockwise
+            }
+            PathLine { x: notch.span + notch.end; y: 0 }
+            PathLine { x: -notch.start; y: 0 }
+        }
     }
-    topLeftRadius: corner(edge === "top" || edge === "left", atStart)
-    topRightRadius: corner(edge === "top" || edge === "right", alongTop ? atEnd : atStart)
-    bottomLeftRadius: corner(edge === "bottom" || edge === "left", alongTop ? atStart : atEnd)
-    bottomRightRadius: corner(edge === "bottom" || edge === "right", atEnd)
-
-    // the curves start where the band ends
-    readonly property real inX: edge === "left" ? band : edge === "right" ? -band : 0
-    readonly property real inY: edge === "top" ? band : edge === "bottom" ? -band : 0
-    FrameFillet { host: notch; visible: !notch.atStart; first: true; transform: Translate { x: notch.inX; y: notch.inY } }
-    FrameFillet { host: notch; visible: !notch.atEnd; first: false; transform: Translate { x: notch.inX; y: notch.inY } }
 }

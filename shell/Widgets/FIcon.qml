@@ -17,6 +17,8 @@ Text {
     property real fill: 0
     property int weight: Theme.iconWeight
     property bool builtin: false            // always the Material Symbols glyph
+    // Give the gear a larger optical size so the teeth and hub remain distinct.
+    readonly property bool gear: icon === "settings"
     readonly property var themed: UiIcons.active && icon && !builtin ? (UiIcons.map[icon] ?? null) : null
 
     // themed: an em space keeps the glyph's size in layouts, the picture goes over it
@@ -24,7 +26,9 @@ Text {
     color: Theme.text
     font.family: Theme.iconFont
     font.pixelSize: size
-    font.variableAxes: ({ "FILL": Math.max(fill, Theme.iconFill), "wght": weight, "opsz": Math.max(20, Math.min(48, size)) })
+    font.variableAxes: ({ "FILL": gear ? fill : Math.max(fill, Theme.iconFill),
+                          "wght": gear ? Math.min(weight, 450) : weight,
+                          "opsz": gear ? 40 : Math.max(20, Math.min(48, size)) })
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
     // Material Symbols' outlines overlap, and Qt's default (distance-field) text
@@ -42,6 +46,8 @@ Text {
         height: width
         sourceComponent: root.themed?.s ? symbolicC : colorC
     }
+    // Match high-density screens without reducing supersampling at smaller scales.
+    readonly property real rasterScale: Math.max(2, Screen.devicePixelRatio)
     // one color: the icon is a mask over this icon's color
     Component {
         id: symbolicC
@@ -50,7 +56,7 @@ Text {
                 id: shape
                 anchors.fill: parent
                 source: Paths.toUrl(root.themed.p)
-                sourceSize: Qt.size(width * 2, height * 2)
+                sourceSize: Qt.size(Math.ceil(width * root.rasterScale), Math.ceil(height * root.rasterScale))
                 asynchronous: true
                 smooth: true
                 visible: false
@@ -74,7 +80,7 @@ Text {
         id: colorC
         Image {
             source: Paths.toUrl(root.themed.p)
-            sourceSize: Qt.size(width * 2, height * 2)
+            sourceSize: Qt.size(Math.ceil(width * root.rasterScale), Math.ceil(height * root.rasterScale))
             asynchronous: true
             smooth: true
         }

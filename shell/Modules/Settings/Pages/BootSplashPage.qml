@@ -191,6 +191,7 @@ CompactPage {
     }
 
     PanePicker {
+        underline: true
         Layout.fillWidth: true
         options: [{ value: "installed", label: I18n.tr("Installed"), icon: "check_circle" }, { value: "store", label: I18n.tr("Get more"), icon: "download" }]
         current: page.tab

@@ -9,7 +9,7 @@ Rectangle {
     default property alias content: holder.data
     // matches the inset of the bar's icon buttons ((size - icon) / 2), so every
     // widget sits the same distance from its neighbours
-    property int padding: 7
+    property int padding: Math.round(7 * Theme.scale)
     property bool interactiveContent: false
     property bool highlighted: false
     readonly property bool vertical: Theme.barVertical
@@ -20,7 +20,7 @@ Rectangle {
     signal wheel(var event)
 
     implicitWidth: vertical ? cross : holder.width + padding * 2
-    implicitHeight: vertical ? holder.height + 12 : cross
+    implicitHeight: vertical ? holder.height + Theme.sp3 : cross
     radius: Theme.buttonRadius(width, height)
     color: highlighted ? Theme.alpha(Theme.accent, 0.18) : "transparent"
 
@@ -29,6 +29,7 @@ Rectangle {
 
     Item {
         id: holder
+        anchors.alignWhenCentered: false
         z: root.interactiveContent ? 1 : 0
         anchors.centerIn: parent
         width: childrenRect.width

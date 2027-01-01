@@ -14,8 +14,8 @@ CompactPage {
         { value: "brightness", label: I18n.tr("Brightness") },
         { value: "virtual-displays", label: I18n.tr("Virtual displays") }
     ]
-    title: I18n.tr("Displays")
-    subtitle: I18n.tr("Drag screens to arrange them, then pick resolution, refresh rate, scale and orientation. Changes apply live and revert after 15 seconds unless you keep them.")
+    title: I18n.tr("Display & Theme")
+    subtitle: I18n.tr("Arrange monitors, adjust scaling and customize your theme.")
 
     property var draft: []
     property string selected: ""
@@ -167,21 +167,14 @@ CompactPage {
     // ── arrangement ──
     Group {
         pane: "displays"
-        title: I18n.tr("Arrangement")
-
-        SwitchRow {
-            title: I18n.tr("Sort primary display first")
-            subtitle: I18n.tr("Changes the list order only. Screen positions stay the same.")
-            icon: "sort"
-            target: Settings.data.displays
-            key: "primaryFirst"
-        }
+        title: I18n.tr("Display")
 
         Item {
             id: canvas
             Layout.fillWidth: true
-            Layout.margins: 12
-            implicitHeight: Math.max(160, Math.min(260, page.height * 0.32))
+            Layout.leftMargin: Theme.sp3
+            Layout.rightMargin: Theme.sp3
+            implicitHeight: canvas.shown.length ? Math.round(116 * Theme.scale) : Theme.controlHeight
 
             readonly property var shown: page.draft.filter(o => o.enabled && o.mode)
             readonly property var bbox: {
@@ -195,15 +188,9 @@ CompactPage {
                 }
                 return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
             }
-            readonly property real k: Math.min((width - 60) / bbox.w, (height - 60) / bbox.h)
+            readonly property real k: Math.min(Math.max(1, width - 32) / bbox.w, Math.max(1, height - 12) / bbox.h)
             readonly property real ox: (width - bbox.w * k) / 2 - bbox.x * k
             readonly property real oy: (height - bbox.h * k) / 2 - bbox.y * k
-
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.rMd
-                color: Theme.bg
-            }
 
             FText {
                 anchors.centerIn: parent
@@ -228,15 +215,16 @@ CompactPage {
                     width: size.w * canvas.k
                     height: size.h * canvas.k
                     radius: Theme.rSm
-                    color: isSel ? Theme.alpha(Theme.accent, 0.25) : Theme.surfaceHighest
+                    color: isSel ? Theme.mix(Theme.surface, Theme.accent, 0.13) : Theme.surface
                     border.width: isSel ? 2 : 1
-                    border.color: isSel ? Theme.accent : Theme.border
+                    border.color: isSel ? Theme.accent : Theme.alpha(Theme.text, 0.24)
                     z: drag.active ? 2 : isSel ? 1 : 0
                     scale: drag.active ? 1.03 : 1
 
                     Behavior on color { CAnim {} }
                     Behavior on scale { Anim { duration: Theme.durShort } }
 
+                    clip: true
                     Column {
                         anchors.centerIn: parent
                         spacing: 2
@@ -248,7 +236,7 @@ CompactPage {
                         }
                         FText {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: mon.modelData.mode.w + "×" + mon.modelData.mode.h
+                            text: mon.modelData.mode.w + "×" + mon.modelData.mode.h + " · " + Math.round(mon.modelData.mode.r / 1000) + " Hz"
                             dim: true
                             font.pixelSize: Theme.fsXs
                         }
@@ -280,6 +268,191 @@ CompactPage {
                     HoverHandler { cursorShape: Qt.OpenHandCursor }
                 }
             }
+        }
+
+        GridLayout {
+            visible: !!page.sel?.enabled
+            Layout.fillWidth: true
+            columns: width >= 600 * Theme.scale ? 3 : 1
+            uniformCellWidths: true
+            columnSpacing: 0
+            rowSpacing: 0
+            readonly property bool groupedRows: true
+            readonly property bool separateColumns: columns > 1
+
+            SettingRow {
+                id: resolutionField
+                title: I18n.tr("Resolution")
+                FDropdown {
+                    width: resolutionField.controlWidth
+                    readonly property var sizes: {
+                        const seen = {}, out = [];
+                        for (const m of page.selInfo?.modes ?? []) {
+                            const key = m.w + "x" + m.h;
+                            if (seen[key])
+                                continue;
+                            seen[key] = true;
+                            out.push({ value: key, label: m.w + " × " + m.h + (m.preferred ? I18n.tr("  (native)") : ""), area: m.w * m.h });
+                        }
+                        return out.sort((a, b) => b.area - a.area);
+                    }
+                    options: sizes
+                    current: page.sel?.mode ? page.sel.mode.w + "x" + page.sel.mode.h : ""
+                    onSelected: v => {
+                        // keep the closest refresh rate at the new resolution
+                        const [w, h] = v.split("x").map(Number);
+                        const cands = page.selInfo.modes.filter(m => m.w === w && m.h === h);
+                        const r = page.sel.mode?.r ?? 60000;
+                        cands.sort((a, b) => Math.abs(a.r - r) - Math.abs(b.r - r));
+                        page.update(page.selected, { mode: cands[0] });
+                    }
+                }
+            }
+
+            SettingRow {
+                id: refreshField
+                title: I18n.tr("Refresh rate")
+                FDropdown {
+                    width: refreshField.controlWidth
+                    options: (page.selInfo?.modes ?? []).filter(m => page.sel?.mode && m.w === page.sel.mode.w && m.h === page.sel.mode.h).sort((a, b) => b.r - a.r).map(m => ({ value: m.r, label: (m.r / 1000).toFixed(2) + " Hz" + (m.preferred ? I18n.tr("  (preferred)") : "") }))
+                    current: page.sel?.mode?.r ?? 0
+                    onSelected: v => {
+                        const m = page.selInfo.modes.find(x => x.w === page.sel.mode.w && x.h === page.sel.mode.h && x.r === v);
+                        if (m)
+                            page.update(page.selected, { mode: m });
+                    }
+                }
+            }
+
+            SettingRow {
+                id: scaleField
+                title: I18n.tr("Scale")
+                FDropdown {
+                    width: scaleField.controlWidth
+                    // Hyprland only takes scales that divide the mode evenly: offer the nearest of those
+                    options: {
+                        const wanted = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3];
+                        const m = page.sel?.mode;
+                        const list = Niri.hyprland && m ? wanted.map(v => page.cleanScale(m.w, m.h, v)) : wanted;
+                        return [...new Set(list)].map(v => ({ value: v, label: Math.round(v * 100) + "%" }));
+                    }
+                    current: page.sel?.scale ?? 1
+                    onSelected: v => page.update(page.selected, { scale: v })
+                }
+            }
+        }
+        FText {
+            visible: !!page.sel?.enabled
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.sp3
+            Layout.rightMargin: Theme.sp3
+            Layout.bottomMargin: Theme.sp3
+            dim: true
+            font.pixelSize: Theme.fsSm
+            wrapMode: Text.Wrap
+            text: page.sel ? I18n.tr("Looks like ") + page.logicalSize(page.sel).w + " × " + page.logicalSize(page.sel).h + "  ·  " + I18n.tr("Drag screens to arrange them.") : ""
+        }
+    }
+
+    GridLayout {
+        visible: page.dirty || Displays.confirming
+        Layout.fillWidth: true
+        columns: width < 490 * Theme.scale ? 2 : 4
+        rowSpacing: Theme.sp2
+        columnSpacing: Theme.sp2
+
+        FButton {
+            text: I18n.tr("Apply")
+            icon: "check"
+            disabled: !page.dirty || Displays.busy || Displays.confirming
+            onClicked: Displays.tryApply(page.draft)
+        }
+        FButton {
+            text: I18n.tr("Reset")
+            icon: "undo"
+            variant: "outlined"
+            disabled: !page.dirty
+            onClicked: page.reset()
+        }
+        FText {
+            Layout.fillWidth: true
+            Layout.columnSpan: 2
+            text: I18n.tr("Changes revert after 15 seconds unless you keep them.")
+            dim: true
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fsSm
+        }
+    }
+
+    Group {
+        pane: "displays"
+        title: I18n.tr("Appearance")
+        DarkModeRow { title: I18n.tr("Dark theme") }
+        AccentRow { title: I18n.tr("Accent color") }
+    }
+
+    Group {
+        pane: "displays"
+        SettingRow {
+            title: I18n.tr("Night light")
+            subtitle: Toggles.nightLight ? Toggles.status : ""
+            FSwitch {
+                accessibleName: I18n.tr("Night light")
+                checked: Toggles.nightLight
+                onToggled: on => Toggles.setNightLight(on)
+            }
+        }
+        SliderRow {
+            title: I18n.tr("Warmth")
+            target: Settings.data.night
+            key: "temperature"
+            from: 2000
+            to: 6000
+            stepSize: 100
+            suffix: " K"
+            accent: "#f4bd91"
+        }
+        ChoiceRow {
+            title: I18n.tr("Schedule")
+            target: Settings.data.night
+            key: "schedule"
+            segWidth: 140
+            options: [{ value: "off", label: I18n.tr("Manually") }, { value: "sun", label: I18n.tr("Sunset to sunrise") }, { value: "custom", label: I18n.tr("Set times") }]
+        }
+        TextRow { visible: Settings.data.night.schedule === "custom"; title: I18n.tr("From"); target: Settings.data.night; key: "from"; placeholder: "21:00" }
+        TextRow { visible: Settings.data.night.schedule === "custom"; title: I18n.tr("To"); target: Settings.data.night; key: "to"; placeholder: "07:00" }
+    }
+
+    Group {
+        pane: "displays"
+        title: I18n.tr("Arrangement")
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.sp3
+            Layout.rightMargin: Theme.sp3
+            FButton {
+                text: I18n.tr("Identify")
+                icon: "badge"
+                variant: "tonal"
+                onClicked: Displays.identify()
+            }
+            FIconButton {
+                icon: "refresh"
+                onClicked: Displays.refresh()
+            }
+            FText {
+                Layout.fillWidth: true
+                text: Displays.status
+                dim: true
+                elide: Text.ElideRight
+            }
+        }
+        SwitchRow {
+            title: I18n.tr("Sort primary display first")
+            subtitle: I18n.tr("Changes the list order only. Screen positions stay the same.")
+            icon: "sort"
+            target: Settings.data.displays
+            key: "primaryFirst"
         }
 
         // The ordered picker also includes disabled outputs.
@@ -372,71 +545,6 @@ CompactPage {
                 }
                 placeholder: current + " " + I18n.tr("(unavailable)")
                 onSelected: v => Displays.setAppOutput(v)
-            }
-        }
-
-        SettingRow {
-            visible: page.sel?.enabled ?? false
-            title: I18n.tr("Resolution")
-            icon: "aspect_ratio"
-            FDropdown {
-                implicitWidth: 260
-                readonly property var sizes: {
-                    const seen = {}, out = [];
-                    for (const m of page.selInfo?.modes ?? []) {
-                        const key = m.w + "x" + m.h;
-                        if (seen[key])
-                            continue;
-                        seen[key] = true;
-                        out.push({ value: key, label: m.w + " × " + m.h + (m.preferred ? I18n.tr("  (native)") : ""), area: m.w * m.h });
-                    }
-                    return out.sort((a, b) => b.area - a.area);
-                }
-                options: sizes
-                current: page.sel?.mode ? page.sel.mode.w + "x" + page.sel.mode.h : ""
-                onSelected: v => {
-                    // keep the closest refresh rate at the new resolution
-                    const [w, h] = v.split("x").map(Number);
-                    const cands = page.selInfo.modes.filter(m => m.w === w && m.h === h);
-                    const r = page.sel.mode?.r ?? 60000;
-                    cands.sort((a, b) => Math.abs(a.r - r) - Math.abs(b.r - r));
-                    page.update(page.selected, { mode: cands[0] });
-                }
-            }
-        }
-
-        SettingRow {
-            visible: page.sel?.enabled ?? false
-            title: I18n.tr("Refresh rate")
-            icon: "speed"
-            FDropdown {
-                implicitWidth: 260
-                options: (page.selInfo?.modes ?? []).filter(m => page.sel?.mode && m.w === page.sel.mode.w && m.h === page.sel.mode.h).sort((a, b) => b.r - a.r).map(m => ({ value: m.r, label: (m.r / 1000).toFixed(2) + " Hz" + (m.preferred ? I18n.tr("  (preferred)") : "") }))
-                current: page.sel?.mode?.r ?? 0
-                onSelected: v => {
-                    const m = page.selInfo.modes.find(x => x.w === page.sel.mode.w && x.h === page.sel.mode.h && x.r === v);
-                    if (m)
-                        page.update(page.selected, { mode: m });
-                }
-            }
-        }
-
-        SettingRow {
-            visible: page.sel?.enabled ?? false
-            title: I18n.tr("Scale")
-            subtitle: page.sel ? I18n.tr("Looks like ") + page.logicalSize(page.sel).w + " × " + page.logicalSize(page.sel).h : ""
-            icon: "zoom_in"
-            FDropdown {
-                implicitWidth: 260
-                // Hyprland only takes scales that divide the mode evenly: offer the nearest of those
-                options: {
-                    const wanted = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3];
-                    const m = page.sel?.mode;
-                    const list = Niri.hyprland && m ? wanted.map(v => page.cleanScale(m.w, m.h, v)) : wanted;
-                    return [...new Set(list)].map(v => ({ value: v, label: Math.round(v * 100) + "%" }));
-                }
-                current: page.sel?.scale ?? 1
-                onSelected: v => page.update(page.selected, { scale: v })
             }
         }
 
@@ -702,44 +810,6 @@ CompactPage {
     }
 
     // ── actions ──
-    GridLayout {
-        visible: page.activePane === "displays" || page.dirty || Displays.confirming
-        Layout.fillWidth: true
-        columns: width < 390 * Theme.scale ? 2 : 5
-        rowSpacing: Theme.sp2
-        columnSpacing: Theme.sp2
-
-        FButton {
-            text: I18n.tr("Apply")
-            icon: "check"
-            disabled: !page.dirty || Displays.busy || Displays.confirming
-            onClicked: Displays.tryApply(page.draft)
-        }
-        FButton {
-            text: I18n.tr("Reset")
-            icon: "undo"
-            variant: "outlined"
-            disabled: !page.dirty
-            onClicked: page.reset()
-        }
-        FButton {
-            text: I18n.tr("Identify")
-            icon: "badge"
-            variant: "tonal"
-            onClicked: Displays.identify()
-        }
-        FIconButton {
-            icon: "refresh"
-            onClicked: Displays.refresh()
-        }
-        FText {
-            Layout.fillWidth: true
-            text: Displays.status
-            dim: true
-            elide: Text.ElideRight
-        }
-    }
-
     Group {
         pane: "displays"
         title: I18n.tr("Safety")

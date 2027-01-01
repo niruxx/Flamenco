@@ -33,9 +33,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: root.compact ? Math.round(16 * Theme.scale) : 12
-        anchors.rightMargin: 12
-        spacing: 8
+        anchors.leftMargin: root.compact ? Theme.sp4 : Theme.sp3
+        anchors.rightMargin: Theme.sp3
+        spacing: Theme.sp2
 
         FIcon {
             visible: root.icon !== ""

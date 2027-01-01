@@ -46,12 +46,12 @@ Singleton {
         })
 
     readonly property var schemes: ({
-            // Flamenco: near-black surfaces with a violet accent and lavender highlights
+            // Flamenco: charcoal surfaces and lavender controls
             noir: {
                 dark: {
-                    bg: "#08080d", surface: "#0f0e16", surfaceHigh: "#181621", surfaceHighest: "#242132",
-                    border: "#302b42", text: "#f0effa", textDim: "#aaa5bd",
-                    accent: "#897bff", onAccent: "#130f2f", accent2: "#c0b5ff", accent3: "#a18cff",
+                    bg: "#09090d", surface: "#141419", surfaceHigh: "#202027", surfaceHighest: "#303038",
+                    border: "#3b3b45", text: "#f1f0f5", textDim: "#b8b7c2",
+                    accent: "#c6b5fa", onAccent: "#211932", accent2: "#ae94ed", accent3: "#9577db",
                     error: "#ff6b6b", warning: "#e5b567", success: "#8fd19e"
                 },
                 light: {

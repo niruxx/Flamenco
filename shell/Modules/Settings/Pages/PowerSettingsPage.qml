@@ -95,11 +95,12 @@ CompactPage {
         pane: "power"
         title: I18n.tr("Power profile")
         SettingRow {
+            id: profileRow
             title: Power.profileName
             subtitle: Power.profileId === "power-saver" ? I18n.tr("Longer battery, lower performance") : Power.profileId === "performance" ? I18n.tr("Maximum performance, more power and heat") : I18n.tr("Balance performance and power use")
             icon: Power.profileIcon
-            FSegmented {
-                implicitWidth: Power.profileOptions.length * 130
+            PanePicker {
+                width: Math.min(profileRow.controlWidth, Math.max(needed, Power.profileOptions.length * 130 * Theme.scale))
                 options: Power.profileOptions
                 current: Power.profileId
                 onSelected: v => Power.setProfile(v)

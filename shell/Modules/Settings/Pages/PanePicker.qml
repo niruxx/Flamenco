@@ -8,6 +8,7 @@ Item {
     id: root
     property var options: []
     property var current
+    property bool underline: false
     property bool allowMenu: true
     signal selected(var value)
 
@@ -15,9 +16,10 @@ Item {
     Layout.minimumWidth: 0
     implicitHeight: useMenu ? menu.implicitHeight : tabs.implicitHeight
     readonly property bool useMenu: allowMenu && width < needed
+    // Read the font explicitly so a live font or scale change remeasures the labels.
     readonly property real needed: options.reduce((widest, option) =>
         Math.max(widest, metrics.advanceWidth(option.label) + (option.icon ? Theme.iconSize + Theme.sp1 : 0)),
-        24 * Theme.scale) * options.length + (options.length * Theme.sp3 * 2) + Theme.sp2
+        2 * metrics.font.pixelSize) * options.length + (options.length * Theme.sp3 * 2) + Theme.sp2
 
     FontMetrics {
         id: metrics
@@ -27,7 +29,9 @@ Item {
     }
     FSegmented {
         id: tabs
-        anchors.fill: parent
+        underline: root.underline
+        anchors.verticalCenter: parent.verticalCenter
+        width: root.underline ? Math.min(parent.width, root.needed) : parent.width
         visible: !root.useMenu
         options: root.options
         current: root.current

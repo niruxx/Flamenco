@@ -6,6 +6,7 @@ SettingRow {
     id: root
     property var target
     property string key
+    property color accent: Theme.accent
     property real from: 0
     property real to: 1
     property real stepSize: 0
@@ -14,6 +15,7 @@ SettingRow {
     property real factor: 1
     signal edited
     FSlider {
+        accent: root.accent
         width: Math.min(root.controlWidth, Math.round(260 * Theme.scale))
         accessibleName: root.title
         from: root.from

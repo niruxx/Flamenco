@@ -4,15 +4,13 @@ import qs.Commons
 import qs.Services
 import qs.Widgets
 
-Page {
+CompactPage {
     id: page
     title: I18n.tr("Appearance")
-    subtitle: I18n.tr("Choose a palette, adjust surfaces and spacing, or change fonts and motion.")
+    subtitle: I18n.tr("Theme, colors, typography and motion.")
     readonly property var a: Settings.data.appearance
 
-    Component.onCompleted: { Sounds.load(); Qt.callLater(page.showMatch); }
-
-    readonly property var accents: ["#ff5d73", "#ff8a4c", "#f5c542", "#7bd88f", "#3ec7c2", "#5b9cff", "#9b7bff", "#f272c8"]
+    Component.onCompleted: Sounds.load()
 
     function setAccent(v) {
         v = v.trim();
@@ -25,66 +23,43 @@ Page {
         a.accentOverride = (v.startsWith("#") ? v : "#" + v).toLowerCase();
     }
 
-    property string section: "colors"
-    readonly property var sections: [
+    panes: [
         { value: "colors", label: I18n.tr("Colors") },
         { value: "surfaces", label: I18n.tr("Surfaces") },
         { value: "text", label: I18n.tr("Text & icons") },
         { value: "motion", label: I18n.tr("Motion") }
     ]
 
-    // Reveal the matching section before the existing search timer scrolls to a row.
-    function hasMatch(item) {
-        if (item.found)
-            return true;
-        for (const child of item.children)
-            if (hasMatch(child))
-                return true;
-        return false;
-    }
-    function showMatch() {
-        if (!Panels.settingsFind)
-            return;
-        for (const group of tabs.parent.children) {
-            if (group.category && hasMatch(group)) {
-                section = group.category;
-                return;
-            }
-        }
-    }
-    Connections {
-        target: Panels
-        function onFindSeqChanged() { Qt.callLater(page.showMatch); }
-    }
-    FSegmented {
-        id: tabs
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        visible: parent.width >= 510 * Theme.scale
-        options: page.sections
-        current: page.section
-        onSelected: v => page.section = v
-    }
-    FDropdown {
-        Layout.fillWidth: true
-        visible: !tabs.visible
-        options: page.sections
-        current: page.section
-        onSelected: v => page.section = v
-    }
-
     Group {
-        readonly property string category: "colors"
-        visible: page.section === category
-        title: I18n.tr("Mode")
-        ChoiceRow {
-            title: I18n.tr("Color mode")
-            subtitle: AppTheming.modeNote
-            icon: "contrast"
-            target: page.a
-            key: "mode"
-            options: [{ value: "dark", label: I18n.tr("Dark"), icon: "dark_mode" }, { value: "light", label: I18n.tr("Light"), icon: "light_mode" }]
-            segWidth: 110
+        pane: "colors"
+        title: I18n.tr("Theme")
+        DarkModeRow { title: I18n.tr("Dark theme"); subtitle: AppTheming.modeNote }
+        AccentRow { title: I18n.tr("Accent color") }
+        SettingRow {
+            id: customAccent
+            title: I18n.tr("Custom accent")
+            subtitle: I18n.tr("Any hex color")
+            icon: "colorize"
+            GridLayout {
+                columns: customAccent.controlWidth >= hexInput.implicitWidth + resetAccent.implicitWidth + columnSpacing ? 2 : 1
+                columnSpacing: Theme.sp2
+                rowSpacing: Theme.sp2
+                FTextField {
+                    id: hexInput
+                    implicitWidth: Math.round(130 * Theme.textScale)
+                    text: page.a.accentOverride
+                    placeholder: "#rrggbb"
+                    onAccepted: page.setAccent(text)
+                    onEditingFinished: page.setAccent(text)
+                }
+                FButton {
+                    id: resetAccent
+                    text: I18n.tr("Use palette")
+                    variant: "tonal"
+                    disabled: page.a.accentOverride === ""
+                    onClicked: page.a.accentOverride = ""
+                }
+            }
         }
         ChoiceRow {
             title: I18n.tr("Switch automatically")
@@ -101,17 +76,16 @@ Page {
     }
 
     Group {
-        readonly property string category: "colors"
-        visible: page.section === category
+        pane: "colors"
         title: I18n.tr("Palette")
 
         GridLayout {
             Layout.fillWidth: true
-            Layout.margins: 12
+            Layout.margins: Theme.sp3
             columns: Math.max(1, Math.min(3, Math.floor(width / (176 * Theme.scale))))
             uniformCellWidths: true
-            rowSpacing: 12
-            columnSpacing: 12
+            rowSpacing: Theme.sp3
+            columnSpacing: Theme.sp3
 
             Repeater {
                 model: Palettes.names.concat(["wallpaper"])
@@ -123,10 +97,10 @@ Page {
                     readonly property var pal: modelData === "wallpaper" ? (ColorGen.available ? (Theme.dark ? ColorGen.dark : ColorGen.light) : null) : Palettes.get(modelData, Theme.dark)
 
                     Layout.fillWidth: true
-                    implicitHeight: Math.round(94 * Theme.scale)
-                    radius: sel ? Theme.rXl : Theme.rLg
+                    implicitHeight: Math.round(80 * Theme.scale)
+                    radius: Theme.rMd
                     color: pal ? pal.bg : Theme.surfaceHigh
-                    border.width: sel ? 3 : 1
+                    border.width: sel ? 2 : 1
                     border.color: sel ? Theme.accent : Theme.border
                     scale: tap.pressed && Theme.spatialMotion() ? 0.96 : 1
 
@@ -134,14 +108,14 @@ Page {
                     Behavior on scale { PressAnim { down: tap.pressed } }
 
                     Row {
-                        x: 14
-                        y: 14
-                        spacing: -8
+                        x: Math.round(14 * Theme.scale)
+                        y: Math.round(14 * Theme.scale)
+                        spacing: -Theme.sp2
                         Repeater {
                             model: sw.pal ? [sw.pal.accent, sw.pal.accent2, sw.pal.accent3, sw.pal.surfaceHighest] : []
                             Rectangle {
                                 required property var modelData
-                                width: 30; height: 30; radius: 15
+                                width: 24; height: 24; radius: Theme.sp3
                                 color: modelData
                                 border.width: 2
                                 border.color: sw.pal.bg
@@ -150,16 +124,16 @@ Page {
                         FIcon {
                             visible: !sw.pal
                             icon: "image"
-                            size: 28
+                            size: Math.round(28 * Theme.scale)
                             color: Theme.textDim
                         }
                     }
 
                     FText {
-                        x: 14
+                        x: Math.round(14 * Theme.scale)
                         anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 12
-                        width: Math.max(0, parent.width - 28)
+                        anchors.bottomMargin: Theme.sp3
+                        width: Math.max(0, parent.width - 2 * x)
                         elide: Text.ElideRight
                         text: Palettes.labels[sw.modelData] ?? sw.modelData
                         color: sw.pal ? sw.pal.text : Theme.text
@@ -169,7 +143,7 @@ Page {
                     FIcon {
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        anchors.margins: 12
+                        anchors.margins: Theme.sp3
                         icon: "check_circle"
                         fill: 1
                         color: sw.pal ? sw.pal.accent : Theme.accent
@@ -199,59 +173,7 @@ Page {
     }
 
     Group {
-        readonly property string category: "colors"
-        visible: page.section === category
-        title: I18n.tr("Accent")
-        SettingRow {
-            title: I18n.tr("Accent color")
-            subtitle: page.a.accentOverride ? I18n.tr("Replaces the palette's accent everywhere") : I18n.tr("Using the palette's own accent")
-            icon: "colors"
-            RowLayout {
-                spacing: 6
-                Repeater {
-                    model: page.accents
-                    Rectangle {
-                        required property string modelData
-                        readonly property bool sel: page.a.accentOverride.toLowerCase() === modelData
-                        width: 26; height: 26; radius: 13
-                        color: modelData
-                        border.width: sel ? 3 : 0
-                        border.color: Theme.text
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: page.a.accentOverride = parent.modelData
-                        }
-                    }
-                }
-            }
-        }
-        SettingRow {
-            title: I18n.tr("Custom accent")
-            subtitle: I18n.tr("Any hex color")
-            icon: "colorize"
-            RowLayout {
-                spacing: 8
-                FTextField {
-                    implicitWidth: 130
-                    text: page.a.accentOverride
-                    placeholder: "#rrggbb"
-                    onAccepted: page.setAccent(text)
-                    onEditingFinished: page.setAccent(text)
-                }
-                FButton {
-                    text: I18n.tr("Use palette")
-                    variant: "tonal"
-                    disabled: page.a.accentOverride === ""
-                    onClicked: page.a.accentOverride = ""
-                }
-            }
-        }
-    }
-
-    Group {
-        readonly property string category: "surfaces"
-        visible: page.section === category
+        pane: "surfaces"
         title: I18n.tr("Shape & surfaces")
         SliderRow { title: I18n.tr("Corner roundness"); icon: "rounded_corner"; target: page.a; key: "roundness"; from: 0; to: 1.6; factor: 100; suffix: "%" }
         SwitchRow { title: I18n.tr("Drop shadows"); icon: "shadow"; target: page.a; key: "shadows" }
@@ -266,8 +188,7 @@ Page {
     }
 
     Group {
-        readonly property string category: "surfaces"
-        visible: page.section === category
+        pane: "surfaces"
         title: I18n.tr("Transparency")
         OpacityRow {
             title: I18n.tr("Whole UI")
@@ -325,8 +246,7 @@ Page {
     }
 
     Group {
-        readonly property string category: "surfaces"
-        visible: page.section === category
+        pane: "surfaces"
         title: I18n.tr("Screen frame")
         SwitchRow { title: I18n.tr("Frame the screen"); subtitle: I18n.tr("A band in the bar's color around the screen's edges, rounding the desktop's corners"); icon: "crop_free"; target: page.a; key: "screenFrame" }
         SliderRow { advanced: true; visible: page.a.screenFrame; title: I18n.tr("Frame width"); icon: "border_outer"; target: page.a; key: "frameWidth"; from: 0; to: 24; stepSize: 1; suffix: " px" }
@@ -334,8 +254,7 @@ Page {
     }
 
     Group {
-        readonly property string category: "text"
-        visible: page.section === category
+        pane: "text"
         title: I18n.tr("Typography")
         SliderRow { title: I18n.tr("Scale"); icon: "format_size"; target: page.a; key: "uiScale"; from: 0.8; to: 1.4; stepSize: 0.05; factor: 100; suffix: "%" }
 
@@ -420,8 +339,7 @@ Page {
     }
 
     Group {
-        readonly property string category: "text"
-        visible: page.section === category
+        pane: "text"
         advanced: true
         title: I18n.tr("Text")
         ColorChoiceRow {
@@ -457,8 +375,7 @@ Page {
     }
 
     Group {
-        readonly property string category: "motion"
-        visible: page.section === category
+        pane: "motion"
         title: I18n.tr("Effects & motion")
         SettingRow {
             title: I18n.tr("Effects")
@@ -469,8 +386,7 @@ Page {
     }
 
     Group {
-        readonly property string category: "motion"
-        visible: page.section === category
+        pane: "motion"
         title: I18n.tr("Login & logout")
         SettingRow {
             title: I18n.tr("Turning them on or off")

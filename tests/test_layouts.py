@@ -46,12 +46,27 @@ ShellRoot {
         self.base = json.JSONDecoder().raw_decode(result.stdout.split("BASE ", 1)[1])[0]
         return json.loads(self.settings.read_text())
 
+    def test_dark_palette_releases_only_the_old_default_accent(self):
+        self.settings.parent.mkdir(parents=True, exist_ok=True)
+        for palette, mode, accent, expected in [
+            ("noir", "dark", "#897bff", ""),
+            ("noir", "dark", "#61aaff", "#61aaff"),
+            ("noir", "light", "#897bff", "#897bff"),
+            ("nord", "dark", "#897bff", "#897bff"),
+        ]:
+            with self.subTest(palette=palette, mode=mode, accent=accent):
+                self.settings.write_text(json.dumps({"configVersion": 34, "appearance": {
+                    "palette": palette, "mode": mode, "accentOverride": accent,
+                }}))
+                self.assertEqual(self.launch()["appearance"]["accentOverride"], expected)
+
     def test_first_login_uses_flamenco_2(self):
         settings = self.launch()
         self.assertFalse(settings["general"]["use24h"])
         self.assertTrue(settings["appearance"]["screenFrame"])
         self.assertEqual(settings["bar"]["style"], "attached")
         self.assertEqual(settings["bar"]["height"], 36)
+        self.assertEqual(settings["bar"]["spacing"], 0.6)
         self.assertEqual(settings["bar"]["left"], ["launcher", "wallpaper", "workspaces"])
         self.assertEqual(settings["bar"]["workspaceStyle"], "numbers")
         self.assertEqual(settings["bar"]["center"], ["clock"])

@@ -27,21 +27,9 @@ Item {
         }
         return true;
     }
-    readonly property bool lastInList: {
-        const kids = parent ? parent.children : [];
-        for (let i = kids.length - 1; i >= 0; i--) {
-            const k = kids[i];
-            if (k === root)
-                return true;
-            if (k.isSettingRow && k.visible)
-                return false;
-        }
-        return true;
-    }
-
     Layout.fillWidth: true
     readonly property int inset: dense ? Theme.sp3 : Theme.sp4
-    implicitHeight: Math.max(Math.round((dense ? 50 : 64) * Theme.scale), lay.implicitHeight + (dense ? Theme.sp2 : Theme.sp3) * 2)
+    implicitHeight: Math.max(Math.round((dense ? 46 : 56) * Theme.scale), lay.implicitHeight + (dense ? Theme.sp2 : Theme.sp3) * 2)
 
     // fine-tuning: only shown with "Show advanced options" on (or when searched for)
     property bool advanced: false
@@ -104,16 +92,21 @@ Item {
         }
     }
 
-    // its own rounded tile: the list's ends round off, the rows in between stay squarer,
-    // and the 2 px between them shows through (the segmented look)
+    // Rows inside a group share the card surface. Standalone rows keep their own.
+    readonly property bool grouped: parent?.groupedRows ?? false
     Rectangle {
+        visible: !root.grouped
         z: -1
         anchors.fill: parent
-        topLeftRadius: root.firstInList ? Theme.rLg : Theme.rXs
-        topRightRadius: root.firstInList ? Theme.rLg : Theme.rXs
-        bottomLeftRadius: root.lastInList ? Theme.rLg : Theme.rXs
-        bottomRightRadius: root.lastInList ? Theme.rLg : Theme.rXs
-        color: Theme.alpha(Theme.surfaceHigh, Math.min(1, Theme.settingsOp + 0.06))
+        radius: Theme.rMd
+        color: Theme.alpha(Theme.surface, Theme.settingsOp)
+    }
+    Rectangle {
+        visible: root.grouped && !root.parent?.separateColumns && !root.firstInList
+        x: root.inset
+        width: Math.max(0, parent.width - 2 * x)
+        height: 1
+        color: Theme.alpha(Theme.text, 0.08)
     }
 
     // controls too wide to leave the text room (big buttons, high scaling) go under it

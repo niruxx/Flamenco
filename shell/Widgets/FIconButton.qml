@@ -21,7 +21,7 @@ Rectangle {
     FocusRing {}
 
     property string icon
-    property int size: 34
+    property int size: Math.round(34 * Theme.scale)
     property int iconSize: Math.round(size * 0.56)
     property bool active: false
     property bool flat: true

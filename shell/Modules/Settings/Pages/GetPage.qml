@@ -149,6 +149,7 @@ CompactPage {
 
     // ── what to look for ──
     PanePicker {
+        underline: true
         Layout.fillWidth: true
         options: page.kinds
         current: page.kind

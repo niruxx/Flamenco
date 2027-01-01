@@ -21,6 +21,7 @@ Page {
     }
 
     PanePicker {
+        underline: true
         visible: root.availablePanes.length > 1
         options: root.availablePanes
         current: root.activePane

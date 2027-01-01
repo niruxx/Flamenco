@@ -80,6 +80,9 @@ ShellRoot {
                     if (!Settings.ready || win.files.length < 5) return;
                     Panels.open("wallpaper", win.screenName);
                 } else if (step === 3 || step === 12) {
+                    check(paperStrip.visible && paperStrip.x < 0
+                          && paperStrip.x + paperStrip.width > win.width
+                          && paperStrip.border.width === 0, "edge-to-edge strip without side borders");
                     const i = step === 3 ? 1 : 3;
                     const card = view.itemAtIndex(i);
                     check(!!card, "neighbor");

@@ -25,7 +25,9 @@ Rectangle {
     property string icon
     property string variant: "filled"
     property bool disabled: false
-    readonly property color fg: variant === "filled" ? Theme.onAccent : variant === "tonal" ? Theme.onAccentContainer : Theme.accent
+    readonly property color tonalFill: Theme.charcoal ? Theme.surfaceHighest : Theme.accentContainer
+    readonly property color tonalText: Theme.charcoal ? Theme.text : Theme.onAccentContainer
+    readonly property color fg: variant === "filled" ? Theme.onAccent : variant === "tonal" ? tonalText : Theme.accent
 
     signal clicked
 
@@ -33,9 +35,9 @@ Rectangle {
     implicitWidth: row.implicitWidth + Theme.sp5 * 2
     radius: Theme.buttonRadius(width, height)
     scale: sl.pressed && Theme.spatialMotion() ? 0.98 : sl.containsMouse && Theme.hoverZoom && enabled ? 1.015 : 1
-    color: variant === "filled" ? Theme.accent : variant === "tonal" ? Theme.accentContainer : "transparent"
+    color: variant === "filled" ? Theme.accent : variant === "tonal" ? tonalFill : "transparent"
     border.width: variant === "outlined" ? 1 : 0
-    border.color: Theme.border
+    border.color: Theme.charcoal ? Theme.alpha(Theme.accent, 0.7) : Theme.border
     opacity: disabled ? 0.45 : 1
 
     Behavior on scale { PressAnim { down: sl.pressed } }

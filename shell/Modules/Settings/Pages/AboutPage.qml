@@ -9,10 +9,12 @@ import qs.Widgets
 CompactPage {
     id: page
     panes: [
-        { value: "about", label: I18n.tr("About") },
+        { value: "about", label: I18n.tr("Overview") },
+        { value: "details", label: I18n.tr("Specifications") },
         { value: "setup-health", label: I18n.tr("Setup & health") }
     ]
-    title: I18n.tr("About")
+    title: I18n.tr("System & About")
+    subtitle: I18n.tr("Operating system, hardware and Flamenco configuration.")
 
     property var sys: null
 
@@ -31,10 +33,10 @@ CompactPage {
     readonly property var rows: !sys ? [] : [
         { icon: "computer", label: I18n.tr("Computer"), value: sys.model ? sys.model + " · " + sys.hostname : sys.hostname },
         { icon: "deployed_code", label: I18n.tr("System"), value: sys.os + " · " + sys.arch },
-        { icon: "memory", label: I18n.tr("Processor"), value: sys.cpu + (sys.cores ? " · " + sys.cores + I18n.tr(" threads") : "") },
-        { icon: "developer_board", label: I18n.tr("Graphics"), value: sys.gpus.join("\n") },
-        { icon: "memory_alt", label: I18n.tr("Memory"), value: bytes(sys.memTotal) + (sys.memAvailable ? " · " + bytes(sys.memAvailable) + I18n.tr(" free") : "") },
-        { icon: "hard_drive", label: I18n.tr("Disk"), value: sys.diskTotal ? bytes(sys.diskUsed) + I18n.tr(" of ") + bytes(sys.diskTotal) + I18n.tr(" used") : "" },
+        { hardware: true, icon: "memory", label: I18n.tr("Processor"), value: sys.cpu + (sys.cores ? " · " + sys.cores + I18n.tr(" threads") : "") },
+        { hardware: true, icon: "developer_board", label: I18n.tr("Graphics"), value: sys.gpus.join("\n") },
+        { hardware: true, icon: "memory_alt", label: I18n.tr("Memory"), value: bytes(sys.memTotal) + (sys.memAvailable ? " · " + bytes(sys.memAvailable) + I18n.tr(" free") : "") },
+        { hardware: true, icon: "hard_drive", label: I18n.tr("Disk"), value: sys.diskTotal ? bytes(sys.diskUsed) + I18n.tr(" of ") + bytes(sys.diskTotal) + I18n.tr(" used") : "" },
         { icon: "terminal", label: I18n.tr("Kernel"), value: sys.kernel },
         { icon: "view_quilt", label: I18n.tr("Compositor"), value: ((Biri.available ? "Biri" : sys.compositor) + " " + sys.compositorVersion).trim() + (sys.session ? " · " + sys.session : "") },
         { icon: "deployed_code_history", label: I18n.tr("Quickshell"), value: sys.quickshell },
@@ -54,20 +56,64 @@ CompactPage {
         }
     }
 
-    RowLayout {
-        spacing: Theme.sp4
-        Rectangle {
-            width: 72; height: 72; radius: Theme.rXl
-            gradient: Gradient {
-                GradientStop { position: 0; color: Theme.accent }
-                GradientStop { position: 1; color: Theme.accent2 }
-            }
-            FIcon { anchors.centerIn: parent; icon: "local_fire_department"; size: 40; fill: 1; color: Theme.onAccent }
+    Group {
+        pane: "about"
+        title: page.sys?.os || I18n.tr("System")
+        SettingRow {
+            title: page.sys ? [page.sys.model, page.sys.hostname].filter(Boolean).join(" · ") : I18n.tr("Flamenco Shell")
+            subtitle: page.sys ? [
+                I18n.tr("Kernel") + "  " + page.sys.kernel,
+                I18n.tr("Flamenco Shell") + "  " + page.sys.flamenco,
+                page.sys.uptime ? I18n.tr("Up for") + "  " + page.since(page.sys.uptime) : ""
+            ].filter(Boolean).join("\n") : about.running ? I18n.tr("Loading…") : I18n.tr("System information unavailable")
         }
+    }
+
+    Group {
+        pane: "about"
+        eligible: !!page.sys
+        title: I18n.tr("Hardware")
         ColumnLayout {
-            FText { text: I18n.tr("Flamenco Shell"); font.pixelSize: Theme.fsXl; font.weight: Font.Bold }
-            FText { text: I18n.tr("A Quickshell desktop shell for Umbriel, niri, Hyprland, Sway, Scroll, Mango and labwc") + (page.sys ? I18n.tr(" · version ") + page.sys.flamenco : ""); dim: true }
-            FText { text: I18n.tr("Config: ") + Paths.configDir; dim: true; font.pixelSize: Theme.fsSm; mono: true }
+            Layout.fillWidth: true
+            Layout.margins: Theme.sp3
+            Layout.topMargin: Theme.sp1
+            spacing: Theme.sp1
+            Repeater {
+                model: page.rows.filter(row => row.hardware)
+                RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: Theme.sp2
+                    FText {
+                        text: parent.modelData.label
+                        dim: true
+                        font.pixelSize: Theme.fsSm
+                        Layout.preferredWidth: Math.round(100 * Theme.scale)
+                        Layout.alignment: Qt.AlignTop
+                        wrapMode: Text.Wrap
+                    }
+                    FText {
+                        text: parent.modelData.value
+                        font.pixelSize: Theme.fsSm
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+        }
+    }
+
+    Group {
+        pane: "about"
+        title: I18n.tr("Configuration")
+        SettingRow {
+            title: page.sys ? [Biri.available ? "Biri" : page.sys.compositor, page.sys.compositorVersion].join(" ") : I18n.tr("Flamenco Shell")
+            subtitle: Paths.configDir
+            FButton {
+                text: I18n.tr("Open folder")
+                variant: "tonal"
+                onClicked: Qt.openUrlExternally("file://" + Paths.configDir)
+            }
         }
     }
 
@@ -82,7 +128,7 @@ CompactPage {
     }
 
     Group {
-        pane: "about"
+        pane: "details"
         title: I18n.tr("This computer")
         eligible: page.rows.length > 0
         Repeater {
@@ -93,7 +139,7 @@ CompactPage {
                 title: modelData.label
                 icon: modelData.icon
                 FText {
-                    width: Math.min(implicitWidth, 420)
+                    width: Math.min(implicitWidth, info.controlWidth, 420)
                     text: info.modelData.value
                     horizontalAlignment: Text.AlignRight
                     wrapMode: Text.Wrap

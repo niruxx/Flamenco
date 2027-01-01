@@ -100,6 +100,9 @@ Variants {
             function onPositionChanged() { win.refit(); }
             function onLengthChanged() { win.refit(); }
             function onArrangeChanged() { win.refit(); }
+            function onStyleChanged() { win.refit(); }
+            function onSpacingChanged() { win.refit(); }
+            function onAlignChanged() { win.refit(); }
         }
         Connections {
             target: Settings.data.appearance
@@ -286,7 +289,16 @@ Variants {
             }
 
             // packed: how long the sections are together, and where they start
-            readonly property real capLen: (startSec.visible ? startSec.size + win.sectionGap : 0) + (centerSec.visible ? centerSec.size + win.sectionGap : 0) + (endSec.visible ? endSec.size : 0) - (endSec.visible ? 0 : win.sectionGap)
+            readonly property real startSpan: startSec.visible ? startSec.size + win.sectionGap : 0
+            readonly property real endSpan: endSec.visible ? endSec.size + win.sectionGap : 0
+            readonly property real packedLen: centerSec.visible ? startSpan + centerSec.size + endSpan
+                : Math.max(0, startSpan + endSpan - win.sectionGap)
+            // Reserve equal space on either side of the clock, even with an asymmetric tray.
+            // At minimum widget sizes, allow the clock to shift only as far as necessary.
+            readonly property bool balanceClock: !win.free && centerSec.visible && centerSec.ids.includes("clock")
+                && (!win.packed || packAt === "center")
+            readonly property real desiredLen: balanceClock ? 2 * Math.max(startSpan, endSpan) + centerSec.size : packedLen
+            readonly property real capLen: balanceClock ? Math.max(packedLen, Math.min(desiredLen, len - 2 * packPad)) : packedLen
             readonly property real len: win.vertical ? height : width
             readonly property string packAt: win.fit ? Theme.barAlign : Theme.barArrange
             readonly property real packPad: win.fit && !win.notch ? Theme.barInset : win.edgePad
@@ -492,7 +504,7 @@ Variants {
             // Sections that don't fit step the bar through compaction levels
             // (0 full · 1 no text labels · 2 low-priority widgets hidden · 3 minimal).
             readonly property real avail: win.vertical ? height : width
-            readonly property real used: (startSec.visible ? startSec.size : 0) + (centerSec.visible ? centerSec.size : 0) + (endSec.visible ? endSec.size : 0) + 2 * win.sectionGap + 2 * win.edgePad
+            readonly property real used: desiredLen + 2 * packPad
             onUsedChanged: fitTimer.restart()
             onAvailChanged: win.refit()
 
@@ -536,7 +548,7 @@ Variants {
                 readonly property real lo: startSec.visible ? (win.vertical ? startSec.y + startSec.height : startSec.x + startSec.width) + win.sectionGap : 0
                 readonly property real hi: (endSec.visible ? (win.vertical ? endSec.y : endSec.x) - win.sectionGap : (win.vertical ? parent.height : parent.width)) - size
                 readonly property real ideal: ((win.vertical ? parent.height : parent.width) - size) / 2
-                readonly property real pos: win.packed ? content.capStart + (startSec.visible ? startSec.size + win.sectionGap : 0) : Math.max(lo, Math.min(hi, ideal))
+                readonly property real pos: win.packed && !content.balanceClock ? content.capStart + content.startSpan : Math.max(lo, Math.min(hi, ideal))
 
                 x: win.vertical ? (parent.width - width) / 2 : pos
                 y: win.vertical ? pos : (parent.height - height) / 2
@@ -552,7 +564,7 @@ Variants {
                 vertical: win.vertical
                 level: win.level
                 ids: win.rightWidgets
-                readonly property real along: win.packed ? centerSec.pos + (centerSec.visible ? centerSec.size + win.sectionGap : 0)
+                readonly property real along: win.packed ? content.capStart + content.capLen - size
                     : (win.vertical ? parent.height : parent.width) - size - win.edgePad
                 x: win.vertical ? (parent.width - width) / 2 : along
                 y: win.vertical ? along : (parent.height - height) / 2

@@ -10,6 +10,7 @@ Rectangle {
     property var current
     signal selected(var value)
 
+    property bool underline: false
     property real segmentGap: 0
     readonly property real actualGap: Math.min(Math.max(0, segmentGap), Math.max(0, width - inset * 2) / Math.max(1, options.length * 2))
     readonly property int index: options.findIndex(o => o.value === current)
@@ -19,7 +20,7 @@ Rectangle {
     implicitHeight: Theme.controlHeight
     implicitWidth: options.length * Math.round(110 * Theme.scale)
     radius: Theme.rMd
-    color: Theme.surfaceHighest
+    color: underline ? "transparent" : Theme.charcoal ? Theme.surfaceHigh : Theme.surfaceHighest
     activeFocusOnTab: options.length > 0
     // Keep arrow navigation after a click without outlining the whole strip.
     property bool pointerFocus: false
@@ -53,13 +54,23 @@ Rectangle {
     }
 
     Rectangle {
+        visible: root.underline
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: 1
+        color: Theme.alpha(Theme.text, 0.12)
+    }
+
+    Rectangle {
         visible: root.index >= 0
-        y: root.inset
+        y: root.underline ? root.height - height : root.inset
         x: root.inset + Math.max(0, root.index) * (root.segWidth + root.actualGap)
         width: root.segWidth
-        height: Math.max(0, parent.height - root.inset * 2)
+        height: root.underline ? Math.max(2, Math.round(2 * Theme.scale)) : Math.max(0, parent.height - root.inset * 2)
         radius: Theme.rSm
-        color: Theme.accentContainer
+        color: root.underline ? Theme.accent : Theme.accentContainer
+        border.width: Theme.charcoal && !root.underline ? 1 : 0
+        border.color: Theme.alpha(Theme.accent, 0.8)
 
         Behavior on x { enabled: Theme.spatialMotion(); Anim { motionRole: "shape"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
         Behavior on width { enabled: Theme.spatialMotion(); Anim { motionRole: "shape" } }
@@ -95,7 +106,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         icon: segment.modelData.icon ?? ""
                         size: Math.round(18 * Theme.scale)
-                        color: segment.index === root.index ? Theme.onAccentContainer : Theme.textDim
+                        color: segment.index === root.index ? (root.underline ? Theme.accent : Theme.onAccentContainer) : Theme.textDim
                     }
                     FText {
                         anchors.verticalCenter: parent.verticalCenter
@@ -104,7 +115,7 @@ Rectangle {
                         elide: Text.ElideRight
                         font.pixelSize: Theme.fsSm
                         font.weight: Font.DemiBold
-                        color: segment.index === root.index ? Theme.onAccentContainer : Theme.text
+                        color: segment.index === root.index ? (root.underline ? Theme.accent : Theme.onAccentContainer) : Theme.text
                     }
                 }
 

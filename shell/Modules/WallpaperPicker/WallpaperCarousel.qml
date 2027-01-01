@@ -112,8 +112,11 @@ Variants {
         RevealProgress { id: pAnim; shown: win.shown; area: "panels" }
 
         // ── the selected wallpaper, blurred, behind it all; a click there closes ──
-        Item {
+        Rectangle {
+            // Cover the output even while a still loads or an image edge rounds inward.
+            color: Theme.bg
             anchors.fill: parent
+            anchors.margins: -1
             opacity: win.p
             Loader {
                 id: backdrop
@@ -178,7 +181,26 @@ Variants {
             }
         }
 
+        // Only the cards zoom horizontally. Keep the strip past both window
+        // edges so fractional scaling cannot reveal a sliver of the backdrop.
+        Rectangle {
+            id: paperStrip
+            visible: win.paper && win.source === "folder"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: -1
+            anchors.rightMargin: -1
+            anchors.verticalCenter: parent.verticalCenter
+            height: parent.height * 0.6 * carousel.scale
+            opacity: win.p
+            color: Theme.alpha("#08080b", Theme.switcherOp)
+            border.width: 0
+            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: "#22ffffff" }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#22ffffff" }
+        }
+
         Item {
+            id: carousel
             anchors.fill: parent
             opacity: win.p
             scale: 0.94 + 0.06 * win.p
@@ -266,14 +288,6 @@ Variants {
             }
 
             // ── the carousel ──
-            Rectangle {
-                visible: win.paper && win.source === "folder"
-                anchors.centerIn: parent
-                width: parent.width
-                height: parent.height * 0.6
-                color: Theme.alpha("#08080b", Theme.switcherOp)
-                border.color: "#22ffffff"
-            }
             PathView {
                 id: view
                 visible: win.source === "folder"

@@ -136,7 +136,7 @@ Singleton {
                 property int margin: LayoutDefaults.defaults.bar.margin  // px from the screen edge (-1: the windows' gap, so they line up)
                 property int islandRadius: 15
                 property int radius: LayoutDefaults.defaults.bar.radius  // corner radius in px (-1: the theme's roundness)
-                property real spacing: 1              // between widgets: 0.6 compact · 1 normal · 1.5 roomy
+                property real spacing: LayoutDefaults.defaults.bar.spacing  // between widgets: 0.6 compact · 1 normal · 1.5 roomy
                 property bool border: LayoutDefaults.defaults.bar.border  // a thin outline (floating, islands)
                 property bool shadow: true            // a drop shadow (with Appearance → Drop shadows on)
                 property int height: LayoutDefaults.defaults.bar.height
@@ -784,7 +784,7 @@ Singleton {
             adapter.general.settingsSidebarOrder = {};
         } else if (area === "layout") {
             const bar = Object.assign({}, LayoutDefaults.barDefaults, preset.bar, {
-                hide: "never", hideOnOverview: false, perScreen: {}, spacing: 1
+                hide: "never", hideOnOverview: false, perScreen: {}
             });
             // The start icon belongs to the independent icon reset.
             delete bar.startIcon;
@@ -826,7 +826,7 @@ Singleton {
     }
 
     readonly property var switcherLayouts: ["cardpaper", "cards", "compact", "list"]
-    readonly property int currentVersion: 34
+    readonly property int currentVersion: 35
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -1000,6 +1000,10 @@ Singleton {
             adapter.wallpaper.picker = "cards";
         if (v < 34 && !switcherLayouts.includes(adapter.switcher.layout))
             adapter.switcher.layout = "cards";
+        // The old dark preset stored its own accent as an explicit override.
+        if (v < 35 && adapter.appearance.palette === "noir" && adapter.appearance.mode === "dark"
+                && adapter.appearance.accentOverride.toLowerCase() === "#897bff")
+            adapter.appearance.accentOverride = "";
         adapter.configVersion = currentVersion;
     }
 

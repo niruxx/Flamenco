@@ -51,9 +51,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 8
-        spacing: 8
+        anchors.leftMargin: Theme.sp3
+        anchors.rightMargin: Theme.sp2
+        spacing: Theme.sp2
 
         FText {
             Layout.fillWidth: true
@@ -93,10 +93,10 @@ Rectangle {
         id: popup
 
         y: root.up ? -height - 4 : root.height + 4
-        width: Math.max(root.width, 240)
+        width: Math.min(Math.max(root.width, Math.round(240 * Theme.scale)), Math.max(0, root.Window.width - 2 * margins))
         height: Math.min(root.room, list.contentHeight + (search.visible ? search.height + Theme.sp2 : 0) + (root.filtered.length ? 0 : emptyState.implicitHeight) + Theme.sp3)
-        margins: 8                       // and Qt keeps it inside the window as a last resort
-        padding: 6
+        margins: Theme.sp2                       // and Qt keeps it inside the window as a last resort
+        padding: Math.round(6 * Theme.scale)
         modal: false
         focus: true
         closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutside
@@ -128,7 +128,7 @@ Rectangle {
         }
 
         contentItem: ColumnLayout {
-            spacing: 8
+            spacing: Theme.sp2
 
             FTextField {
                 id: search
@@ -194,9 +194,9 @@ Rectangle {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 8
+                        anchors.leftMargin: Math.round(10 * Theme.scale)
+                        anchors.rightMargin: Math.round(10 * Theme.scale)
+                        spacing: Theme.sp2
                         FText {
                             Layout.fillWidth: true
                             font.family: root.fontPreview ? String(opt.modelData.value) : Theme.fontFamily
@@ -217,7 +217,7 @@ Rectangle {
                         FIcon {
                             visible: opt.sel
                             icon: "check"
-                            size: 18
+                            size: Math.round(18 * Theme.scale)
                             color: Theme.onAccentContainer
                         }
                     }

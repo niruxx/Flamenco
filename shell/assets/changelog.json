@@ -2,12 +2,15 @@
   {
     "version": "12.2026",
     "items": [
+      "Settings has a collapsible sidebar, compact tabs and redesigned Display & Theme, Appearance and System & About pages.",
+      "The default dark theme pairs charcoal surfaces with lavender accents. New and reset layouts use compact bar spacing.",
+      "The clock stays centered in its hover background. Icons and controls scale more cleanly, and the notch and wallpaper switcher no longer show seams at fractional scales.",
       "New Umbriel sessions keep the default shortcuts, including Super+Comma for Settings.",
       "Flamenco 2.0 is now the only layout. Upgrading switches the notch layout to Flamenco 2.0 and removes saved custom layouts.",
       "Umbriel is now the primary compositor. Settings covers its displays, shortcuts, window rules and screen sharing. Sway, Scroll, Mango and labwc support is new and not yet widely tested.",
       "Clicking a workspace in the bar switches to it on Umbriel 1.1.",
       "Settings → App theming has a Dark mode switch that GTK and Qt apps follow.",
-      "Settings → Displays can set an ICC profile on Umbriel, from a file or from the display's own color data.",
+      "Settings → Display & Theme can set an ICC profile on Umbriel, from a file or from the display's own color data.",
       "Choose KDE's file picker in Settings → Screen sharing & files, on every compositor but niri.",
       "Disable key in Settings → Keyboard also turns off Umbriel's own shortcut for that key.",
       "Settings has an application menu editor, and the bar shows which apps are capturing the screen.",
