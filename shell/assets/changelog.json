@@ -2,6 +2,7 @@
   {
     "version": "12.2026",
     "items": [
+      "Settings → Keyring now saves your GNOME Keyring or KWallet preference in Flamenco without changing service files or stopping a running keyring. Run flamenco keyring cleanup to archive a recognized override from an older version.",
       "Settings has a collapsible sidebar, compact tabs and redesigned Display & Theme, Appearance and System & About pages.",
       "The default dark theme pairs charcoal surfaces with lavender accents. New and reset layouts use compact bar spacing.",
       "The clock stays centered in its hover background. Icons and controls scale more cleanly, and the notch and wallpaper switcher no longer show seams at fractional scales.",

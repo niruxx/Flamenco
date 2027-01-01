@@ -14,14 +14,14 @@ CompactPage {
         { value: "unlock-at-login", label: I18n.tr("Unlock at login") }
     ]
     title: I18n.tr("Keyring")
-    subtitle: I18n.tr("Where apps (browsers, mail, Git, VS Code…) keep your passwords. Pick which keyring answers them.")
+    subtitle: I18n.tr("Where apps (browsers, mail, Git, VS Code…) keep your passwords. Choose which keyring Flamenco tries to start when none is running.")
 
     property var st: ({ chosen: "", owner: {}, pam: {}, keyrings: [] })
     property bool loaded: false
     property string status: ""
 
     readonly property var choices: st.keyrings.filter(k => k.value === "gnome" || k.value === "kde")
-    readonly property var current: st.keyrings.find(k => k.value === (st.owner.kind || st.chosen)) ?? null
+    readonly property var current: st.keyrings.find(k => k.value === st.owner.kind) ?? null
     // Lock.qml authenticates against the `login` PAM service, regardless of
     // which display manager handled the original sign-in.
     readonly property var lockPam: st.pam?.login ?? []
@@ -83,13 +83,10 @@ CompactPage {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     dim: true
-                    text: page.st.chosen === "none"
-                        ? I18n.tr("No keyring is configured; choose GNOME Keyring or KDE Wallet.")
-                        : page.st.chosen && page.st.chosen !== "gnome" && page.st.chosen !== "kde"
-                            ? I18n.tr("A different keyring is configured; choose GNOME Keyring or KDE Wallet to switch.")
-                            : page.st.chosen
-                                ? I18n.tr("Chosen in Flamenco; starts automatically when an app needs it")
-                                : I18n.tr("Using the system default (whichever keyring starts first)")
+                    text: page.st.legacyOverride
+                        ? I18n.tr("An older Flamenco override affects all desktops. Run flamenco keyring cleanup to archive it.")
+                        : page.st.chosen ? I18n.tr("Flamenco leaves running keyrings in place.")
+                                         : I18n.tr("Using desktop defaults")
                 }
             }
             FIconButton { icon: "refresh"; onClicked: page.load() }
@@ -107,7 +104,7 @@ CompactPage {
                 id: kr
                 required property var modelData
                 readonly property bool chosen: page.st.chosen === modelData.value
-                title: modelData.label + (chosen ? I18n.tr("  ✓ selected") : "")
+                title: modelData.label + (chosen ? I18n.tr("  ✓ preferred") : "")
                 subtitle: modelData.note + (modelData.installed ? "" : I18n.tr(" Not installed (") + modelData.package + ").")
                 icon: chosen ? "radio_button_checked" : "radio_button_unchecked"
                 Row {
@@ -126,11 +123,21 @@ CompactPage {
                     }
                     FButton {
                         visible: kr.modelData.installed
-                        text: kr.chosen ? I18n.tr("In use") : I18n.tr("Use")
+                        text: kr.chosen ? I18n.tr("Preferred") : I18n.tr("Use")
                         disabled: kr.chosen || user.running
                         onClicked: page.use(kr.modelData.value)
                     }
                 }
+            }
+        }
+
+        SettingRow {
+            visible: !!page.st.chosen
+            title: I18n.tr("Leave keyring startup to the desktop")
+            FButton {
+                text: I18n.tr("Use default")
+                disabled: user.running
+                onClicked: page.use("default")
             }
         }
 

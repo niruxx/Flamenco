@@ -679,9 +679,11 @@ Apps (browsers, mail clients, Git, VS Code…) save passwords through the **Secr
 | Keyring | Package | Notes |
 |---|---|---|
 | GNOME Keyring | `gnome-keyring` (+ `seahorse`) | The common choice; COSMIC uses it too |
-| KDE Wallet | `kwallet` (+ `kwalletmanager`) | Flamenco turns on its Secret Service support (`kwalletrc`) |
+| KDE Wallet | `kwallet` (+ `kwalletmanager`) | Enable Secret Service support in KDE Wallet settings if needed |
 
-**How the choice sticks:** your choice is written to `~/.local/share/dbus-1/services/org.freedesktop.secrets.service`. That per-user D-Bus activation file overrides the system ones, so the chosen keyring is the one started when an app asks. Choosing one also stops whichever other keyring is running, and keeps GNOME Keyring's own startup out of the way when it isn't chosen. From a terminal: `flamenco keyring get`, `flamenco keyring use kde`.
+**Use** saves a preference in `~/.config/flamenco/keyring-provider`. Flamenco tries to start that provider immediately and at shell startup if the session bus confirms no provider is running. A provider started earlier by your desktop or login manager keeps answering requests. **Use default** clears the preference. The terminal equivalents are `flamenco keyring use gnome`, `flamenco keyring use kde` and `flamenco keyring use default`. Run `flamenco keyring get` to compare the preference with the active provider.
+
+**Upgrading from older releases** — If Settings reports a legacy override, run `flamenco keyring cleanup` to archive the recognized file at `~/.local/share/dbus-1/services/org.freedesktop.secrets.service.flamenco-backup`, then log out and back in. Cleanup leaves edited files and symlinks alone. Older versions did not record the previous systemd masks or KWallet settings. If you know Flamenco masked GNOME Keyring, you can undo those masks with `systemctl --user unmask gnome-keyring-daemon.socket gnome-keyring-daemon.service`. Review KDE Wallet's Secret Service setting separately.
 
 > [!NOTE]
 > **Unlock at login:** this is done by PAM in `/etc/pam.d`, not by Flamenco. The page shows whether your login manager unlocks the keyring. If it doesn't, the page gives the exact line to add. Flamenco won't edit PAM files itself, because a mistake there can lock you out.
@@ -1301,7 +1303,7 @@ flamenco portals get | restart | apply --json SPEC
 flamenco fonts [--json]
 flamenco sound themes | play EVENT | find EVENT
 flamenco firewall status [--json] | apply --json SPEC | load | load-firewalld
-flamenco keyring get | use gnome|kde|keepassxc|oo7|none|default
+flamenco keyring get | use gnome|kde|default | start | cleanup
 flamenco power logind get | apply --json SPEC | reset
 flamenco keyboard get | defaults | functions | layouts | apply --json SPEC
 flamenco pointer get | apply --json SPEC
@@ -1419,7 +1421,7 @@ tools/gen-sounds.py          synthesizes the bundled sound theme in data/sounds/
 |---|---|
 | **🌐 Network & VPN** | Wi-Fi and wired connections edited right in Settings (addresses, DNS, security, MAC, metered…), or in your own network app if you prefer, plus NetworkManager VPNs (WireGuard, OpenVPN) |
 | **🔊 Sound** | **Audio visualizer** (cava), one look for the bar, the desktop widget and the dashboard: six styles (bars, mirror, wave, LED dots, radial, peaks with falling caps), five color themes (accent, palette, rainbow, fire, plain), four animations (smooth, snappy, bouncy, gravity), detail and frame rate, with a live preview; and **big on the desktop**: a band across the screen under your windows (bottom, middle or top, its height and opacity) while something plays. Pick an installed sound theme (shared with GTK, GNOME and KDE apps), notification, volume and brightness sounds, output/input devices |
-| **🔑 Keyring** | Choose GNOME Keyring or KDE Wallet for app passwords. Shows what's running and whether it unlocks at login |
+| **🔑 Keyring** | Choose a preferred keyring for Flamenco startup. Shows what's running and whether it unlocks at login |
 | **🛡️ Firewall** | Detects ufw or firewalld: turn it on/off, default policies or zones, add/remove ports, services and rules (applied with one sudo prompt) |
 | **🖥️ Screen sharing** | Uses GNOME screen sharing on niri, and Hyprland's and Umbriel's own portals there. Pick the file picker separately: GNOME, or KDE everywhere but niri |
 | **🖨️ Printers** | CUPS: start and enable the service, set the default printer, print test pages, manage the queue |

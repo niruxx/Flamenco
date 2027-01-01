@@ -43,6 +43,7 @@ ShellRoot {
         AppTheming.cfg;
         ColorGen.available;
         Toggles.nightLight;
+        Quickshell.execDetached([Paths.bin, "keyring", "start"]);
         SessionFx.startup();
         Displays.screenCount;
         AutoMode.on;

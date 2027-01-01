@@ -20,7 +20,7 @@
   flamenco controllers list | run COMMAND [ARGS...]   SDL gamepad profiles
   flamenco power profiles       active power profile backend (JSON)
   flamenco power logind get | apply --json SPEC | reset   lid / power-button handling
-  flamenco keyring get | use gnome|kde|keepassxc|oo7|none|default
+  flamenco keyring get | use gnome|kde|default | start | cleanup
   flamenco firewall status [--json] | apply --json SPEC | load | load-firewalld
   flamenco fonts [--json]      installed font families (and monospace ones)
   flamenco sound themes | play EVENT | find EVENT
@@ -10033,6 +10033,7 @@ def cmd_power(args: list[str]) -> int:
 # that name is "the keyring". A per-user D-Bus activation file decides which
 # one starts when an app asks.
 
+KEYRING_PREF = CONFIG_DIR / "keyring-provider"
 SECRETS_OVERRIDE = XDG_DATA / "dbus-1/services/org.freedesktop.secrets.service"
 
 KEYRINGS = {
@@ -10042,7 +10043,7 @@ KEYRINGS = {
               "note": "The common choice; COSMIC uses it too."},
     "kde": {"label": "KDE Wallet", "package": "kwallet", "bins": ["kwalletd6", "kwalletd5"],
             "exec": "{bin}", "systemd": "", "manager": ["kwalletmanager"], "managerPackage": "kwalletmanager",
-            "pam": "pam_kwallet5.so", "note": "Flamenco turns on its Secret Service support."},
+            "pam": "pam_kwallet5.so", "note": "Enable Secret Service support in KDE Wallet settings if needed."},
     "keepassxc": {"label": "KeePassXC", "package": "keepassxc", "bins": ["keepassxc"],
                   "exec": "{bin}", "systemd": "", "manager": ["keepassxc"], "managerPackage": "keepassxc",
                   "pam": "", "note": "Also turn on Settings → Secret Service Integration inside KeePassXC."},
@@ -10133,15 +10134,63 @@ def pam_unlock() -> dict:
     return found
 
 
+def preferred_keyring() -> str:
+    if KEYRING_PREF.is_file() and not KEYRING_PREF.is_symlink():
+        kind = KEYRING_PREF.read_text().strip()
+        if kind in ("gnome", "kde"):
+            return kind
+    return ""
+
+
+def legacy_keyring_override() -> bool:
+    # Match the complete old activation file. A comment alone proves nothing.
+    if SECRETS_OVERRIDE.is_symlink() or not SECRETS_OVERRIDE.is_file():
+        return False
+    data = SECRETS_OVERRIDE.read_bytes()
+    header = "# flamenco-keyring: {}\n[D-BUS Service]\nName=org.freedesktop.secrets\nExec="
+    if data == (header.format("none") + "/bin/false\n").encode():
+        return True
+    for kind, spec in KEYRINGS.items():
+        for name in spec["bins"]:
+            for directory in ("/usr/bin", "/usr/lib", "/usr/libexec", "/usr/local/bin", "/bin"):
+                entry = header.format(kind) + spec["exec"].format(bin=f"{directory}/{name}") + "\n"
+                if spec["systemd"]:
+                    entry += "SystemdService=" + spec["systemd"] + "\n"
+                if data == entry.encode():
+                    return True
+    return False
+
+
+def start_preferred_keyring(kind: str) -> int:
+    if not kind:
+        return 0
+    # Only start a daemon when the session bus confirms the name is free.
+    owner = run_out(["busctl", "--user", "call", "org.freedesktop.DBus",
+                     "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+                     "s", "org.freedesktop.secrets"]).strip()
+    if owner != "b false":
+        print("keyring: preference saved. Existing provider left running." if owner == "b true"
+              else "keyring: preference saved. Could not check the session bus.")
+        return 0
+    binary = keyring_bin(kind)
+    if not binary:
+        die(f"{KEYRINGS[kind]['label']} isn't installed")
+    cmd = [binary]
+    if kind == "gnome":
+        cmd += ["--start", "--components=secrets"]
+    subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print(f"keyring: requested {KEYRINGS[kind]['label']} startup")
+    return 0
+
+
 def cmd_keyring(args: list[str]) -> int:
     sub = args[0] if args else "get"
     if sub == "get":
-        chosen = ""
-        if SECRETS_OVERRIDE.is_file():
-            m = re.search(r"^# flamenco-keyring: (\w+)", SECRETS_OVERRIDE.read_text(), re.M)
-            chosen = m.group(1) if m else "custom"
+        chosen = preferred_keyring()
         print(json.dumps({
             "chosen": chosen,
+            "legacyOverride": legacy_keyring_override(),
             "owner": secrets_owner(),
             "pam": pam_unlock(),
             "keyrings": [{"value": k, "label": v["label"], "package": v["package"], "installed": bool(keyring_bin(k)),
@@ -10150,66 +10199,33 @@ def cmd_keyring(args: list[str]) -> int:
                           "pam": v["pam"], "note": v["note"]} for k, v in KEYRINGS.items()],
         }))
         return 0
-    if sub == "use":
-        if len(args) < 2 or args[1] not in (*KEYRINGS, "none", "default"):
-            die("usage: flamenco keyring use gnome|kde|keepassxc|oo7|none|default")
-        kind = args[1]
-        if kind == "default":
-            if SECRETS_OVERRIDE.is_file():
-                SECRETS_OVERRIDE.unlink()
-            for unit in ("gnome-keyring-daemon.socket", "gnome-keyring-daemon.service"):
-                subprocess.run(["systemctl", "--user", "unmask", unit], capture_output=True)
-            print("keyring: back to the system default")
-            return 0
-        SECRETS_OVERRIDE.parent.mkdir(parents=True, exist_ok=True)
-        if kind == "none":
-            # an activation entry that can't start anything: no keyring gets launched on demand
-            SECRETS_OVERRIDE.write_text("# flamenco-keyring: none\n[D-BUS Service]\nName=org.freedesktop.secrets\nExec=/bin/false\n")
-        else:
-            b = keyring_bin(kind)
-            if not b:
-                die(f"{KEYRINGS[kind]['label']} isn't installed ({install_hint(KEYRINGS[kind]['package'])})")
-            lines = [f"# flamenco-keyring: {kind}", "[D-BUS Service]", "Name=org.freedesktop.secrets",
-                     "Exec=" + KEYRINGS[kind]["exec"].format(bin=b)]
-            if KEYRINGS[kind]["systemd"]:
-                lines.append("SystemdService=" + KEYRINGS[kind]["systemd"])
-            SECRETS_OVERRIDE.write_text("\n".join(lines) + "\n")
-
-        # KDE Wallet only answers Secret Service requests when its API is on
-        # (not tracked in the app-theming manifest, so "Restore originals" there won't switch keyrings)
-        untracked = {"files": [], "backups": {}}
-        if kind == "kde":
-            ini_update(XDG_CONFIG / "kwalletrc", {"Wallet": {"Enabled": "true"},
-                                                   "org.freedesktop.secrets": {"apiEnabled": "true"}}, untracked)
-        elif (XDG_CONFIG / "kwalletrc").is_file():
-            ini_update(XDG_CONFIG / "kwalletrc", {"org.freedesktop.secrets": {"apiEnabled": "false"}}, untracked)
-
-        # GNOME Keyring also starts from its own systemd socket; keep it out of the way when not chosen
-        for unit in ("gnome-keyring-daemon.socket", "gnome-keyring-daemon.service"):
-            if kind == "gnome":
-                subprocess.run(["systemctl", "--user", "unmask", unit], capture_output=True)
-            else:
-                subprocess.run(["systemctl", "--user", "stop", unit], capture_output=True)
-                subprocess.run(["systemctl", "--user", "mask", unit], capture_output=True)
-
-        # hand the name over now: stop whichever other keyring holds it
-        owner = secrets_owner()
-        if owner["pid"] and owner["kind"] != kind:
-            try:
-                os.kill(owner["pid"], 15)
-            except OSError:
-                pass
-        if shutil.which("busctl"):
-            # make D-Bus re-read activation files, then (for a real keyring) start it
-            subprocess.run(["busctl", "--user", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
-                            "org.freedesktop.DBus", "ReloadConfig"], capture_output=True)
-            if kind != "none":
-                subprocess.run(["busctl", "--user", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
-                                "org.freedesktop.DBus", "StartServiceByName", "su", "org.freedesktop.secrets", "0"],
-                               capture_output=True, timeout=15)
-        print(f"keyring: {kind} will answer org.freedesktop.secrets")
+    if args == ["start"]:
+        return start_preferred_keyring(preferred_keyring())
+    if args == ["cleanup"]:
+        if not legacy_keyring_override():
+            die("No recognized Flamenco override. Nothing changed.")
+        backup = SECRETS_OVERRIDE.with_suffix(".service.flamenco-backup")
+        try:
+            os.link(SECRETS_OVERRIDE, backup, follow_symlinks=False)
+            SECRETS_OVERRIDE.unlink()
+        except OSError as exc:
+            die(f"Could not archive the override: {exc}")
+        print(f"keyring: archived override at {backup}. Log out and back in. Check GNOME masks and KWallet settings separately.")
         return 0
-    die("usage: flamenco keyring get | use gnome|kde|keepassxc|oo7|none|default")
+    if sub == "use" and len(args) == 2 and args[1] in ("gnome", "kde", "default"):
+        kind = args[1]
+        if KEYRING_PREF.is_symlink():
+            die("Refusing to change a symlinked keyring preference")
+        if kind == "default":
+            KEYRING_PREF.unlink(missing_ok=True)
+            print("keyring: Flamenco will leave startup to the desktop")
+            return 0
+        if not keyring_bin(kind):
+            die(f"{KEYRINGS[kind]['label']} isn't installed")
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        KEYRING_PREF.write_text(kind + "\n")
+        return start_preferred_keyring(kind)
+    die("usage: flamenco keyring get | use gnome|kde|default | start | cleanup")
 
 
 # ─────────────────────────────── Hyprland ────────────────────────────────────
