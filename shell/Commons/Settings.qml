@@ -11,6 +11,7 @@ Singleton {
     id: root
 
     readonly property alias data: adapter
+    readonly property string materialIconTheme: "Flamenco-Material"
     property bool ready: false
 
     FileView {
@@ -103,7 +104,7 @@ Singleton {
                 property string iconStyle: "filled"     // filled | outlined
                 // the shell's own icons: flamenco (Material Symbols, built in) | apps (the icon theme
                 // apps use, App Theming) | any installed icon theme's name
-                property string uiIcons: "apps"
+                property string uiIcons: "flamenco"
                 property bool blendPanels: LayoutDefaults.defaults.appearance.blendPanels  // panels connect to the bar, no gap (like DMS)
                 // switch dark ↔ light by itself: off | sun (sunset / sunrise) | schedule
                 property string autoMode: "off"
@@ -454,6 +455,14 @@ Singleton {
             }
 
             property JsonObject gaming: JsonObject {
+                property bool autoGameMode: false
+                property string extraGameIds: ""
+                property bool quietNotifications: true
+                property bool pauseWallpaper: true
+                property bool keepAwake: false
+                property bool hideOsd: false
+                property bool feralGameMode: false
+                property bool mangoHud: false
                 property bool nativeResolution: false
                 property var overrides: ({}) // desktop ID or Steam AppID → WxH or off
             }
@@ -734,8 +743,9 @@ Singleton {
                 // apps' look: flamenco (the shell's palette) | gnome (GNOME's defaults: Adwaita) | kde (KDE's: Breeze).
                 // gnome / kde put back what Flamenco changed, e.g. for using that desktop instead
                 property string scheme: "flamenco"
+                property bool flatpak: true           // mirror app themes into isolated Flatpak configs
                 property bool syncFonts: true         // push shell fonts to Qt + GTK
-                property string iconTheme: "Adwaita"  // shared default for GTK and Qt apps
+                property string iconTheme: root.materialIconTheme  // shared default for GTK and Qt apps
                 property string cursorTheme: ""
                 property string gtkTheme: "Adwaita"   // "" = adw-gtk3 when installed, else untouched
                 property int cursorSize: 24
@@ -800,10 +810,10 @@ Singleton {
             a.frameRadius = preset.appearance.frameRadius;
             a.blendPanels = preset.appearance.blendPanels;
         } else if (area === "icons") {
-            a.uiIcons = "apps";
+            a.uiIcons = "flamenco";
             a.iconStyle = "filled";
             a.iconWeight = 500;
-            adapter.apps.iconTheme = "Adwaita";
+            adapter.apps.iconTheme = root.materialIconTheme;
             adapter.bar.iconScale = LayoutDefaults.barDefaults.iconScale;
             adapter.bar.startIcon = preset.bar.startIcon;
             adapter.bar.startCustom = "";
@@ -826,7 +836,7 @@ Singleton {
     }
 
     readonly property var switcherLayouts: ["cardpaper", "cards", "compact", "list"]
-    readonly property int currentVersion: 35
+    readonly property int currentVersion: 36
 
     // One-time upgrades for settings files written by older versions.
     function migrate() {
@@ -1004,6 +1014,12 @@ Singleton {
         if (v < 35 && adapter.appearance.palette === "noir" && adapter.appearance.mode === "dark"
                 && adapter.appearance.accentOverride.toLowerCase() === "#897bff")
             adapter.appearance.accentOverride = "";
+        // Move the previous Flamenco defaults once. Other schemes and custom packs stay put.
+        if (v < 36 && adapter.apps.scheme === "flamenco" && adapter.apps.iconTheme === "Adwaita") {
+            adapter.apps.iconTheme = root.materialIconTheme;
+            if (adapter.appearance.uiIcons === "apps")
+                adapter.appearance.uiIcons = "flamenco";
+        }
         adapter.configVersion = currentVersion;
     }
 

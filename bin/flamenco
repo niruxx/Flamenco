@@ -326,14 +326,42 @@ def cmd_run(args: list[str]) -> int:
     return 0
 
 
+def xwayland_outputs() -> dict[str, bool]:
+    """Map connected X outputs to their primary flags. Missing means unknown."""
+    try:
+        xr = subprocess.run(["xrandr", "--query"], capture_output=True, text=True, timeout=3)
+    except (OSError, UnicodeError, subprocess.TimeoutExpired):
+        return {}
+    if xr.returncode:
+        return {}
+    outputs = {}
+    for line in xr.stdout.splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[1] == "connected":
+            outputs[fields[0]] = len(fields) > 2 and fields[2] == "primary"
+    return outputs
+
+
+def sync_xwayland_primary(name: str, *, check_only: bool = False) -> str:
+    """Only request a change for a known output and verify what X11 apps see."""
+    primary = xwayland_outputs().get(name)
+    if primary is False and not check_only:
+        try:
+            subprocess.run(["xrandr", "--output", name, "--primary"], capture_output=True, timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        # The compositor may apply its own primary independently of xrandr's exit status.
+        time.sleep(0.25)
+        primary = xwayland_outputs().get(name)
+    if primary is None:
+        return "unavailable"
+    return "matched" if primary else "mismatch"
+
+
 def xwayland_primary_scale() -> float | None:
     """Return the scale of the output XWayland marks primary, if both servers are ready."""
     try:
-        xr = subprocess.run(["xrandr", "--query"], capture_output=True, text=True, timeout=3)
-        if xr.returncode:
-            return None
-        primary = next((line.split()[0] for line in xr.stdout.splitlines()
-                        if re.search(r"\bconnected primary\b", line)), None)
+        primary = next((name for name, flag in xwayland_outputs().items() if flag), None)
         if not primary:
             return None
         outputs = display_list()
@@ -457,7 +485,6 @@ def ensure_running(timeout: float = 8.0):
     if is_running():
         return
     cmd_run([])
-    import time
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         time.sleep(0.3)
@@ -508,6 +535,9 @@ def argb(c: str) -> str:
 
 # ─────────────────────────────── theme model ─────────────────────────────────
 
+MATERIAL_ICON_THEME = "Flamenco-Material"
+
+
 class Spec:
     def __init__(self, raw: dict):
         self.raw = raw
@@ -526,7 +556,8 @@ class Spec:
         self.font = raw.get("fontFamily", "Google Sans Flex")
         self.mono = raw.get("monoFamily", "monospace")
         self.font_size = int(raw.get("fontSize", 10))
-        o = raw.get("options", {})
+        o = dict(raw.get("options", {}))
+        o.setdefault("iconTheme", MATERIAL_ICON_THEME)
         self.o = o
         self.contrast = float(o.get("contrast", 0.0))
         self.buttons = o.get("buttons", "soft")
@@ -806,8 +837,12 @@ def theme_for_mode(name: str, dark: bool, available) -> str:
 def match_mode(s: Spec):
     """Use the chosen icon, GTK and Kvantum themes' variant for the color mode. The choice in
     Settings stays as it is, so switching back brings it back."""
-    if s.o.get("iconTheme"):
-        s.o["iconTheme"] = theme_for_mode(s.o["iconTheme"], s.dark, [t["value"] for t in icon_and_cursor_themes()[0]])
+    requested = s.o["iconTheme"]
+    if requested and requested != MATERIAL_ICON_THEME:
+        installed = [t["value"] for t in icon_and_cursor_themes()[0]]
+        variant = theme_for_mode(requested, s.dark, installed)
+        # A removed pack can be reinstalled. Fall back for this application only.
+        s.o["iconTheme"] = variant if variant in installed else MATERIAL_ICON_THEME
     if s.o.get("gtkTheme"):
         s.o["gtkTheme"] = theme_for_mode(s.o["gtkTheme"], s.dark, gtk_themes())
     if s.o.get("kvantumTheme"):
@@ -835,31 +870,38 @@ def notify_kde():
             pass
 
 
+def qtct_config(s: Spec, base: Path, qt6: bool):
+    colors = base / "colors/flamenco.conf"
+    sheet = base / "qss/flamenco.qss"
+    files = {colors: qt_colors_conf(s)}
+    if s.o.get("qss", True):
+        files[sheet] = qss(s)
+    appearance = {
+        "color_scheme_path": str(colors),
+        "custom_palette": "true",
+        "style": s.o.get("qtStyle", "Breeze"),
+    }
+    icon_theme = s.o["iconTheme"]
+    if icon_theme:
+        appearance["icon_theme"] = icon_theme
+    updates = {
+        "Appearance": appearance,
+        "Interface": {"stylesheets": str(sheet) if s.o.get("qss", True) else "@Invalid()"},
+    }
+    if s.o.get("syncFonts", True):
+        updates["Fonts"] = {"general": qfont(s.font, s.font_size, qt6), "fixed": qfont(s.mono, s.font_size, qt6)}
+    return files, updates
+
+
 def apply_qt(s: Spec, m: dict) -> list[str]:
     done = []
     style = s.o.get("qtStyle", "Breeze")
     for ct, qt6 in (("qt5ct", False), ("qt6ct", True)):
         base = XDG_CONFIG / ct
-        colors = base / "colors/flamenco.conf"
-        sheet = base / "qss/flamenco.qss"
-        files = {colors: qt_colors_conf(s), **({sheet: qss(s)} if s.o.get("qss", True) else {})}
+        files, updates = qtct_config(s, base, qt6)
         changed = any(not matches_content(path, text) for path, text in files.items())
         for path, text in files.items():
             write(path, text, m)
-        appearance = {
-            "color_scheme_path": str(colors),
-            "custom_palette": "true",
-            "style": style,
-        }
-        icon_theme = s.o.get("iconTheme", "Adwaita")
-        if icon_theme:
-            appearance["icon_theme"] = icon_theme
-        updates = {
-            "Appearance": appearance,
-            "Interface": {"stylesheets": str(sheet) if s.o.get("qss", True) else "@Invalid()"},
-        }
-        if s.o.get("syncFonts", True):
-            updates["Fonts"] = {"general": qfont(s.font, s.font_size, qt6), "fixed": qfont(s.mono, s.font_size, qt6)}
         ini_update(base / f"{ct}.conf", updates, m)
         if changed:
             notify_qtct(base)
@@ -876,7 +918,7 @@ def apply_qt(s: Spec, m: dict) -> list[str]:
     return done
 
 
-def apply_kde(s: Spec, m: dict):
+def kde_config(s: Spec):
     c = s.c
 
     def group(bg, alt, fg, inactive=None):
@@ -921,15 +963,20 @@ def apply_kde(s: Spec, m: dict):
         lines.append("")
     lines.append("[WM]")
     lines += [f"{k}={v}" for k, v in wm.items()]
-    write(XDG_DATA / "color-schemes/Flamenco.colors", "\n".join(lines) + "\n", m)
 
     updates = dict(groups)
     updates["General"] = general
     updates["WM"] = wm
     updates["KDE"] = {"widgetStyle": s.o.get("qtStyle", "Breeze")}
-    icon_theme = s.o.get("iconTheme", "Adwaita")
+    icon_theme = s.o["iconTheme"]
     if icon_theme:
         updates["Icons"] = {"Theme": icon_theme}
+    return "\n".join(lines) + "\n", updates
+
+
+def apply_kde(s: Spec, m: dict):
+    scheme, updates = kde_config(s)
+    write(XDG_DATA / "color-schemes/Flamenco.colors", scheme, m)
     ini_update(XDG_CONFIG / "kdeglobals", updates, m)
 
 
@@ -1056,6 +1103,22 @@ def gsettings(schema: str, key: str, value: str):
     subprocess.run(["gsettings", "set", schema, key, value], capture_output=True)
 
 
+def gtk_settings(s: Spec) -> dict:
+    ini = {"gtk-application-prefer-dark-theme": "true" if s.dark else "false"}
+    if s.o.get("syncFonts", True):
+        ini["gtk-font-name"] = f"{s.font} {s.font_size}"
+    icon_theme = s.o["iconTheme"]
+    if icon_theme:
+        ini["gtk-icon-theme-name"] = icon_theme
+    gtk_theme = s.o.get("gtkTheme", "Adwaita")
+    if gtk_theme:
+        ini["gtk-theme-name"] = gtk_theme
+    if s.o.get("cursorTheme"):
+        ini["gtk-cursor-theme-name"] = s.o["cursorTheme"]
+        ini["gtk-cursor-theme-size"] = str(s.o.get("cursorSize", 24))
+    return ini
+
+
 def apply_gtk(s: Spec, m: dict) -> list[str]:
     global _GS_MANIFEST
     _GS_MANIFEST = m
@@ -1067,18 +1130,9 @@ def apply_gtk(s: Spec, m: dict) -> list[str]:
         write(XDG_CONFIG / "gtk-4.0/gtk.css", gtk_css(s, True), m)
         done.append("gtk4")
 
-    ini = {"gtk-application-prefer-dark-theme": "true" if s.dark else "false"}
-    if s.o.get("syncFonts", True):
-        ini["gtk-font-name"] = f"{s.font} {s.font_size}"
-    icon_theme = s.o.get("iconTheme", "Adwaita")
-    if icon_theme:
-        ini["gtk-icon-theme-name"] = icon_theme
-    gtk_theme = s.o.get("gtkTheme", "Adwaita")
-    if gtk_theme:
-        ini["gtk-theme-name"] = gtk_theme
-    if s.o.get("cursorTheme"):
-        ini["gtk-cursor-theme-name"] = s.o["cursorTheme"]
-        ini["gtk-cursor-theme-size"] = str(s.o.get("cursorSize", 24))
+    ini = gtk_settings(s)
+    gtk_theme = ini.get("gtk-theme-name")
+    icon_theme = ini.get("gtk-icon-theme-name")
     for v in ("gtk-3.0", "gtk-4.0"):
         ini_update(XDG_CONFIG / v / "settings.ini", {"Settings": ini}, m)
 
@@ -1170,7 +1224,6 @@ def kdl_block(text: str, name: str, arg: str | None = None):
     `arg` matches the node's first string argument (case-insensitively), e.g.
     kdl_block(text, "output", "eDP-1") finds `output "eDP-1" { … }`.
     """
-    import re
     masked = kdl_mask(text)
     depth = 0
     starts = {m.start(): m for m in re.finditer(r"(?m)^[ \t]*" + re.escape(name) + r"(?=[\s{])[^{\n]*\{", masked)}
@@ -1201,7 +1254,6 @@ def kdl_block(text: str, name: str, arg: str | None = None):
 
 def kdl_blocks(text: str, name: str) -> list[tuple[int, int]]:
     """(start, end) spans of every top-level `name … { … }` node, end exclusive."""
-    import re
     masked = kdl_mask(text)
     spans, depth, i = [], 0, 0
     starts = {m.start(): m for m in re.finditer(r"(?m)^[ \t]*" + re.escape(name) + r"(?=[\s{])[^{\n]*\{", masked)}
@@ -1236,7 +1288,6 @@ def kdl_quote(v: str) -> str:
 
 def block_line_values(text: str, block, keys) -> dict:
     """key -> (start, end, line text) for direct child lines of `block`."""
-    import re
     _, o, c = block
     inner = kdl_mask(text)[o + 1:c]
     vals = {}
@@ -1384,7 +1435,7 @@ def cursor_tint_pixels(data: bytes, tint: str, outline: str, dark_fill: bool) ->
 
 def cursor_theme_dir(name: str) -> Path | None:
     """The folder with the cursors of `name` (or of the theme it builds on)."""
-    for root in icon_theme_chain(name, fallbacks=False):
+    for root in icon_theme_chain(name):
         if (root / "cursors").is_dir():
             return root / "cursors"
     return None
@@ -2160,6 +2211,11 @@ def check_icc_file(profile: str, hdr: bool = False):
 
 
 def cmd_display(args: list[str]) -> int:
+    if args[:1] == ["xwayland-primary"]:
+        if len(args) < 2 or args[2:] not in ([], ["--check"]):
+            die("usage: flamenco display xwayland-primary OUTPUT [--check]")
+        print(sync_xwayland_primary(args[1], check_only=len(args) == 3))
+        return 0
     wm = wm_backend() if "--from" not in args and args[:1] != ["commands"] else None
     if wm:
         return wm_guard(lambda: wm_display(wm, args))
@@ -2292,8 +2348,7 @@ def cmd_display(args: list[str]) -> int:
                     if not primary and block and block_line_values(config, block, ["focus-at-startup"]):
                         primary = out["name"]
             if not primary and os.environ.get("DISPLAY") and shutil.which("xrandr"):
-                primary = next((line.split()[0] for line in run_out(["xrandr", "--query"]).splitlines()
-                                if " connected primary " in line), "")
+                primary = next((name for name, flag in xwayland_outputs().items() if flag), "")
             for out in outs:
                 out["hdrPq"] = display_hdr_capability(out["name"])
                 out["primary"] = out["name"] == primary
@@ -2615,7 +2670,6 @@ def cmd_niri_config(args: list[str]) -> int:
         die("niri rejected the generated config; your config.kdl was not changed")
     backup = None
     if old:
-        import time
         backup = NIRI_CONFIG.with_name(f"config.kdl.bak-{time.strftime('%Y%m%d-%H%M%S')}")
         backup.write_text(old)
     niri_commit(tmp)
@@ -3336,26 +3390,34 @@ def game_command(argv: list[str], app_id: str = "") -> list[str]:
         cfg = json.loads((CONFIG_DIR / "settings.json").read_text()).get("gaming", {})
     except (OSError, ValueError, AttributeError):
         return argv
-    if not isinstance(cfg, dict) or not cfg.get("nativeResolution") or not argv:
+    if not isinstance(cfg, dict) or not argv or not any(
+            cfg.get(k) for k in ("nativeResolution", "feralGameMode", "mangoHud")):
         return argv
     # Steam shortcuts contact an existing client. Wrap the actual game via %command%.
+    commands = {Path(a).name.lower() for a in argv[:6]}
     if (os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") or remote_state().get("active") or
-            any(Path(a).name.lower() in ("steam", "steam.sh", "com.valvesoftware.steam", "gamescope")
-                or a.startswith("steam://") for a in argv[:6])):
+            commands.intersection({"steam", "steam.sh", "com.valvesoftware.steam", "gamescope"}) or
+            any(a.startswith("steam://") for a in argv[:6])):
         return argv
     key = app_id.removesuffix(".desktop") or os.getenv("SteamAppId") or os.getenv("SteamGameId") or Path(argv[0]).name
     overrides = cfg.get("overrides")
     choice = overrides.get(key) if isinstance(overrides, dict) else None
-    if choice == "off" or not shutil.which("gamescope"):
-        return argv
     # Game utilities such as ProtonUp-Qt need normal desktop window frames.
     # Explicit resolution overrides still opt them into Gamescope.
-    if app_id and not choice:
+    if app_id and (not choice or choice == "off" or not cfg.get("nativeResolution")):
         entry = find_desktop_entry(app_id)
         if entry:
             categories = ini_read(entry).get("Desktop Entry", "Categories", fallback="").split(";")
             if "Game" in categories and "Utility" in categories:
                 return argv
+    # Host preload libraries do not follow Flatpak apps into their sandbox.
+    # Keep both helpers inside Gamescope so they target the game itself.
+    if "flatpak" not in commands:
+        for option, tool in (("mangoHud", "mangohud"), ("feralGameMode", "gamemoderun")):
+            if cfg.get(option) and tool not in commands and shutil.which(tool):
+                argv = [tool, *argv]
+    if not cfg.get("nativeResolution") or choice == "off" or not shutil.which("gamescope"):
+        return argv
     size = game_output_size()
     if not size:
         return argv
@@ -3622,7 +3684,6 @@ def cmd_game(args: list[str]) -> int:
 
 def cmd_launch(args: list[str]) -> int:
     """Start a desktop app by id (what app shortcuts call)."""
-    import shlex
     if not args:
         die("usage: flamenco launch APP_ID")
     entry = find_desktop_entry(args[0])
@@ -3935,7 +3996,6 @@ def dump_greetd(cfg: dict) -> str:
 
 
 def command_exists(command: str) -> bool:
-    import shlex
     try:
         first = shlex.split(command)[0]
     except (ValueError, IndexError):
@@ -4903,40 +4963,32 @@ def qml_mask(text: str) -> str:
     return "".join(out)
 
 
-def qml_objects(masked: str, pos: int):
-    """Enclosing objects of `pos`, innermost first: (type, open brace, close brace)."""
-    found, depth, i = [], 0, pos
-    while i > 0:
-        i -= 1
-        ch = masked[i]
-        if ch == "}":
-            depth += 1
-        elif ch == "{":
-            if depth:
-                depth -= 1
+def qml_settings(text: str, masked: str):
+    """Collect direct literal properties in one pass, keeping references to parent groups."""
+    stack, rows = [], []
+    literal = re.compile(r'\s*(?:I18n\.tr\()?"((?:[^"\\]|\\.)*)"\)?\s*(?=[;\n}]|$)')
+    for token in re.finditer(r'[{}]|(?<![\w.])(title|subtitle)\s*:', masked):
+        if token[0] == "{":
+            i = token.start()
+            match = re.search(r'(\w+)\s*(?:on\s+[\w.]+\s*)?$', masked[max(0, i - 80):i])
+            stack.append((match[1] if match else "", {}))
+        elif token[0] == "}":
+            if stack:
+                stack.pop()
+        elif stack:
+            kind, props = stack[-1]
+            if kind != "Group" and not kind.endswith("Row"):
                 continue
-            m = re.search(r"(\w+)\s*(?:on\s+[\w.]+\s*)?$", masked[max(0, i - 80):i])
-            d, j = 1, i + 1
-            while j < len(masked) and d:
-                d += {"{": 1, "}": -1}.get(masked[j], 0)
-                j += 1
-            found.append((m.group(1) if m else "", i, j))
-    return found
-
-
-def qml_literal(text: str, obj: tuple, prop: str) -> str:
-    """A property's plain string value, directly in this object; "" when it's computed."""
-    _, a, b = obj
-    body, masked = text[a + 1:b - 1], qml_mask(text[a + 1:b - 1])
-    # a plain string, or one wrapped for translation: I18n.tr("…")
-    for m in re.finditer(r"(?<![\w.])" + prop + r"\s*:\s*(I18n\.tr\()?\"", masked):
-        # only at this object's own level
-        if masked[:m.start()].count("{") != masked[:m.start()].count("}"):
-            continue
-        sm = re.match(r'"((?:[^"\\]|\\.)*)"\)?\s*(?=[;\n}]|$)', body[m.end() - 1:])
-        if sm:
-            return json.loads('"' + sm.group(1) + '"')
-    return ""
+            value = literal.match(text, token.end())
+            if not value or token[1] in props:
+                continue
+            props[token[1]] = json.loads('"' + value[1] + '"')
+            if token[1] == "title" and props["title"]:
+                group = next((p for k, p in reversed(stack[:-1]) if k == "Group"), {})
+                rows.append((kind, props, group))
+    for kind, props, group in rows:
+        yield {"kind": "group" if kind == "Group" else "row", "title": props["title"],
+               "subtitle": props.get("subtitle", ""), "group": group.get("title", "")}
 
 
 def settings_index() -> list[dict]:
@@ -4959,20 +5011,8 @@ def settings_index() -> list[dict]:
             masked = qml_mask(text)
             # sections defined in their own file (LoginSection, FingerprintSection…)
             files += [m for m in re.findall(r"(?<![\w.])(\w+Section|SuperKeyGroup)\s*\{", masked) if m != name]
-            for m in re.finditer(r"(?<![\w.])title\s*:", masked):
-                objs = qml_objects(masked, m.start())
-                if not objs:
-                    continue
-                kind = objs[0][0]
-                if not (kind.endswith("Row") or kind == "Group"):
-                    continue
-                title = qml_literal(text, objs[0], "title")
-                if not title:
-                    continue
-                grp = next((o for o in objs[1:] if o[0] == "Group"), None)
-                out.append({"page": pid, "icon": icon, "label": label, "kind": "group" if kind == "Group" else "row",
-                            "title": title, "subtitle": qml_literal(text, objs[0], "subtitle"),
-                            "group": qml_literal(text, grp, "title") if grp else ""})
+            for row in qml_settings(text, masked):
+                out.append({"page": pid, "icon": icon, "label": label, **row})
     seen, uniq = set(), []
     for e in out:
         k = (e["page"], e["kind"], e["title"])
@@ -5024,7 +5064,6 @@ def privacy_watch():
     import ctypes
     import select
     import struct
-    import time
     IN_OPEN, IN_CLOSE_WRITE, IN_CLOSE_NOWRITE, IN_CREATE, IN_DELETE = 0x20, 0x08, 0x10, 0x100, 0x200
     last = None
     end_with_parent()
@@ -5151,7 +5190,6 @@ def focused_output() -> str:
 
 
 def record_start(mode: str, output: str = "") -> int:
-    import time
     if record_state():
         die("already recording (flamenco record stop)")
     cfg = record_settings()
@@ -5204,7 +5242,6 @@ def record_start(mode: str, output: str = "") -> int:
 
 
 def record_stop() -> int:
-    import signal, time
     st = record_state()
     if not st:
         print("record: nothing is recording")
@@ -5529,7 +5566,7 @@ def ics_duration(v: str):
 
 def ics_events(text: str, lo, hi, cal: str, color: str) -> list[dict]:
     from datetime import timedelta
-    events, cur, cancelled, overrides = [], None, set(), set()
+    events, cur, overrides = [], None, set()
     raw_events = []
     for line in ics_lines(text):
         if line == "BEGIN:VEVENT":
@@ -5630,7 +5667,7 @@ def ics_expand(start, rule: dict, hi) -> list:
 
 def cal_fetch(src: dict, refresh: bool) -> tuple[list[str], str]:
     """(ICS texts, error) for one source: a URL (cached), a file, or a vdir folder."""
-    import hashlib, time, urllib.request
+    import hashlib, urllib.request
     url = str(src.get("url", "")).strip()
     if not url:
         return [], "no address"
@@ -5805,7 +5842,6 @@ def caldav_discover(server: str, user: str, password: str) -> list[dict]:
 def caldav_fetch(src: dict, lo, hi, refresh: bool) -> tuple[list[str], str]:
     """Events of one CalDAV calendar between lo and hi, as ICS texts (cached for 15 minutes)."""
     import hashlib
-    import time
     import xml.etree.ElementTree as ET
     url, aid = str(src.get("url", "")), str(src.get("account", ""))
     CAL_CACHE.mkdir(parents=True, exist_ok=True)
@@ -6684,7 +6720,6 @@ def cmd_region(args: list[str]) -> int:
 
 def cmd_procs(args: list[str]) -> int:
     """Processes (JSON) for the task manager; `kill PID [term|kill]` ends one."""
-    import signal
     if args[:1] == ["kill"] and len(args) > 1:
         if not args[1].isdigit() or int(args[1]) <= 1:
             die("not a process id")
@@ -6845,7 +6880,6 @@ def cmd_mux(args: list[str]) -> int:
 # short walk (hidden folders skipped).
 
 def file_search(query: str, limit: int = 40) -> list[dict]:
-    import time
     q = query.strip()
     if not q:
         return []
@@ -6915,7 +6949,6 @@ def lock_keys(leds: dict[str, list[Path]]) -> dict:
 
 
 def cmd_lockkeys(args: list[str]) -> int:
-    import time
     if args[:1] != ["watch"]:
         print(json.dumps(lock_keys(lock_leds())))
         return 0
@@ -6961,7 +6994,6 @@ def bt_emit(**kw) -> None:
 def bt_pair(mac: str, timeout: float = 90) -> int:
     """Pairs, trusts and connects `mac`, asking (JSON lines out, answers in) what the device asks."""
     import select
-    import time
     proc = subprocess.Popen([bt_need()], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
     os.set_blocking(proc.stdout.fileno(), False)
 
@@ -7184,7 +7216,6 @@ class DevWatch:
     """udev events in (one dict each), device events out (to `emit`)."""
 
     def __init__(self, emit, fixed: set[str] | None = None, now=None):
-        import time
         self.emit = emit
         self.now = now or time.monotonic
         self.fixed = set(fixed or ())          # devpaths on fixed ports (from sysfs, kept for their removal)
@@ -7274,7 +7305,6 @@ def dev_records(stream):
 
 def dev_watch(stdin: bool = False) -> int:
     import threading
-    import time
     import queue
     end_with_parent()
     out = lambda e: print(json.dumps(e), flush=True)
@@ -7315,8 +7345,8 @@ def dev_watch(stdin: bool = False) -> int:
                 w.event(rec)
             w.tick()
         # what's still waiting when the input ends (tests)
-        import time
-        time.sleep(DEV_SETTLE + 0.05) if stdin else None
+        if stdin:
+            time.sleep(DEV_SETTLE + 0.05)
         w.tick()
     except KeyboardInterrupt:
         pass
@@ -7461,7 +7491,6 @@ THEME_REPOS = XDG_CACHE / "flamenco" / "repos"
 def theme_registry() -> Path:
     """The palette registry's files, downloaded again every six hours."""
     import hashlib
-    import time
     url = THEME_REGISTRY
     name = re.sub(r"[^A-Za-z0-9._-]", "_", re.sub(r"^https?://", "", url).rstrip("/"))[:80]
     d = THEME_REPOS / (name + "-" + hashlib.sha1(url.encode()).hexdigest()[:6])
@@ -7550,7 +7579,6 @@ def get_dirs() -> dict[str, Path]:
 def get_stage() -> Path:
     """Where downloads are unpacked before they're installed: only you can get in.
     Left-overs of an install that was cut off (over an hour old) are cleared."""
-    import time
     d = XDG_CACHE / "flamenco" / "get"
     d.mkdir(parents=True, exist_ok=True)
     os.chmod(d, 0o700)
@@ -7653,7 +7681,6 @@ def get_ocs(kind: str, query: str, page: int, sort: str) -> dict:
 
 
 def get_font_list(refresh: bool = False) -> list[dict]:
-    import time
     cache = XDG_CACHE / "flamenco" / "fontsource.json"
     try:
         if not refresh and time.time() - cache.stat().st_mtime < 86400:
@@ -8842,7 +8869,6 @@ def fprint_status() -> dict:
 def fprint_enroll(finger: str) -> int:
     """Run fprintd-enroll, printing one line per event: KIND <TAB> DETAIL.
     KIND is start | stage | retry | done | fail | info."""
-    import signal
     me = os.environ.get("USER") or HOME.name
     proc = subprocess.Popen(["fprintd-enroll", "-f", finger, me], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
 
@@ -9025,7 +9051,6 @@ def portals_restart(conf: dict) -> bool:
     reads portals.conf when it starts, and a capture backend left running keeps its
     old sessions. So: stop the capture backends not chosen, restart the chosen ones and
     the frontend, then wait until it answers on D-Bus."""
-    import time
     if not shutil.which("systemctl"):
         return False
     sysd = lambda *a: subprocess.run(["systemctl", "--user", *a], capture_output=True, timeout=20)
@@ -10660,7 +10685,6 @@ def cmd_hyprland_config(args: list[str]) -> int:
         tmp.unlink()
         die("Hyprland rejected the generated config; hyprland.conf was not changed")
     if HYPR_CONFIG.exists():
-        import time
         backup = HYPR_CONFIG.with_name(f"hyprland.conf.bak-{time.strftime('%Y%m%d-%H%M%S')}")
         backup.write_text(HYPR_CONFIG.read_text())
         print(f"previous config saved as {backup}")
@@ -10896,7 +10920,6 @@ def cmd_hyprland_lua_config(args: list[str]) -> int:
             else:
                 lua_write(name, [])
     if HYPR_LUA.exists():
-        import time
         backup = HYPR_LUA.with_name(f"hyprland.lua.bak-{time.strftime('%Y%m%d-%H%M%S')}")
         backup.write_text(HYPR_LUA.read_text())
         print(f"previous config saved as {backup}")
@@ -11649,7 +11672,6 @@ class Umbriel(WM):
 
     def set_icc(self, name: str, profile: str, saved: dict):
         """Use a color profile ("off", "edid" or a file) on a display; back to the old one if Umbriel can't."""
-        import time
         entry = {k: v for k, v in saved.get(name, {}).items() if k != "icc"}
         before = self.state().get("outputs") or {}
         self.update(outputs={**saved, name: {**entry, **({"icc": profile} if profile != "off" else {})}})
@@ -12876,25 +12898,25 @@ class Labwc(WlrRandr, WM):
     direct_command = re.compile(r"[A-Za-z0-9 _@%+=:./-]+")
     shell_actions = {f"power-{x}-monitors": f"flamenco wm action power-{x}-monitors" for x in ("off", "on")}
     WORKSPACES = 9
-    ACTIONS = {
-        "close-window": labwc_act("Close"), "fullscreen-window": labwc_act("ToggleFullscreen"), "maximize-column": labwc_act("ToggleMaximize"),
-        "center-window": labwc_act("AutoPlace", policy="center"), "center-column": labwc_act("AutoPlace", policy="center"),
-        "focus-column-left": labwc_act("PreviousWindowImmediate"), "focus-column-right": labwc_act("NextWindowImmediate"),
-        **{f"move-{what}-{d}": labwc_act("SnapToEdge", direction=d, combine="yes")
-           for what, ways in (("column", ("left", "right")), ("window", ("up", "down"))) for d in ways},
-        "focus-workspace-up": labwc_act("GoToDesktop", to="left", wrap="no"), "focus-workspace-down": labwc_act("GoToDesktop", to="right", wrap="no"),
-        "focus-workspace-previous": labwc_act("GoToDesktop", to="last"), "quit": labwc_act("Exit"),
-        **{f"move-{what}-to-workspace-{d}": labwc_act("SendToDesktop", to=to, wrap="no")
-           for what in ("column", "window") for d, to in (("up", "left"), ("down", "right"))},
-        **{f"focus-monitor-{d}": labwc_act("FocusOutput", direction=d) for d in ("left", "right", "up", "down")},
-        **{f"move-{what}-to-monitor-{d}": labwc_act("MoveToOutput", direction=d)
-           for what in ("column", "window") for d in ("left", "right", "up", "down")},
-    }
     live = None         # the shell's connection, while events are being watched
 
     def __init__(self):
         super().__init__()
         self.file = self.dir / "flamenco.xml"
+        self.ACTIONS = {
+            "close-window": labwc_act("Close"), "fullscreen-window": labwc_act("ToggleFullscreen"), "maximize-column": labwc_act("ToggleMaximize"),
+            "center-window": labwc_act("AutoPlace", policy="center"), "center-column": labwc_act("AutoPlace", policy="center"),
+            "focus-column-left": labwc_act("PreviousWindowImmediate"), "focus-column-right": labwc_act("NextWindowImmediate"),
+            **{f"move-{what}-{d}": labwc_act("SnapToEdge", direction=d, combine="yes")
+               for what, ways in (("column", ("left", "right")), ("window", ("up", "down"))) for d in ways},
+            "focus-workspace-up": labwc_act("GoToDesktop", to="left", wrap="no"), "focus-workspace-down": labwc_act("GoToDesktop", to="right", wrap="no"),
+            "focus-workspace-previous": labwc_act("GoToDesktop", to="last"), "quit": labwc_act("Exit"),
+            **{f"move-{what}-to-workspace-{d}": labwc_act("SendToDesktop", to=to, wrap="no")
+               for what in ("column", "window") for d, to in (("up", "left"), ("down", "right"))},
+            **{f"focus-monitor-{d}": labwc_act("FocusOutput", direction=d) for d in ("left", "right", "up", "down")},
+            **{f"move-{what}-to-monitor-{d}": labwc_act("MoveToOutput", direction=d)
+               for what in ("column", "window") for d in ("left", "right", "up", "down")},
+        }
 
     # ── files ──
     def linked(self) -> bool:
@@ -12961,7 +12983,6 @@ class Labwc(WlrRandr, WM):
     # ── the running compositor ──
     @staticmethod
     def signal(sig: str):
-        import signal
         pid = os.environ.get("LABWC_PID", "")
         if not pid.isdigit() or int(pid) < 2:
             raise WMError("LABWC_PID isn't set in this environment")
@@ -13178,7 +13199,6 @@ def wm_seed() -> dict:
 
 
 def cmd_wm_config(name: str, args: list[str]) -> int:
-    import time
     wm = WMS[name]()
     previous = wm.state()
     st = {**wm_seed(), **previous}
@@ -13217,7 +13237,6 @@ def cmd_wm(args: list[str]) -> int:
     """events: live state as JSON lines, taking actions (JSON arrays) on stdin with --stdin.
     action: one niri-style action."""
     import threading
-    import time
     wm = wm_backend()
     if not wm:
         die("`flamenco wm` is for Umbriel, Sway, Scroll, Mango and labwc")
@@ -13520,7 +13539,6 @@ def theme_reset(target: str) -> list[str]:
     cur = XDG_DATA / "icons/default/index.theme"
     if generated(cur):
         cur.unlink()
-    save_manifest({"files": [], "backups": {}, "gsettings": {}})
     return done
 
 
@@ -13564,6 +13582,7 @@ def cmd_apps_theme(args: list[str]) -> int:
         done += apply_cursor(spec, m)
         done += apply_sound(spec, m)
         done += apply_extra_apps(spec, m)
+        done += sync_flatpak_themes(spec, m)
     finally:
         save_manifest(m)
     print("themed: " + (", ".join(done) or "nothing (Qt and GTK disabled)"))
@@ -13572,6 +13591,7 @@ def cmd_apps_theme(args: list[str]) -> int:
 
 def restore() -> int:
     m = load_manifest()
+    sync_flatpak_themes(None, m)
     restored = removed = 0
     for target, backup in m.get("backups", {}).items():
         t = Path(target)
@@ -13598,7 +13618,10 @@ def restore() -> int:
                 v = v[1:-1]
             subprocess.run(["gsettings", "set", schema, key, v], capture_output=True)
             gs += 1
-    save_manifest({"files": [], "backups": {}})
+    remaining = {"files": [], "backups": {}, "gsettings": {}}
+    if m.get("flatpak"):
+        remaining["flatpak"] = m["flatpak"]  # retry cleanup of inaccessible files
+    save_manifest(remaining)
     print(f"restored {restored} file(s), removed {removed} generated file(s), reset {gs} gsettings key(s)")
     return 0
 
@@ -13742,7 +13765,8 @@ def icon_theme_root(name: str) -> Path | None:
     return None
 
 
-def icon_theme_chain(name: str, fallbacks: bool = True) -> list[Path]:
+def icon_theme_chain(name: str) -> list[Path]:
+    """Follow only the installed theme's declared parents."""
     chain, seen, todo = [], set(), [name]
     while todo:
         n = todo.pop(0)
@@ -13755,10 +13779,6 @@ def icon_theme_chain(name: str, fallbacks: bool = True) -> list[Path]:
         chain.append(root)
         inh = read_index(root / "index.theme").get("Icon Theme", "Inherits", fallback="")
         todo += [x.strip() for x in inh.split(",") if x.strip()]
-    for fallback in ("Adwaita", "hicolor") if fallbacks else ():
-        r = icon_theme_root(fallback) if fallback not in seen else None
-        if r:
-            chain.append(r)
     return chain
 
 
@@ -13811,9 +13831,8 @@ def icon_one_color(path: str) -> bool:
 
 
 def ui_icon_map(theme: str) -> dict:
-    # the theme and what it says it builds on; not Adwaita or hicolor behind its back,
-    # so what a pack lacks stays Flamenco's instead of turning into another theme's
-    chain = [p for p in icon_theme_chain(theme, fallbacks=False) if p.name != "hicolor"]
+    # Leave gaps for the shell's built-in Material Symbols.
+    chain = [p for p in icon_theme_chain(theme) if p.name != "hicolor"]
     if not chain:
         return {}
     # cached per theme until one of its folders changes
@@ -14395,6 +14414,229 @@ FLATPAK_KNOWN = {
 FLATPAK_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
+# ─────────────────────────────── Flatpak app themes ─────────────────────────
+# Inside Flatpak, XDG_CONFIG_HOME is ~/.var/app/ID/config. Supply just the
+# generated theme there. No host filesystem permissions are needed.
+FLATPAK_SYSTEM = Path("/var/lib/flatpak")
+QT_PLATFORM = "QT_QPA_PLATFORMTHEME"
+
+
+def flatpak_theme_apps() -> dict[str, tuple[Path, str]]:
+    """Locate app metadata and the Qt platform plugin available in its sandbox."""
+    result = subprocess.run(["flatpak", "list", "--app", "--columns=application,runtime,installation,arch,branch"],
+                            check=True, capture_output=True, text=True, timeout=10)
+    roots = {"user": XDG_DATA / "flatpak", "system": FLATPAK_SYSTEM}
+    apps = {}
+    runtimes = {}
+
+    def plugins(deployment):
+        return {p.name for pattern in ("lib*/plugins", "lib*/qt*/plugins", "lib/*/qt*/plugins")
+                for p in (deployment / "files").glob(pattern + "/platformthemes/*.so")}
+
+    for line in result.stdout.splitlines():
+        fields = line.split("\t")
+        if len(fields) != 5:
+            continue
+        app, runtime, installation, arch, branch = fields
+        if not all(re.fullmatch(r"[\w-][\w.-]*", part) for part in (app, arch, branch, *runtime.split("/"))):
+            continue
+        base = roots.get(installation)
+        if base is None:
+            # Named Flatpak installations can live outside the standard roots.
+            location = run_out(["flatpak", "info", "--installation=" + installation, "--show-location", app]).strip()
+            if not location.startswith("/"):
+                continue
+            deployment = Path(location)
+        else:
+            deployment = base / "app" / app / arch / branch / "active"
+        if runtime not in runtimes:
+            runtimes[runtime] = set().union(*(plugins(d / "runtime" / runtime / "active") for d in roots.values()))
+        available = plugins(deployment) | runtimes[runtime]
+        platform = next((name for name in ("qt6ct", "qt5ct") if f"lib{name}.so" in available), "")
+        if not platform and any(n.startswith("KDEPlasmaPlatformTheme") for n in available):
+            platform = "kde"
+        if not platform and "libqgtk3.so" in available:
+            platform = "gtk3"
+        if installation == "user" or app not in apps:
+            apps[app] = (deployment / "metadata", platform)
+    return apps
+
+
+def flatpak_ini(groups: dict) -> str:
+    from io import StringIO
+    cp = configparser.RawConfigParser()
+    cp.optionxform = str
+    cp.read_dict(groups)
+    buf = StringIO()
+    cp.write(buf, space_around_delimiters=False)
+    return f"# {MARKER}\n" + buf.getvalue()
+
+
+def flatpak_theme_file(app: str, relative: str, text: str | None, previous: str | None) -> str | None:
+    """Only replace or remove unchanged Flamenco files. The app controls its
+    config tree, so walk by directory descriptor and never follow symlinks."""
+    import hashlib
+    from contextlib import ExitStack
+    parts = Path(relative).parts
+    if not parts or Path(relative).is_absolute() or ".." in parts:
+        raise ValueError("invalid theme path")
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+    with ExitStack() as stack:
+        directory = os.open(HOME, os.O_RDONLY | os.O_DIRECTORY)
+        stack.callback(os.close, directory)
+        for part in (".var", "app", app, "config", *parts[:-1]):
+            try:
+                child = os.open(part, flags, dir_fd=directory)
+            except FileNotFoundError:
+                if text is None:
+                    return None
+                os.mkdir(part, 0o700, dir_fd=directory)
+                child = os.open(part, flags, dir_fd=directory)
+            directory = child
+            stack.callback(os.close, directory)
+        name = parts[-1]
+        try:
+            info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        except FileNotFoundError:
+            info = None
+            if text is None:
+                return None
+        else:
+            if not previous or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                return None
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+            with os.fdopen(fd, "rb") as source:
+                if not os.path.samestat(info, os.fstat(fd)) or hashlib.file_digest(source, "sha256").hexdigest() != previous:
+                    return None
+            if text is None:
+                os.unlink(name, dir_fd=directory)
+                return None
+        data = text.encode()
+        digest = hashlib.sha256(data).hexdigest()
+        if previous == digest and info is not None:
+            return digest
+        tmp = ".flamenco-" + os.urandom(10).hex()
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory)
+        try:
+            with os.fdopen(fd, "wb") as dest:
+                dest.write(data)
+            os.replace(tmp, name, src_dir_fd=directory, dst_dir_fd=directory)
+        except Exception:
+            os.unlink(tmp, dir_fd=directory)
+            raise
+        return digest
+
+
+def flatpak_platform(app: str, metadata: Path | None, wanted: str, previous: str) -> str:
+    """Select a runtime plugin only in the absence of an explicit app/user choice."""
+    path = FLATPAK_OVERRIDES / app
+    if not wanted and not previous:
+        return ""
+    if path.is_symlink():
+        return ""
+    cp = configparser.RawConfigParser(interpolation=None, delimiters=("=",))
+    cp.optionxform = str
+    if path.exists():
+        cp.read_string(path.read_text())
+    current = cp.get("Environment", QT_PLATFORM, fallback=None)
+    if current is not None and (not previous or current != previous):
+        return ""
+    system = FLATPAK_SYSTEM / "overrides"
+    if wanted:
+        for config in [cp] + [read_index(f) for f in (metadata, system / "global", system / app, FLATPAK_OVERRIDES / "global")]:
+            if ((config is not cp and config.has_option("Environment", QT_PLATFORM))
+                    or QT_PLATFORM in config.get("Context", "unset-environment", fallback="").split(";")):
+                wanted = ""
+                break
+    if current == wanted or (current is None and not wanted):
+        return wanted
+    if wanted:
+        if not cp.has_section("Environment"):
+            cp.add_section("Environment")
+        cp.set("Environment", QT_PLATFORM, wanted)
+    elif current == previous:
+        cp.remove_option("Environment", QT_PLATFORM)
+        if not cp.items("Environment"):
+            cp.remove_section("Environment")
+    if not cp.sections():
+        path.unlink(missing_ok=True)
+    else:
+        import tempfile
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
+            cp.write(tmp, space_around_delimiters=False)
+        os.replace(tmp.name, path)
+    return wanted
+
+
+def sync_flatpak_themes(s: Spec | None, manifest: dict) -> list[str]:
+    managed = manifest.get("flatpak", {})
+    enabled = s is not None and s.o.get("flatpak", True)
+    gtk = enabled and s.o.get("gtk", True)
+    qt = enabled and s.o.get("qt", True)
+    apps = {}
+    if gtk or qt:
+        if not shutil.which("flatpak"):
+            return []
+        try:
+            apps = flatpak_theme_apps()
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"flatpak: could not list apps: {exc}", file=sys.stderr)
+            return []
+    shared = {}
+    if gtk:
+        for version in (3, 4):
+            if s.o.get(f"gtk{version}", True):
+                shared[f"gtk-{version}.0/gtk.css"] = gtk_css(s, version == 4)
+                shared[f"gtk-{version}.0/settings.ini"] = flatpak_ini({"Settings": gtk_settings(s)})
+    kde = None
+    if qt and s.o.get("kdeColors", True):
+        _, groups = kde_config(s)
+        kde = flatpak_ini(groups)
+
+    for app in sorted(apps.keys() | managed.keys()):
+        if not FLATPAK_ID_RE.fullmatch(app) or app in (".", "..", "global"):
+            continue
+        metadata, plugin = apps.get(app, (None, ""))
+        files = shared.copy() if metadata else {}
+        if not qt or (plugin == "kde" and kde is None) or (plugin == "gtk3" and "gtk-3.0/gtk.css" not in files):
+            plugin = ""
+        if plugin == "kde":
+            files["kdeglobals"] = kde
+        elif plugin in ("qt5ct", "qt6ct"):
+            config = HOME / ".var/app" / app / "config"
+            assets, groups = qtct_config(s, config / plugin, plugin == "qt6ct")
+            files.update({str(path.relative_to(config)): data for path, data in assets.items()})
+            files[f"{plugin}/{plugin}.conf"] = flatpak_ini(groups)
+        if plugin in ("kde", "qt5ct", "qt6ct") and s.o.get("qtStyle", "").lower() == "kvantum" and s.o.get("kvantumTheme"):
+            files["Kvantum/kvantum.kvconfig"] = flatpak_ini({"General": {"theme": s.o["kvantumTheme"]}})
+        record = managed.setdefault(app, {})
+        for name in (files.keys() | record.keys()) - {"platform"}:
+            try:
+                digest = flatpak_theme_file(app, name, files.get(name), record.get(name))
+                if digest:
+                    record[name] = digest
+                else:
+                    record.pop(name, None)
+            except OSError as exc:
+                print(f"flatpak: skipped {app}/{name}: {exc}", file=sys.stderr)
+        try:
+            platform = flatpak_platform(app, metadata, plugin, record.get("platform", ""))
+            if platform:
+                record["platform"] = platform
+            else:
+                record.pop("platform", None)
+        except (OSError, configparser.Error, UnicodeError) as exc:
+            print(f"flatpak: skipped {app} override: {exc}", file=sys.stderr)
+        if not record:
+            del managed[app]
+    if managed:
+        manifest["flatpak"] = managed
+    else:
+        manifest.pop("flatpak", None)
+    return [f"flatpak ({len(managed)} apps)"] if managed else []
+
+
 def flatpak_split(v: str) -> list[str]:
     return [x for x in (v or "").split(";") if x.strip()]
 
@@ -14754,8 +14996,6 @@ def autostart_should_run(e: dict) -> bool:
 
 
 def autostart_run(delay: float = 0) -> int:
-    import shlex
-    import time
     if shutil.which("systemctl") and subprocess.run(
             ["systemctl", "--user", "-q", "is-active", "xdg-desktop-autostart.target"]).returncode == 0:
         return 0        # systemd already started them
@@ -15162,7 +15402,6 @@ def defaults_state() -> dict:
 
 def terminal_command(desktop_id: str) -> str:
     e = read_desktop(find_desktop_entry(desktop_id) or Path("/nonexistent"))
-    import shlex
     try:
         argv = shlex.split(e.get("Exec", ""))
     except ValueError:
@@ -15184,7 +15423,6 @@ def terminal_prefer(app: str) -> None:
 
 def terminal_entry(command: str) -> str:
     """The desktop entry of a terminal command (options aside), or ""."""
-    import shlex
     exe = Path(shlex.split(command)[0]).name
     ids = sorted(a["id"] for a in terminal_apps(desktop_apps()))
     return next((i for want in (command, exe) for i in ids if terminal_command(i) == want), "")
@@ -15193,7 +15431,6 @@ def terminal_entry(command: str) -> str:
 def terminal_rebind(command: str) -> list[str]:
     """Points the terminal keys (Mod+T / Mod+Return) of the compositor configs Flamenco
     wrote at `command`. Only the configs that exist are touched; gives back what changed."""
-    import shlex
     argv = shlex.split(command)
     if not argv:
         return []
@@ -15244,7 +15481,6 @@ def terminal_rebind(command: str) -> list[str]:
 
 
 def terminal_set(command: str, settings_too: bool = True) -> list[str]:
-    import shlex
     try:
         argv = shlex.split(command)
     except ValueError as e:
@@ -16038,7 +16274,6 @@ def shot_settings() -> dict:
 
 
 def hypr_screenshot(mode: str, s: dict) -> int:
-    import time
     if not shutil.which("grim"):
         die("grim is not installed")
     geo = None
@@ -16131,7 +16366,6 @@ def screenshot_text() -> int:
 
 
 def cmd_screenshot(args: list[str]) -> int:
-    import time
     mode = args[0] if args and not args[0].startswith("-") else "region"
     if mode == "text":
         return screenshot_text()

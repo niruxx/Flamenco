@@ -248,7 +248,7 @@ Variants {
         Component { id: batteryC; Battery { screenName: win.modelData.name } }
         Component { id: notifC; NotifBell { screenName: win.modelData.name } }
         Component { id: weatherC; WeatherChip { screenName: win.modelData.name } }
-        Component { id: quickC; FIconButton { id: qsBtn; icon: "menu"; accessibleName: I18n.tr("Quick settings"); size: Theme.barItem; iconSize: Theme.barIcon; radius: Theme.barNotch ? height / 2 : Theme.buttonRadius(width, height); active: Theme.barNotch && Theme.barEnds === 0 || Panels.current === "control" && Panels.controlDetail === ""; onClicked: Panels.toggle("control", win.modelData.name, qsBtn) } }
+        Component { id: quickC; FIconButton { id: qsBtn; icon: "tune"; accessibleName: I18n.tr("Quick settings"); size: Theme.barItem; iconSize: Theme.barIcon; radius: Theme.barNotch ? height / 2 : Theme.buttonRadius(width, height); active: Theme.barNotch && Theme.barEnds === 0 || Panels.current === "control" && Panels.screen === win.modelData.name && Panels.controlDetail === ""; onClicked: Panels.toggle("control", win.modelData.name, qsBtn) } }
         Component {
             id: assistantC
             FIconButton {
@@ -283,7 +283,7 @@ Variants {
             anchors.rightMargin: win.free || win.pos === "left" ? 0 : Theme.barMargin
             opacity: win.enter
             transform: Translate {
-                readonly property real d: (1 - win.enter) * (Theme.barHeight + Theme.barMargin * 2)
+                readonly property real d: (1 - win.enter) * Theme.travel(Theme.barHeight + Theme.barMargin * 2, "bar")
                 x: win.pos === "left" ? -d : win.pos === "right" ? d : 0
                 y: win.pos === "top" ? -d : win.pos === "bottom" ? d : 0
             }
@@ -325,10 +325,10 @@ Variants {
                 y: win.fit && win.vertical ? content.capStart - Theme.barInset : 0
                 width: win.free ? parent.width : win.fit && !win.vertical ? content.capLen + Theme.barInset * 2 : parent.width
                 height: win.fit && win.vertical ? content.capLen + Theme.barInset * 2 : parent.height
-                Behavior on width { enabled: win.fit; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
-                Behavior on x { enabled: win.fit; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
-                Behavior on height { enabled: win.fit; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
-                Behavior on y { enabled: win.fit; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
+                Behavior on width { enabled: win.fit && Theme.spatialMotion("bar"); Anim { area: "bar"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
+                Behavior on x { enabled: win.fit && Theme.spatialMotion("bar"); Anim { area: "bar"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
+                Behavior on height { enabled: win.fit && Theme.spatialMotion("bar"); Anim { area: "bar"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
+                Behavior on y { enabled: win.fit && Theme.spatialMotion("bar"); Anim { area: "bar"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
                 color: win.outline ? Theme.alpha(Theme.bg, Theme.barOp * 0.3) : Theme.barBg
                 radius: win.attached && !win.fit ? 0 : win.capsule ? Math.floor(Theme.barHeight / 2) : Theme.barRadius
                 // no outline when panels blend into the bar: it would show as a seam

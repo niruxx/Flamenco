@@ -14,16 +14,16 @@ Rectangle {
     signal clicked
 
     Layout.fillWidth: true
-    implicitHeight: 54
-    radius: Theme.rMd
-    color: selected ? Theme.alpha(Theme.accent, 0.16) : Theme.surfaceHigh
+    implicitHeight: Theme.searchHeight
+    radius: Theme.cardRadius
+    color: selected ? Theme.accentContainer : Theme.surfaceHigh
     Behavior on color { CAnim {} }
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 10
-        spacing: 12
+        anchors.leftMargin: Theme.sp4
+        anchors.rightMargin: Theme.sp3
+        spacing: Theme.sp3
 
         FIcon {
             icon: root.icon

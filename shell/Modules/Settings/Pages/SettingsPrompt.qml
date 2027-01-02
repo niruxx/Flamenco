@@ -24,7 +24,7 @@ QQC.Popup {
     onOpened: cancel.forceActiveFocus()
     background: Rectangle {
         color: Theme.surfaceHigh
-        radius: Theme.rXl
+        radius: Theme.panelRadius
         border.color: Theme.surfaceStroke
     }
     contentItem: ColumnLayout {

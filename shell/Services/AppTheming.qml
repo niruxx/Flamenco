@@ -24,6 +24,7 @@ Singleton {
             monoFamily: Theme.monoFamily,
             fontSize: Math.round(10 * Theme.scale),
             options: {
+                flatpak: cfg.flatpak,
                 syncFonts: cfg.syncFonts,
                 iconTheme: cfg.iconTheme,
                 cursorTheme: cfg.cursorTheme,
@@ -87,7 +88,16 @@ Singleton {
         return cfg.gtk ? I18n.tr("GTK apps follow; Qt app theming is off") : cfg.qt ? I18n.tr("Qt apps follow; GTK app theming is off")
             : I18n.tr("Only changes Flamenco: GTK and Qt app theming are off");
     }
-    onSpecChanged: if (cfg.autoApply && following && Settings.ready) debounce.restart()
+    readonly property bool automatic: cfg.autoApply && following && Settings.ready
+    onSpecChanged: if (automatic) debounce.restart()
+    onAutomaticChanged: if (automatic) debounce.restart(); else debounce.stop()
+
+    // Refresh when an app is installed or removed, without polling Flatpak.
+    Connections {
+        target: DesktopEntries.applications
+        enabled: root.automatic && root.cfg.flatpak
+        function onValuesChanged() { debounce.restart(); }
+    }
 
     // Settings → App Theming → Color scheme: the shell's palette, or a desktop's defaults
     function useScheme(v) {

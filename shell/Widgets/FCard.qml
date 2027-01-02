@@ -2,7 +2,7 @@ import QtQuick
 import qs.Commons
 
 Rectangle {
-    radius: Theme.rLg
+    radius: Theme.cardRadius
     color: Theme.cardSurface
 
     Behavior on color { CAnim {} }

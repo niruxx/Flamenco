@@ -34,6 +34,8 @@ BarChip {
     }
 
     BarFlow {
+        // Hidden privacy items must not leave a trailing gap after the last icon.
+        columns: Theme.barVertical ? 1 : Math.max(1, visibleChildren.length)
         spacing: 4
         Item {
             visible: root.showMic

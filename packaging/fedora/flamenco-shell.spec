@@ -2,7 +2,7 @@
 Name:           flamenco-shell
 Epoch:          3
 Version:        1.1.2027
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Quickshell desktop shell for Umbriel, niri and Hyprland
 License:        LicenseRef-Flamenco AND Apache-2.0 AND OFL-1.1
 URL:            https://github.com/niruxx/Flamenco
@@ -23,7 +23,6 @@ Requires:       bubblewrap
 Requires:       xsettingsd
 Requires:       xrandr
 Requires:       xrdb
-Requires:       adwaita-icon-theme
 
 Recommends:     NetworkManager
 Recommends:     bluez
@@ -77,4 +76,5 @@ package
 %{_datadir}/sounds/flamenco/
 %{_datadir}/fonts/flamenco-shell/
 %{_datadir}/applications/flamenco-settings.desktop
+%{_datadir}/icons/Flamenco-Material/
 %{_datadir}/icons/hicolor/scalable/apps/flamenco-settings.svg

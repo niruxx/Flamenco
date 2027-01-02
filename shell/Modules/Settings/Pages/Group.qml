@@ -18,7 +18,7 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: content.implicitHeight
-    radius: Theme.rMd
+    radius: Theme.cardRadius
     color: Theme.alpha(Theme.surface, Theme.settingsOp)
     border.color: Theme.alpha(Theme.text, 0.06)
 

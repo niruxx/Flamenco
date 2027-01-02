@@ -20,7 +20,7 @@ Scope {
     readonly property bool muted: kind === "volume" ? Audio.muted : kind === "mic" ? Audio.micMuted : false
 
     function show(k) {
-        if (!armed || !Settings.data.osd.enabled)
+        if (!armed || !Settings.data.osd.enabled || GameMode.hideOsd)
             return;
         kind = k;
         shown = true;
@@ -60,8 +60,8 @@ Scope {
             color: "transparent"
             anchors.bottom: Settings.data.osd.position !== "top"
             anchors.top: Settings.data.osd.position === "top"
-            implicitWidth: 340
-            implicitHeight: 90
+            implicitWidth: Math.min(modelData.width, Math.round(352 * Theme.scale))
+            implicitHeight: Math.round(96 * Theme.scale)
             exclusionMode: ExclusionMode.Normal
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "flamenco-osd"
@@ -73,53 +73,53 @@ Scope {
                 id: pill
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Settings.data.osd.position === "top" ? 12 : parent.height - height - 12
-                width: 300
-                height: 58
-                radius: Theme.rLg
+                width: parent.width - 2 * Theme.sp4
+                height: Theme.controlHeight + 2 * Theme.sp3
+                radius: Theme.buttonRadius(width, height)
                 color: Theme.popupBg
                 border.width: 1
                 border.color: Theme.alpha(Theme.border, 0.6)
                 opacity: win.p
-                scale: 0.7 + 0.3 * win.p
-                transform: Translate { y: (1 - win.p) * (Settings.data.osd.position === "top" ? -30 : 30) }
+                scale: Theme.revealScale(win.p, 0.06)
+                transform: Translate { y: (1 - win.p) * Theme.travel(Settings.data.osd.position === "top" ? -14 : 14, "panels") }
                 layer.enabled: Settings.data.appearance.shadows
                 layer.effect: MultiEffect { shadowEnabled: true; shadowColor: Theme.alpha(Theme.shadow, 0.4); shadowBlur: 0.8 }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 12
+                    anchors.margins: Theme.sp3
+                    spacing: Theme.sp3
 
                     Rectangle {
-                        Layout.preferredWidth: 34
-                        Layout.preferredHeight: 34
-                        radius: 17
+                        Layout.preferredWidth: Theme.controlHeight
+                        Layout.preferredHeight: Theme.controlHeight
+                        radius: Theme.buttonRadius(width, height)
                         color: root.muted ? Theme.surfaceHighest : Theme.accent
                         FIcon {
                             anchors.centerIn: parent
                             icon: root.icon
                             fill: 1
-                            size: 20
+                            size: Theme.iconSize
                             color: root.muted ? Theme.textDim : Theme.onAccent
                         }
                     }
 
                     Rectangle {
                         Layout.fillWidth: true
-                        height: 8
-                        radius: 4
+                        height: Theme.sp3
+                        radius: height / 2
                         color: Theme.surfaceHighest
                         Rectangle {
                             height: parent.height
-                            radius: 4
+                            radius: parent.radius
                             width: parent.width * Math.min(1, root.value)
                             color: root.muted ? Theme.textDim : Theme.accent
-                            Behavior on width { Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }
+                            Behavior on width { enabled: Theme.spatialMotion("panels"); Anim { area: "panels"; motionRole: "feedback" } }
                         }
                     }
 
                     FText {
-                        Layout.preferredWidth: 38
+                        Layout.preferredWidth: Math.max(Theme.controlHeight, implicitWidth)
                         horizontalAlignment: Text.AlignRight
                         text: Math.round(root.value * 100)
                         mono: true

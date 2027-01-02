@@ -22,7 +22,7 @@ Rectangle {
     implicitWidth: vertical ? cross : holder.width + padding * 2
     implicitHeight: vertical ? holder.height + Theme.sp3 : cross
     radius: Theme.buttonRadius(width, height)
-    color: highlighted ? Theme.alpha(Theme.accent, 0.18) : "transparent"
+    color: highlighted ? Theme.accentContainer : "transparent"
 
     Behavior on color { CAnim {} }
     Behavior on implicitWidth { enabled: !root.vertical; Anim { easing.bezierCurve: Theme.curves.emphasizedDecel } }

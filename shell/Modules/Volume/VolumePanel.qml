@@ -60,16 +60,16 @@ Variants {
                     required property var modelData
                     readonly property bool current: modelData === Audio.sink
                     Layout.fillWidth: true
-                    implicitHeight: 46
-                    radius: Theme.rMd
-                    color: current ? Theme.alpha(Theme.accent, 0.16) : Theme.surfaceHigh
+                    implicitHeight: Theme.searchHeight
+                    radius: Theme.cardRadius
+                    color: current ? Theme.accentContainer : Theme.controlSurface
                     Behavior on color { CAnim {} }
 
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 12
                         anchors.rightMargin: 12
-                        spacing: 10
+                        spacing: Theme.sp3
                         FIcon {
                             icon: dev.modelData.name.includes("bluez") ? "headphones" : dev.modelData.name.includes("hdmi") ? "tv" : dev.modelData.name.includes("usb") ? "usb" : "speaker"
                             fill: dev.current ? 1 : 0

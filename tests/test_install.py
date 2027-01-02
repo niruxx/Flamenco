@@ -1,10 +1,13 @@
 """Regression coverage for staged installs, without touching the user's prefix."""
+import configparser
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,6 +48,29 @@ class InstallTests(unittest.TestCase):
                              text=True, stdout=subprocess.PIPE).stdout
         self.assertIn(f"{share.resolve()}/flamenco {share.resolve()}/__pycache__", out)
 
+    def test_material_theme_is_discoverable_and_has_valid_icons(self):
+        share = self.prefix / "share"
+        theme = share / "icons/Flamenco-Material"
+        index = configparser.ConfigParser()
+        index.read(theme / "index.theme")
+        self.assertEqual(index["Icon Theme"]["Inherits"], "hicolor")
+        icons = set()
+        for directory in index["Icon Theme"]["Directories"].split(","):
+            self.assertEqual(index[directory]["Type"], "Scalable")
+            for path in (theme / directory).glob("*.svg"):
+                svg = ET.parse(path).getroot()
+                self.assertTrue(svg.find("{http://www.w3.org/2000/svg}path").get("d"), path)
+                icons.add(path.stem)
+        for name in ("folder-download", "audio-volume-high", "system-search", "preferences-system",
+                     "text-x-generic", "audio-input-microphone", "image-missing"):
+            self.assertIn(name, icons)
+            self.assertIn(name + "-symbolic", icons)
+        result = subprocess.run([self.prefix / "bin/flamenco", "list-themes", "--json"],
+                                env=dict(self.env, XDG_DATA_DIRS=str(share)), check=True,
+                                text=True, stdout=subprocess.PIPE)
+        self.assertIn({"value": theme.name, "label": index["Icon Theme"]["Name"]},
+                      json.loads(result.stdout)["icons"])
+
     def test_reinstall_and_uninstall_preserve_unrelated_files(self):
         other = self.prefix / "share/applications/other.desktop"
         other.write_text("keep")
@@ -52,7 +78,7 @@ class InstallTests(unittest.TestCase):
         self.assertFalse((self.prefix / "share/flamenco-shell/shell/shell").exists())
         self.make("uninstall")
         for path in ("bin/flamenco", "share/flamenco-shell", "share/sounds/flamenco",
-                     "share/applications/flamenco-settings.desktop",
+                     "share/icons/Flamenco-Material", "share/applications/flamenco-settings.desktop",
                      "share/icons/hicolor/scalable/apps/flamenco-settings.svg"):
             self.assertFalse(os.path.lexists(self.prefix / path), path)
         self.assertEqual(other.read_text(), "keep")

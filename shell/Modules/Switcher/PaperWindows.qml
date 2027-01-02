@@ -13,7 +13,7 @@ PathView {
     preferredHighlightBegin: 0.5
     preferredHighlightEnd: 0.5
     highlightRangeMode: PathView.StrictlyEnforceRange
-    highlightMoveDuration: Theme.motionDuration("move", "panels")
+    highlightMoveDuration: Theme.spatialMotion("panels") ? Theme.motionDuration("move", "panels") : 0
     currentIndex: Switcher.index
     interactive: false
     path: PaperPath {

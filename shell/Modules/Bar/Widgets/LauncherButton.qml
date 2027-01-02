@@ -29,10 +29,10 @@ BarChip {
     readonly property string symbol: kind === "custom" && !image && b.startCustom ? b.startCustom : "apps"
     property string logo: ""
 
-    // the start menu's button is filled: a tint, and the accent itself while it's open
-    readonly property bool filled: Settings.data.launcher.startMenu
+    // A tonal launcher button on the attached bar and in start menu mode.
+    readonly property bool filled: Settings.data.launcher.startMenu || Theme.barStyle === "attached"
     readonly property color ink: filled && highlighted ? Theme.accentText : Theme.accent
-    radius: Theme.buttonRadius(width, height)
+    radius: highlighted ? Theme.rLg : Theme.buttonRadius(width, height)
     color: filled ? (highlighted ? Theme.accent : Theme.accentContainer) : highlighted ? Theme.alpha(Theme.accent, 0.18) : "transparent"
     padding: label ? (filled ? 13 : 10) : (cross - glyph.width) / 2
     highlighted: Panels.current === "launcher" && Panels.screen === screenName
@@ -42,7 +42,7 @@ BarChip {
         spacing: 7
         Item {
             id: glyph
-            width: root.cross - 14
+            width: Math.min(root.cross, Theme.barIcon)
             height: width
             anchors.verticalCenter: parent.verticalCenter
 

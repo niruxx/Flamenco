@@ -71,7 +71,7 @@ Variants {
             }
         }
         cardPadding: Theme.sp5
-        readonly property color insetColor: topLeftDrawer ? Theme.alpha(Theme.text, 0.065) : Theme.dark && Theme.paletteName === "noir" ? "#111116" : Theme.surface
+        readonly property color insetColor: topLeftDrawer ? Theme.alpha(Theme.text, 0.065) : Theme.surfaceHigh
         readonly property int labelSize: Theme.fsMd
         hAlign: "center"
         exclusiveKeyboard: true
@@ -108,7 +108,6 @@ Variants {
         property var clips: []
         property var files: []
         property var mux: ({ sessions: [], tools: [] })
-        property var settingsIndex: []
         property string category: "all"
         property string folderId: ""
         readonly property var folder: lc.folders.find(f => f.id === folderId) ?? null
@@ -148,7 +147,7 @@ Variants {
             { id: "text", title: I18n.tr("Copy text from the screen"), keys: ["copy text", "text", "ocr"], icon: "text_select_start" },
             { id: "tasks", title: I18n.tr("Task manager"), keys: ["task manager", "processes", "kill"], icon: "monitoring" },
             { id: "suspend", title: I18n.tr("Suspend"), keys: ["suspend", "sleep"], icon: "bedtime" },
-            { id: "hibernate", title: I18n.tr("Hibernate"), keys: ["hibernate"], icon: "downloading" },
+            { id: "hibernate", title: I18n.tr("Hibernate"), keys: ["hibernate"], icon: "sleep" },
             { id: "logout", title: I18n.tr("Log out"), keys: ["log out", "logout", "sign out"], icon: "logout" },
             { id: "reboot", title: I18n.tr("Restart"), keys: ["restart", "reboot"], icon: "restart_alt" },
             { id: "shutdown", title: I18n.tr("Shut down"), keys: ["shut down", "shutdown", "power off", "poweroff"], icon: "power_settings_new" }
@@ -275,16 +274,18 @@ Variants {
             const out = Apps.search(term).slice(0, 40).map(e => appItem(e));
             // open windows
             if (lc.searchWindows ?? true)
-                for (const w of Niri.windows.filter(w => String(w.title).toLowerCase().includes(q) || String(w.app_id).toLowerCase().includes(q)).slice(0, 6))
-                    out.push({ kind: "window", win: w, title: w.title || w.app_id, subtitle: I18n.tr("Open window · ") + (Apps.lookup(w.app_id)?.name ?? w.app_id), icon: Apps.lookup(w.app_id)?.icon ?? w.app_id });
+                for (const w of Niri.windows.filter(w => String(w.title).toLowerCase().includes(q) || String(w.app_id).toLowerCase().includes(q)).slice(0, 6)) {
+                    const app = Apps.lookup(w.app_id);
+                    out.push({ kind: "window", win: w, title: w.title || w.app_id, subtitle: I18n.tr("Open window · ") + (app?.name ?? w.app_id), icon: app?.icon ?? w.app_id });
+                }
             // lock, log out, restart…
             if ((lc.searchSession ?? true) && q.length >= 2)
                 for (const a of sessionActions.filter(a => a.keys.some(k => k.startsWith(q))))
                     out.push({ kind: "session", action: a.id, title: a.title, subtitle: ["logout", "reboot", "shutdown"].includes(a.id) ? I18n.tr("Opens the power menu to confirm") : I18n.tr("Session"), icon: a.icon });
             // Flamenco's settings
-            if ((lc.searchSettings ?? true) && q.length >= 2) {
+            if (searchingSettings && q.length >= 2) {
                 const words = q.split(/\s+/);
-                const hits = settingsIndex.filter(e => words.every(w => (e.title + " " + e.label + " " + e.group).toLowerCase().includes(w)))
+                const hits = SettingsIndex.entries.filter(e => words.every(w => (e.title + " " + e.label + " " + e.group).toLowerCase().includes(w)))
                     .sort((a, b) => (a.title.toLowerCase().startsWith(q) ? 0 : 1) - (b.title.toLowerCase().startsWith(q) ? 0 : 1) || (a.kind === "page" ? -1 : 0) - (b.kind === "page" ? -1 : 0));
                 for (const e of hits.slice(0, 4))
                     out.push({ kind: "setting", entry: e, title: e.title, subtitle: I18n.tr("Settings · ") + e.label + (e.group && e.group !== e.title ? " › " + e.group : ""), icon: e.icon || "settings" });
@@ -426,8 +427,11 @@ Variants {
             folderId = "";
             resetGrid();
             field.focusInput();
-            if ((lc.searchSettings ?? true) && settingsIndex.length === 0 && !indexProc.running)
-                indexProc.running = true;
+        }
+        readonly property bool searchingSettings: tab === "all" && mode === "apps" && term.length >= 2 && (lc.searchSettings ?? true)
+        onSearchingSettingsChanged: {
+            if (searchingSettings)
+                SettingsIndex.ensureLoaded();
         }
 
         Process {
@@ -483,18 +487,6 @@ Variants {
                 }
             }
         }
-        Process {
-            id: indexProc
-            command: [Paths.bin, "settings-index", "--json"]
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    try {
-                        panel.settingsIndex = JSON.parse(text);
-                    } catch (e) {}
-                }
-            }
-        }
-
         Process {
             id: clipProc
             command: ["cliphist", "list"]
@@ -569,6 +561,7 @@ Variants {
                     Layout.preferredWidth: Math.min(contentColumn.width * 0.4, 180 * Theme.scale)
                     Layout.minimumWidth: 0
                     current: panel.category
+                    radius: Theme.buttonRadius(width, height)
                     searchable: false
                     options: [{value: "all", label: I18n.tr("All")}, {value: "pinned", label: I18n.tr("Pinned")}]
                         .concat(panel.categories.slice(1).filter(c => Apps.all.some(e => panel.inCategory(e, c.id)))
@@ -584,6 +577,7 @@ Variants {
                 FDropdown {
                     Layout.preferredWidth: Math.min(contentColumn.width * 0.39, 170 * Theme.scale)
                     Layout.minimumWidth: 0
+                    radius: Theme.buttonRadius(width, height)
                     current: panel.lc.sortOrder
                     options: [
                         {value: "default", label: I18n.tr("Default")},
@@ -615,7 +609,8 @@ Variants {
                 spacing: Theme.sp1
                 // Keep the search field visible on short screens.
                 readonly property int available: Math.max(rowHeight, panel.height - 2 * (Theme.edge + panel.cardPadding) - field.implicitHeight - tabsBar.implicitHeight - Math.round((panel.startMenu ? 102 : 32) * Theme.scale) - (gridHeader.visible ? gridHeader.implicitHeight + Theme.sp4 : 0))
-                implicitHeight: count ? Math.min(available, Math.min(count, panel.lc.maxResults) * (rowHeight + spacing) - spacing) : 0
+                readonly property int visibleRows: Math.min(count, panel.lc.maxResults, Math.floor((available + spacing) / (rowHeight + spacing)))
+                implicitHeight: Math.max(0, visibleRows * (rowHeight + spacing) - spacing)
                 clip: true
                 model: panel.results
                 keyNavigationWraps: true
@@ -650,21 +645,22 @@ Variants {
                         Rectangle {
                             Layout.preferredWidth: Theme.controlHeight
                             Layout.preferredHeight: Layout.preferredWidth
-                            radius: row.selected ? Theme.rXl : width / 2
-                            color: row.selected ? Theme.alpha(Theme.onAccentContainer, 0.08) : Theme.surfaceHigh
+                            radius: row.selected ? Theme.rXl : Theme.buttonRadius(width, height)
+                            color: row.appIcon && entryIcon.missing ? "transparent"
+                                : row.selected ? Theme.alpha(Theme.onAccentContainer, 0.08) : Theme.surfaceHigh
                             Behavior on color { CAnim { area: "launcher" } }
                             AppIcon {
                                 id: entryIcon
                                 anchors.centerIn: parent
-                                visible: row.appIcon && !missing
-                                fallback: ""
-                                implicitSize: Math.round(28 * Theme.scale)
+                                visible: row.appIcon
+                                fallbackLabel: row.appIcon ? row.modelData.title : ""
+                                implicitSize: missing ? Theme.controlHeight : Math.round(28 * Theme.scale)
                                 name: row.appIcon ? row.modelData.icon : ""
                             }
                             FIcon {
                                 anchors.centerIn: parent
-                                visible: (!row.appIcon || entryIcon.missing) && row.modelData.kind !== "emoji" && !row.modelData.swatch
-                                icon: row.appIcon ? "rocket_launch" : row.modelData.icon
+                                visible: !row.appIcon && row.modelData.kind !== "emoji" && !row.modelData.swatch
+                                icon: row.appIcon ? "" : row.modelData.icon
                                 size: Math.round(22 * Theme.scale)
                                 color: Theme.accent
                             }
@@ -693,7 +689,7 @@ Variants {
                                 Layout.fillWidth: true
                                 text: row.modelData.title
                                 color: row.selected ? Theme.onAccentContainer : Theme.text
-                                font.weight: row.selected ? Font.Bold : Font.Normal
+                                font.weight: row.selected ? Font.DemiBold : Font.Medium
                                 font.pixelSize: row.modelData.kind === "calc" ? Theme.fsXl : panel.labelSize
                                 elide: Text.ElideRight
                             }
@@ -765,7 +761,7 @@ Variants {
                 model: panel.grid ? panel.gridApps : []
                 keyNavigationWraps: true
                 boundsBehavior: Flickable.StopAtBounds
-                highlightMoveDuration: Theme.motionDuration("feedback", "launcher")
+                highlightMoveDuration: Theme.spatialMotion("launcher") ? Theme.motionDuration("feedback", "launcher") : 0
                 QQC.ScrollBar.vertical: QQC.ScrollBar {
                     policy: appGrid.contentHeight > appGrid.height ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
                     width: Theme.sp2
@@ -802,7 +798,7 @@ Variants {
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: Theme.sp1
-                        radius: cell.selected ? Theme.rXxl : Theme.rXl
+                        radius: cell.selected ? Theme.rXxl : Theme.cardRadius
                         Behavior on radius { Anim { area: "launcher"; motionRole: "feedback" } }
                         color: cell.selected ? Theme.accentContainer : panel.startMenu ? "transparent" : panel.insetColor
                         border.width: cell.selected ? 2 : 0
@@ -982,7 +978,7 @@ Variants {
                 color: input.activeFocus ? Theme.mix(Theme.surfaceHigh, Theme.accent, 0.10) : Theme.surfaceHigh
                 Behavior on color { CAnim { area: "launcher" } }
                 border.width: input.activeFocus || Theme.a.highContrast ? 2 : 0
-                radius: Math.min(height / 2, Theme.rXxl + Theme.rSm)
+                radius: Math.min(height / 2, Theme.panelRadius)
                 icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : "search"
                 placeholder: panel.tab === "apps" ? I18n.tr("Search apps…")
                     : panel.tab === "files" ? I18n.tr("Search files…")

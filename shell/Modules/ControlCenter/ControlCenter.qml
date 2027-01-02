@@ -33,8 +33,8 @@ Variants {
         // the grid: pill tiles, editable by pressing and holding (TileGrid)
         readonly property bool grid: !["pills", "cards", "classic"].includes(qs.style)
         readonly property var allTiles: ["wifi", "bluetooth", "dnd", "night", "caffeine", "power", "vpn", "dark", "record", "widgets"].concat(Power.hasBattery || (qs.tiles || []).includes("airplane") ? ["airplane"] : [])
-        readonly property var tileIds: (qs.tiles?.length ? qs.tiles : allTiles).filter(t => allTiles.includes(t))
-        readonly property var tileComps: ({ wifi: tile_wifi, bluetooth: tile_bluetooth, dnd: tile_dnd, night: tile_night, caffeine: tile_caffeine, power: tile_power, vpn: tile_vpn, dark: tile_dark, record: tile_record, widgets: tile_widgets, airplane: tile_airplane })
+        readonly property var tileIds: (qs.tiles?.length ? qs.tiles : allTiles).filter(t => t === "gameMode" || allTiles.includes(t))
+        readonly property var tileComps: ({ wifi: tile_wifi, bluetooth: tile_bluetooth, dnd: tile_dnd, night: tile_night, caffeine: tile_caffeine, gameMode: tile_gameMode, power: tile_power, vpn: tile_vpn, dark: tile_dark, record: tile_record, widgets: tile_widgets, airplane: tile_airplane })
 
         ColumnLayout {
             width: parent.width
@@ -61,7 +61,12 @@ Variants {
                 implicitHeight: panel.detail !== "" ? Math.max(main.implicitHeight, 380) : main.implicitHeight
                 clip: true
 
-                property real slide: !panel.dashboard && panel.detail !== "" ? 1 : 0
+                readonly property var pages: ({ background: backgroundC, wifi: wifiC, bluetooth: btC,
+                    audio: audioC, mic: micC, mixer: mixerC, night: nightC, vpn: vpnC, dnd: dndC, power: powerC })
+                readonly property Component currentPage: pages[panel.detail] ?? null
+                property Component lastPage: null
+                onCurrentPageChanged: if (currentPage) lastPage = currentPage
+                property real slide: currentPage ? 1 : 0
                 Behavior on slide { Anim { area: "control"; duration: Theme.pageDuration(area); easing.bezierCurve: Theme.curves.emphasizedDecel } }
 
                 ColumnLayout {
@@ -79,7 +84,7 @@ Variants {
                     }
 
                     TileGrid {
-                        compact: panel.modelData.height < 1040 * Theme.scale
+                        compact: panel.height < 1100 * Theme.scale
                         visible: panel.grid
                         Layout.fillWidth: true
                         screenName: panel.modelData.name
@@ -145,8 +150,10 @@ Variants {
                     opacity: pager.slide
                     visible: opacity > 0
                     enabled: panel.detail !== ""
-                    active: panel.detail !== "" || opacity > 0
-                    sourceComponent: panel.detail === "background" ? backgroundC : panel.detail === "wifi" ? wifiC : panel.detail === "bluetooth" ? btC : panel.detail === "audio" ? audioC : panel.detail === "mic" ? micC : panel.detail === "mixer" ? mixerC : panel.detail === "night" ? nightC : panel.detail === "vpn" ? vpnC : panel.detail === "dnd" ? dndC : panel.detail === "power" ? powerC : null
+                    // Retain the outgoing page until its last frame. Clearing
+                    // sourceComponent immediately would leave a blank slide.
+                    active: !panel.dashboard && (pager.currentPage !== null || pager.slide > 0)
+                    sourceComponent: pager.currentPage ?? pager.lastPage
                 }
             }
         }
@@ -230,6 +237,19 @@ Variants {
                         onClicked: Toggles.setNightLight(!Toggles.nightLight)
                         onDetailsClicked: Panels.controlDetail = "night"
                     }
+        }
+
+        Component {
+            id: tile_gameMode
+            FTile {
+                Layout.fillWidth: true
+                tint: Theme.accent2
+                icon: "sports_esports"
+                title: I18n.tr("Game Mode")
+                subtitle: GameMode.status
+                active: GameMode.active
+                onClicked: GameMode.toggle()
+            }
         }
 
         Component {

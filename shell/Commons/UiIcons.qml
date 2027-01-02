@@ -12,8 +12,10 @@ Singleton {
     id: root
 
     readonly property string choice: Settings.data.appearance.uiIcons || "flamenco"
-    // the theme to use: the apps' one, or a chosen one
-    readonly property string theme: choice === "flamenco" ? "" : choice === "apps" ? (Settings.data.apps.iconTheme || "") : choice
+    // Render our own pack from the variable font so fills and weights stay live.
+    readonly property string selected: choice === "apps" ? Settings.data.apps.iconTheme : choice
+    readonly property bool material: selected === "flamenco" || selected === Settings.materialIconTheme
+    readonly property string theme: material ? "" : selected
     property var map: ({})
     readonly property bool active: theme !== "" && Object.keys(map).length > 0
     readonly property int count: Object.keys(map).length

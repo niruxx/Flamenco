@@ -72,9 +72,10 @@ Singleton {
         if (Paths.remoteActive && e.command.length) {
             Paths.start(e.runInTerminal ? Paths.term(e.command) : Paths.sessionCommand(e.command));
         } else if ((e.categories ?? []).includes("Game") && e.command.length
-                && (Settings.data.gaming.nativeResolution || Object.keys(Settings.data.controllerProfiles).length)) {
+                && (Settings.data.gaming.nativeResolution || Settings.data.gaming.feralGameMode
+                    || Settings.data.gaming.mangoHud || Object.keys(Settings.data.controllerProfiles).length)) {
             const command = [Paths.bin, "game", "--id", e.id, "--"].concat(Array.from(e.command));
-            Paths.start(e.runInTerminal ? Paths.term(command) : command);
+            Paths.start(e.runInTerminal ? Paths.term(command) : command, e.workingDirectory);
         } else if (e.runInTerminal)
             Paths.start(Paths.term(e.command));
         else

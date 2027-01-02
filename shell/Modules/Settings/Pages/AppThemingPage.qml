@@ -198,8 +198,25 @@ CompactPage {
         pane: "general"
         title: I18n.tr("General")
         SwitchRow { title: I18n.tr("Apply automatically"); subtitle: I18n.tr("Re-theme apps whenever the palette or these options change"); icon: "autorenew"; target: page.o; key: "autoApply" }
+        SwitchRow {
+            title: I18n.tr("Flatpak apps")
+            subtitle: I18n.tr("Use these GTK and Qt themes in compatible Flatpak apps. Restart open apps to see changes.")
+            icon: "deployed_code"
+            target: page.o
+            key: "flatpak"
+        }
         SwitchRow { title: I18n.tr("Sync fonts"); subtitle: I18n.tr("Use the shell's interface and monospace fonts in apps"); icon: "font_download"; target: page.o; key: "syncFonts" }
-        DropdownRow { title: I18n.tr("Icon theme"); subtitle: I18n.tr("Used by Qt and GTK apps"); icon: "category"; target: page.o; key: "iconTheme"; options: page.keep.concat(page.inst.icons) }
+        DropdownRow {
+            title: I18n.tr("Icon theme")
+            subtitle: page.o.iconTheme && !AppTheming.scanning && page.inst.icons.length
+                      && !page.inst.icons.some(t => t.value === page.o.iconTheme)
+                ? I18n.tr("This pack is unavailable. Apps will use the bundled Material icons.")
+                : I18n.tr("Used by Qt and GTK apps")
+            icon: "category"
+            target: page.o
+            key: "iconTheme"
+            options: page.keep.concat(page.inst.icons)
+        }
         DropdownRow { title: I18n.tr("Cursor theme"); icon: "arrow_selector_tool"; target: page.o; key: "cursorTheme"; options: page.keep.concat(page.inst.cursors) }
         SliderRow { visible: page.o.cursorTheme !== ""; title: I18n.tr("Cursor size"); icon: "straighten"; target: page.o; key: "cursorSize"; from: 16; to: 64; stepSize: 4; suffix: "px" }
         ColorChoiceRow {

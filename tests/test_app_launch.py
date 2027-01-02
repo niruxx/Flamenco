@@ -101,6 +101,43 @@ class AppLaunchTests(unittest.TestCase):
             virtual["current_mode"] = None
             self.assertEqual(flamenco.game_output_size(), (1920, 1080))
 
+    def test_optional_game_tools(self):
+        argv = ["/games/My Game", "--flag", "two words"]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(flamenco, "CONFIG_DIR", Path(tmp)), \
+                patch.object(flamenco, "remote_state", return_value={}) as remote, \
+                patch.object(flamenco, "find_desktop_entry", return_value=None) as entry, \
+                patch.object(flamenco, "game_output_size", return_value=(1920, 1080)), \
+                patch.object(flamenco.shutil, "which", side_effect=lambda name: name) as which, \
+                patch.dict(os.environ, {}, clear=True):
+            settings = Path(tmp) / "settings.json"
+            cfg = {"feralGameMode": True, "mangoHud": True}
+            settings.write_text(json.dumps({"gaming": cfg}))
+            wrapped = ["gamemoderun", "mangohud", *argv]
+            self.assertEqual(flamenco.game_command(argv), wrapped)
+            self.assertEqual(flamenco.game_command(wrapped), wrapped)
+            for skip in (["steam", "steam://run/730"], ["/usr/bin/flatpak", "run", "org.app.Game"],
+                         ["gamescope", "--", *argv]):
+                self.assertEqual(flamenco.game_command(skip), skip)
+            utility = Path(tmp) / "tool.desktop"
+            utility.write_text("[Desktop Entry]\nCategories=Game;Utility;\n")
+            entry.return_value = utility
+            self.assertEqual(flamenco.game_command(argv, "tool"), argv)
+            entry.return_value = None
+            remote.return_value = {"active": True}
+            self.assertEqual(flamenco.game_command(argv), argv)
+            remote.return_value = {}
+            cfg.update(nativeResolution=True, overrides={"skip": "off"})
+            settings.write_text(json.dumps({"gaming": cfg}))
+            self.assertEqual(flamenco.game_command(argv, "skip"), wrapped)
+            nested = flamenco.game_command(argv)
+            self.assertEqual(nested[0], "gamescope")
+            self.assertEqual(nested[nested.index("--") + 1:], wrapped)
+            which.side_effect = lambda name: name if name == "gamemoderun" else None
+            self.assertEqual(flamenco.game_command(argv), ["gamemoderun", *argv])
+            which.side_effect = None
+            which.return_value = None
+            self.assertEqual(flamenco.game_command(argv), argv)
+
     def test_gamescope_overrides_and_bypass(self):
         argv = ["/games/My Game", "--flag", "two words"]
         with tempfile.TemporaryDirectory() as tmp, patch.object(flamenco, "CONFIG_DIR", Path(tmp)), \

@@ -14,7 +14,9 @@ BarChip {
     readonly property string layout: Theme.barVertical ? "vertical" : barLevel >= 1 && b.clockLayout === "inline" ? "time" : b.clockLayout
     readonly property int align: b.clockAlign === "left" ? Text.AlignLeft : b.clockAlign === "right" ? Text.AlignRight : Text.AlignHCenter
     // the day: the calendar and the notifications. Right click: quick settings, for bars without their button
-    highlighted: Panels.current === Panels.calendarPanel
+    highlighted: Panels.current === Panels.calendarPanel && Panels.screen === screenName
+    padding: Theme.barVertical ? 0 : Theme.sp3
+    color: highlighted ? Theme.accentContainer : Theme.barVertical || Theme.barNotch ? "transparent" : Theme.surfaceHigh
     onClicked: Panels.toggle("calendar", screenName, root)
     onRightClicked: Panels.toggle("control", screenName, root)
 
@@ -33,7 +35,7 @@ BarChip {
 
             FText {
                 text: Theme.barVertical ? Time.hours : Time.time
-                font.weight: Font.Bold
+                font.weight: Font.DemiBold
             }
             Rectangle {
                 visible: root.layout === "inline"

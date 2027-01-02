@@ -209,7 +209,7 @@ CompactPage {
         }
         OpacityRow { advanced: true; title: I18n.tr("Bar"); subtitle: I18n.tr("And the screen frame"); icon: "toolbar"; target: page.a; key: "barOpacity"; follows: true; from: 0 }
         OpacityRow { advanced: true; title: I18n.tr("Notifications & pop-ups"); subtitle: I18n.tr("Notification pop-ups, the volume / brightness OSD, tray and window menus"); icon: "notifications"; target: page.a; key: "popupOpacity"; follows: true }
-        OpacityRow { advanced: true; title: I18n.tr("Switchers & wallpaper picker"); subtitle: I18n.tr("The app switcher and wallpaper picker"); icon: "select_window"; target: page.a; key: "switcherOpacity"; follows: true }
+        OpacityRow { advanced: true; title: I18n.tr("Switchers & wallpaper picker"); subtitle: I18n.tr("The app switcher and wallpaper picker"); icon: "view_carousel"; target: page.a; key: "switcherOpacity"; follows: true }
         OpacityRow { advanced: true; title: I18n.tr("Dock"); subtitle: I18n.tr("On top of the panels' opacity"); icon: "dock_to_bottom"; target: Settings.data.dock; key: "opacity"; from: 0 }
         OpacityRow { advanced: true; title: I18n.tr("Desktop widgets"); subtitle: I18n.tr("Their cards (glass and card styles)"); icon: "widgets"; target: Settings.data.desktop; key: "opacity"; from: 0 }
         OpacityRow { advanced: true; title: I18n.tr("Settings window"); icon: "settings"; target: page.a; key: "settingsOpacity"; from: 0.5 }
@@ -286,21 +286,21 @@ CompactPage {
         }
         DropdownRow {
             title: I18n.tr("UI icons")
-            subtitle: (page.a.uiIcons || "flamenco") === "flamenco" ? I18n.tr("Flamenco's own (Material Symbols) in the bar, quick settings, Settings and everywhere else")
+            subtitle: UiIcons.material ? I18n.tr("Google Material Symbols Rounded across the shell")
                 : UiIcons.loading ? I18n.tr("Looking up %1's icons…").arg(UiIcons.theme)
-                : UiIcons.theme === "" ? I18n.tr("Flamenco's own until an icon theme is picked for apps (App Theming → Icon theme, or Settings → Get themes)")
+                : UiIcons.theme === "" ? I18n.tr("Using Google Material Symbols until you choose an app icon theme")
                 : !UiIcons.loading && UiIcons.count === 0 ? UiIcons.theme + I18n.tr(" has none of the icons the shell uses, so they stay Flamenco's")
-                : UiIcons.count + I18n.tr(" of the shell's icons come from ") + UiIcons.theme + I18n.tr("; the rest stay Flamenco's. Back to Flamenco to undo")
+                : UiIcons.count + I18n.tr(" of the shell's icons come from ") + UiIcons.theme + I18n.tr(". Other icons use Google Material Symbols.")
             icon: "category"
             target: page.a
             key: "uiIcons"
-            options: [{ value: "flamenco", label: I18n.tr("Flamenco (built in)") }, { value: "apps", label: I18n.tr("Same as apps") + (Settings.data.apps.iconTheme ? " (" + Settings.data.apps.iconTheme + ")" : "") }]
-                .concat((AppTheming.installed.icons || []).filter(t => t.value))
+            options: [{ value: "flamenco", label: I18n.tr("Google Material Symbols (built in)") }, { value: "apps", label: I18n.tr("Same as apps") + (Settings.data.apps.iconTheme ? " (" + Settings.data.apps.iconTheme + ")" : "") }]
+                .concat((AppTheming.installed.icons || []).filter(t => t.value && t.value !== Settings.materialIconTheme))
             Component.onCompleted: AppTheming.refreshInstalled()
         }
         ChoiceRow {
             title: I18n.tr("Icons")
-            subtitle: (page.a.uiIcons || "flamenco") === "flamenco" ? I18n.tr("Material Symbols. Filled is the newer Material 3 look; outlined fills only what's active.") : I18n.tr("For Flamenco's own icons (the ones the icon theme doesn't have)")
+            subtitle: UiIcons.material ? I18n.tr("Outlined symbols fill in when active.") : I18n.tr("Applies to built-in symbols when the theme has no matching icon")
             icon: "interests"
             target: page.a
             key: "iconStyle"

@@ -21,7 +21,7 @@ CompactPage {
         SettingRow {
             title: "Alt+Tab"
             subtitle: I18n.tr("Your windows as cards, most recent first. Hold Alt and press Tab to move, let go to switch.")
-            icon: "select_window"
+            icon: "view_carousel"
         }
         DropdownRow {
             title: I18n.tr("Layout")

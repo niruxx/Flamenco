@@ -19,6 +19,7 @@ install:
 	ln -sf ../share/flamenco-shell/flamenco $(BIN)/flamenco
 	install -Dm644 data/flamenco-settings.desktop $(PREFIX)/share/applications/flamenco-settings.desktop
 	install -Dm644 data/flamenco-settings.svg $(PREFIX)/share/icons/hicolor/scalable/apps/flamenco-settings.svg
+	cp -r data/icons/Flamenco-Material $(PREFIX)/share/icons/
 	@echo "Installed. Add the output of 'flamenco niri-config' to ~/.config/niri/config.kdl"
 
 # Symlink instead of copying, so edits in this checkout are live (Quickshell hot-reloads).
@@ -27,11 +28,12 @@ dev:
 	ln -sf $(CURDIR)/bin/flamenco $(BIN)/flamenco
 	install -Dm644 data/flamenco-settings.desktop $(PREFIX)/share/applications/flamenco-settings.desktop
 	install -Dm644 data/flamenco-settings.svg $(PREFIX)/share/icons/hicolor/scalable/apps/flamenco-settings.svg
+	cp -r data/icons/Flamenco-Material $(PREFIX)/share/icons/
 	@echo "Linked $(BIN)/flamenco -> $(CURDIR)/bin/flamenco"
 
 uninstall:
 	rm -f $(BIN)/flamenco $(PREFIX)/share/applications/flamenco-settings.desktop $(PREFIX)/share/icons/hicolor/scalable/apps/flamenco-settings.svg
-	rm -rf $(SHARE) $(PREFIX)/share/sounds/flamenco
+	rm -rf $(SHARE) $(PREFIX)/share/sounds/flamenco $(PREFIX)/share/icons/Flamenco-Material
 
 run:
 	./bin/flamenco run --fg

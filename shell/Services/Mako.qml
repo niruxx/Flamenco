@@ -136,16 +136,11 @@ Singleton {
         onTriggered: if (root.on && !daemon.running) daemon.running = true
     }
 
-    // Do Not Disturb follows the shell's switch
+    readonly property bool quiet: n.dnd || GameMode.quiet
+    onQuietChanged: syncDnd()
     function syncDnd() {
         if (daemon.running)
-            Quickshell.execDetached(["makoctl", "mode", n.dnd ? "-a" : "-r", "do-not-disturb"]);
-    }
-    Connections {
-        target: Settings.data.notifications
-        function onDndChanged() {
-            root.syncDnd();
-        }
+            Quickshell.execDetached(["makoctl", "mode", quiet ? "-a" : "-r", "do-not-disturb"]);
     }
 
     // the bell, with mako: bring back the last notification, or clear them

@@ -49,7 +49,7 @@ Variants {
         readonly property var actions: [
             { id: "lock", icon: "lock", label: I18n.tr("Lock"), run: () => Quickshell.execDetached([Paths.bin, "lock"]) },
             { id: "suspend", icon: "bedtime", label: I18n.tr("Suspend"), run: () => { Quickshell.execDetached([Paths.bin, "lock"]); suspendDelay.start(); } }
-        ].concat(pcfg.menuHibernate ? [{ id: "hibernate", icon: "downloading", label: I18n.tr("Hibernate"), run: () => { Quickshell.execDetached([Paths.bin, "lock"]); hibernateDelay.start(); } }] : [],
+        ].concat(pcfg.menuHibernate ? [{ id: "hibernate", icon: "sleep", label: I18n.tr("Hibernate"), run: () => { Quickshell.execDetached([Paths.bin, "lock"]); hibernateDelay.start(); } }] : [],
             pcfg.menuSwitchUser && Power.canSwitchUser ? [{ id: "switch", icon: "switch_account", label: I18n.tr("Switch user"), run: () => Power.switchUser() }] : [], [
             { id: "logout", icon: "logout", label: I18n.tr("Log out"), verb: I18n.tr("Logging out"), run: () => Power.logout() },
             { id: "reboot", icon: "restart_alt", label: I18n.tr("Restart"), verb: I18n.tr("Restarting"), run: () => Power.reboot() }
@@ -259,7 +259,7 @@ Variants {
 
                             Layout.preferredWidth: Math.min(128 * Theme.scale, powerContent.width)
                             Layout.preferredHeight: Math.round(140 * Theme.scale)
-                            radius: selected ? Theme.rXl * 1.4 : Theme.rXl
+                            radius: selected ? Theme.panelRadius : Theme.cardRadius
                             color: danger ? Theme.alpha(Theme.error, 0.25) : selected ? Theme.accent : Theme.panelBg
                             border.width: 1
                             border.color: Theme.alpha(Theme.border, 0.6)

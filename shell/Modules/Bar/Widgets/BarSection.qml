@@ -40,9 +40,9 @@ Rectangle {
         visible: sec.barSide === "end" && Theme.barPos === "top" && !Theme.barNotch && !sec.islands && !sec.pills
         anchors.centerIn: parent
         width: grid.width
-        height: Theme.barItem - 2
-        radius: Theme.rLg
-        color: Theme.alpha(Theme.text, 0.06)
+        height: Theme.barItem
+        radius: Theme.buttonRadius(width, height)
+        color: Theme.surface
     }
 
     GridLayout {

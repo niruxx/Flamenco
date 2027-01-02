@@ -4,12 +4,12 @@ import Quickshell.Widgets
 import qs.Commons
 
 // Themed application icon with a sane fallback. When neither the icon nor the
-// fallback is in the icon theme (or a picture doesn't load), a question mark
-// stands in, instead of Qt's black and purple "missing" checkerboard.
+// fallback is available, show the application initial or a question mark.
 IconImage {
     id: root
     property string name: ""
-    property string fallback: "application-x-executable"
+    property string fallbackLabel: ""
+    property string fallback: fallbackLabel ? "" : "application-x-executable"
     readonly property bool missing: String(source) === "" || backer.status === Image.Error
 
     implicitSize: 32
@@ -31,8 +31,17 @@ IconImage {
         visible: root.missing
         anchors.fill: parent
         radius: width * 0.28
-        color: Theme.alpha(Theme.text, 0.1)
+        color: root.fallbackLabel ? Theme.accentContainer : Theme.alpha(Theme.text, 0.1)
+        FText {
+            visible: !!root.fallbackLabel
+            anchors.centerIn: parent
+            text: (Array.from(root.fallbackLabel.trim())[0] || "?").toUpperCase()
+            color: Theme.onAccentContainer
+            font.pixelSize: Math.max(8, Math.round(parent.width / 2))
+            font.weight: Font.DemiBold
+        }
         FIcon {
+            visible: !root.fallbackLabel
             anchors.centerIn: parent
             icon: "question_mark"
             size: Math.max(10, Math.round(parent.width * 0.62))

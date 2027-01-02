@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import qs.Commons
 import qs.Services
 import qs.Widgets
@@ -27,7 +26,7 @@ LazyLoader {
         FIcon {
             anchors.centerIn: parent
             icon: badge.glyph
-            size: Math.round(badge.size * 0.65)
+            size: Math.round(badge.size * 0.70)
             fill: 1
             color: Theme.mix(badge.tint, Theme.text, Theme.dark ? 0.44 : 0.48)
         }
@@ -85,7 +84,7 @@ LazyLoader {
             { id: "quicksettings", icon: "tune", label: I18n.tr("Quick settings"), comp: quickC },
             { id: "launcher", icon: "apps", label: I18n.tr("Launcher"), comp: launcherC },
             { id: "desktop", icon: "widgets", label: I18n.tr("Desktop widgets"), comp: desktopC },
-            { id: "app-switcher", icon: "select_window", label: I18n.tr("App switcher"), comp: appSwitcherC },
+            { id: "app-switcher", icon: "view_carousel", label: I18n.tr("App switcher"), comp: appSwitcherC },
             { id: "edges", icon: "select_all", label: I18n.tr("Screen edges"), comp: edgesC },
             { id: "clock", icon: "schedule", label: I18n.tr("Clock & Weather"), comp: clockC },
             { id: "keyboard", icon: "keyboard", label: I18n.tr("Keyboard"), comp: keyboardC },
@@ -95,7 +94,7 @@ LazyLoader {
             { id: "printers", icon: "print", label: I18n.tr("Printers"), comp: printersC },
             { id: "screenshots", icon: "screenshot_monitor", label: I18n.tr("Screenshots"), comp: screenshotC },
             { id: "windows", icon: "select_window", label: I18n.tr("Windows & Layout"), comp: windowsC },
-            { id: "workspaces", icon: "view_carousel", label: I18n.tr("Workspaces"), comp: workspacesC },
+            { id: "workspaces", icon: "grid_view", label: I18n.tr("Workspaces"), comp: workspacesC },
             { id: "users", icon: "manage_accounts", label: I18n.tr("Users"), comp: usersC },
             { id: "accounts", icon: "cloud_sync", label: I18n.tr("Online Accounts"), comp: accountsC },
             { id: "sharing", icon: "screen_share", label: I18n.tr("Screen sharing & files"), comp: sharingC },
@@ -105,7 +104,7 @@ LazyLoader {
             { id: "lock", icon: "lock", label: I18n.tr("Lock & Login"), comp: lockC },
             { id: "boot", icon: "rocket", label: I18n.tr("Boot splash"), comp: bootC },
             { id: "defaults", icon: "open_in_new", label: I18n.tr("Default apps"), comp: defaultsC },
-            { id: "app-menu", icon: "apps", label: I18n.tr("Application Menu"), comp: appMenuC },
+            { id: "app-menu", icon: "app_registration", label: I18n.tr("Application Menu"), comp: appMenuC },
             { id: "autostart", icon: "rocket_launch", label: I18n.tr("Auto-start"), comp: autostartC },
             { id: "flatpak", icon: "inventory_2", label: I18n.tr("Flatpak permissions"), comp: flatpakC },
             { id: "ai", icon: "auto_awesome", label: I18n.tr("AI"), comp: aiC },
@@ -142,7 +141,7 @@ LazyLoader {
                 desktop: I18n.tr("Clocks, photos, monitors"), "app-switcher": I18n.tr("Alt+Tab windows"), edges: I18n.tr("Hot corners and edges"), clock: I18n.tr("Clock, weather, calendars"),
                 notifications: I18n.tr("Popups, do not disturb, mako"), wellbeing: I18n.tr("Screen time and app limits"), sound: I18n.tr("Devices, sounds, app volumes"), screenshots: I18n.tr("Capture, save, copy"),
                 displays: I18n.tr("Layout, scale, refresh rate"), night: I18n.tr("Warmth and schedule"), keyboard: I18n.tr("Layouts and shortcuts"), pointer: I18n.tr("Speed, scrolling, gestures"),
-                gaming: I18n.tr("Resolution, Steam, game controllers"), power: I18n.tr("Profiles, sleep, laptop lid"), printers: I18n.tr("Printers and print jobs"),
+                gaming: I18n.tr("Game Mode, resolution, Steam, controllers"), power: I18n.tr("Profiles, sleep, laptop lid"), printers: I18n.tr("Printers and print jobs"),
                 windows: I18n.tr("Tiling or floating, gaps, borders"), workspaces: I18n.tr("Names and behaviour"),
                 network: I18n.tr("Wi-Fi, wired, VPN"), accounts: I18n.tr("Calendars from the web"), sharing: I18n.tr("Screen sharing and the file picker"),
                 "app-menu": I18n.tr("Edit launch commands and duplicate applications"),
@@ -266,7 +265,10 @@ LazyLoader {
                 win.listOpen = win.editingSidebar;
             }
         }
-        Component.onCompleted: remember(page.id)
+        Component.onCompleted: {
+            remember(page.id);
+            SettingsIndex.ensureLoaded();
+        }
 
         readonly property int railWidth: Math.round(250 * Theme.scale)
         readonly property color railColor: Theme.alpha(Theme.surface, Theme.settingsOp)
@@ -279,7 +281,7 @@ LazyLoader {
         readonly property bool showPage: !compact || !listOpen
 
         // ── search: every page, section and setting (`flamenco settings-index`) ──
-        property var searchIndex: []
+        readonly property var searchIndex: SettingsIndex.entries
         property string query: ""
         readonly property var results: {
             const q = query.trim().toLowerCase();
@@ -311,18 +313,6 @@ LazyLoader {
             } else
                 Panels.findSetting(e.page, e.title);
             listOpen = false;
-        }
-
-        Process {
-            running: true
-            command: [Paths.bin, "settings-index", "--json"]
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    try {
-                        win.searchIndex = JSON.parse(text);
-                    } catch (e) {}
-                }
-            }
         }
 
         Shortcut {
@@ -514,7 +504,7 @@ LazyLoader {
                             Layout.fillWidth: true
                             visible: !win.editingSidebar
                             implicitHeight: Theme.searchHeight
-                            radius: Math.min(height / 2, Theme.rXxl + Theme.rSm)
+                            radius: Math.min(height / 2, Theme.panelRadius)
                             color: Theme.alpha(search.input.activeFocus ? Theme.mix(Theme.surfaceHigh, Theme.accent, 0.10) : Theme.surfaceHigh, Theme.settingsOp)
                             Behavior on color { CAnim {} }
                             border.width: search.input.activeFocus || Theme.a.highContrast ? 2 : 0
@@ -589,8 +579,8 @@ LazyLoader {
                                         required property int index
                                         width: resultCol.width
                                         height: hitRow.implicitHeight + Theme.sp4
-                                        radius: Theme.rMd
-                                        color: hit.index === 0 ? Theme.alpha(Theme.accent, 0.18) : Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
+                                        radius: Theme.cardRadius
+                                        color: hit.index === 0 ? Theme.accentContainer : Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
                                         RowLayout {
                                             id: hitRow
                                             anchors.fill: parent
@@ -615,7 +605,7 @@ LazyLoader {
                                                 }
                                             }
                                         }
-                                        StateLayer { radius: Theme.rMd; onClicked: win.go(hit.modelData) }
+                                        StateLayer { onClicked: win.go(hit.modelData) }
                                     }
                                 }
                             }
@@ -711,7 +701,7 @@ LazyLoader {
                                                 readonly property bool sel: !win.editingSidebar && (win.page.id === modelData.id || modelData.id === "tools" && win.toolPages.includes(win.page.id))
                                                 width: category.width
                                                 height: Math.max(Math.round(34 * Theme.scale), Theme.controlHeight)
-                                                radius: Theme.rSm
+                                                radius: Theme.buttonRadius(width, height)
                                                 color: sel ? Theme.accentContainer : "transparent"
                                                 Behavior on color { CAnim {} }
                                                 activeFocusOnTab: true
@@ -821,22 +811,10 @@ LazyLoader {
                         id: loader
                         anchors.fill: parent
                         sourceComponent: win.page.comp
-                        property real enter: 1
-                        opacity: enter
-                        transform: Translate { y: Theme.pageSlide ? (1 - loader.enter) * Theme.travel(Theme.sp4) : 0 }
-                        onSourceComponentChanged: {
-                            enter = 0;
-                            enterAnim.restart();
-                        }
-                        NumberAnimation {
-                            id: enterAnim
-                            target: loader
-                            property: "enter"
-                            to: 1
-                            duration: Theme.pageDuration()
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Theme.curves.emphasizedDecel
-                        }
+                        opacity: pageEnter.contentOpacity
+                        transform: Translate { y: pageEnter.remaining * Theme.travel(Theme.sp4, "panels") }
+                        onLoaded: pageEnter.play()
+                        PageEntrance { id: pageEnter }
                     }
                 }
             }

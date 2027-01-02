@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.Commons
@@ -8,155 +9,192 @@ import qs.Widgets
 Item {
     id: root
     required property var sw
+    required property int cardCount
+    required property real deckWidth
     readonly property int count: Switcher.list.length
 
-    component Label: FText {
-        color: Theme.text
-        font.pixelSize: 12
-        elide: Text.ElideRight
-        maximumLineCount: 1
+    // Move the strip, keeping each preview on its card until it wraps past
+    // the edge. An unbounded position makes last → first a single step.
+    property real position: 0
+    readonly property bool showing: sw.shown
+    function align(animate) {
+        glide.stop();
+        let distance = count ? (Switcher.index - position) % count : 0;
+        if (Math.abs(distance) > count / 2)
+            distance -= Math.sign(distance) * count;
+        if (!animate || count < 2 || !Theme.spatialMotion("panels") || glide.duration === 0 || Math.abs(distance) > 2) {
+            position = Switcher.index;
+            return;
+        }
+        glide.to = Math.round(position + distance);
+        glide.start();
+    }
+    Component.onCompleted: align(false)
+    onCountChanged: align(false)
+    onShowingChanged: if (showing) align(false)
+    Connections {
+        target: Switcher
+        function onIndexChanged() { root.align(root.showing); }
+    }
+    Anim {
+        id: glide
+        target: root
+        property: "position"
+        area: "panels"
+        motionRole: "shape"
+        easing.bezierCurve: Theme.curves.emphasizedDecel
     }
 
-    component Pill: Rectangle {
+    component Badge: Rectangle {
         property alias text: label.text
         property string symbol: ""
-        implicitWidth: label.implicitWidth + 16 + (symbol ? 18 : 0)
-        implicitHeight: 23
-        radius: Theme.rMd
-        color: Theme.alpha(Theme.accent, 0.13)
+        implicitWidth: Math.ceil(label.implicitWidth) + 2 * Theme.sp2 + (symbol ? Theme.iconSize : 0)
+        implicitHeight: Theme.fsXs + Theme.sp3
+        radius: Theme.buttonRadius(width, height)
+        color: Theme.alpha(Theme.text, 0.08)
         FIcon {
             visible: !!parent.symbol
-            x: 8
+            x: Theme.sp2
             anchors.verticalCenter: parent.verticalCenter
             icon: parent.symbol
-            color: Theme.text
-            size: 13
+            size: Theme.fsMd
         }
-        Label {
+        FText {
             id: label
-            x: parent.symbol ? 26 : 8
-            width: parent.width - x - 8
+            x: Theme.sp2 + (parent.symbol ? Theme.iconSize : 0)
+            width: Math.max(0, parent.width - x - Theme.sp2)
             height: parent.height
-            font.pixelSize: 11
+            font.pixelSize: Theme.fsXs
+            elide: Text.ElideRight
         }
     }
 
     Item {
         id: frame
         anchors.centerIn: parent
-        readonly property real ratio: Math.min(1, root.height / height, root.width / 360)
+        readonly property real ratio: Math.max(0.01, Math.min(1, root.height / height, root.width / root.deckWidth))
         width: root.width / ratio
-        height: 350
+        height: 350 * Theme.scale
         scale: ratio
         clip: true
 
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: 17
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 0.48; color: Theme.alpha(Theme.accent, 0.10) }
-                GradientStop { position: 1; color: "transparent" }
-            }
-        }
+        // Keep the selected window centered when the whole strip won't fit.
+        // With an even number of cards there is one more neighbor on the right.
+        readonly property real stride: 196 * Theme.scale
+        readonly property real center: width / 2 - (root.cardCount % 2 === 0 ? stride / 2 : 0)
         Repeater {
-            id: parentRepeater
-            // Show at most three neighbors per side. With six windows the
-            // opposite window peeks in at both edges of the strip.
-            model: root.sw.shown || root.sw.p > 0.01 ? (root.count === 6 ? 7 : Math.min(root.count, 7)) : 0
+            id: cards
+            model: root.sw.shown || root.sw.p > 0.01 ? root.cardCount : 0
             Rectangle {
                 id: card
                 required property int index
-                readonly property int offset: index - Math.floor((parentRepeater.count - 1) / 2)
-                readonly property int windowIndex: (Switcher.index + offset + root.count) % Math.max(1, root.count)
+                readonly property int middle: Math.floor((root.cardCount - 1) / 2)
+                readonly property int span: Math.max(1, root.cardCount)
+                readonly property int slot: index - middle - span * Math.floor((index - root.position + 0.5) / span)
+                readonly property real offset: slot - root.position
+                readonly property real emphasis: Math.max(0, 1 - Math.abs(offset))
+                readonly property int windowIndex: root.count ? ((slot % root.count) + root.count) % root.count : 0
                 readonly property var modelData: Switcher.list[windowIndex] ?? ({})
-                readonly property bool selected: offset === 0
+                readonly property bool selected: windowIndex === Switcher.index
                 readonly property var workspace: root.sw.wsOf(modelData)
-                readonly property int pad: selected ? 16 : 14
-                width: selected ? 284 : 180
-                height: selected ? 294 : 220
-                x: frame.width / 2 - width / 2 + offset * 194 + Math.sign(offset) * 54
-                y: 164 - height / 2
-                radius: Theme.rLg
-                color: hover.hovered && !selected ? Theme.alpha(Theme.accent, 0.08) : root.sw.itemBg(selected)
+                readonly property string app: root.sw.appName(modelData) || modelData.title || ""
+                readonly property string icon: Apps.iconFor(modelData.app_id) || ""
+                // Fade only the outer half slot where the delegate changes windows.
+                readonly property real edgeDistance: Math.min(offset + middle, span - 1 - middle - offset)
+                opacity: Math.max(0, Math.min(1, 1 + 2 * edgeDistance))
+                enabled: opacity > 0
+                width: (184 + 112 * emphasis) * Theme.scale
+                height: (234 + 60 * emphasis) * Theme.scale
+                x: frame.center - width / 2 + offset * frame.stride + Math.max(-1, Math.min(1, offset)) * 56 * Theme.scale
+                y: 164 * Theme.scale - height / 2
+                radius: Theme.cardRadius + emphasis * (Theme.rXxl - Theme.cardRadius)
+                color: hover.hovered && !selected ? Theme.surfaceHighest : root.sw.itemBg(selected)
                 border.width: root.sw.itemBorderW(selected)
                 border.color: root.sw.itemBorder(selected)
-                z: selected ? 1 : 0
-                AppIcon {
-                    x: card.pad
-                    y: 15
-                    implicitSize: card.selected ? 36 : 24
-                    name: Apps.iconFor(card.modelData.app_id)
-                }
-                Label {
-                    x: card.selected ? 60 : 46
-                    y: card.selected ? 17 : 19
-                    width: card.width - x - (card.selected ? 82 : 12)
-                    font.pixelSize: card.selected ? 15 : 12
-                    text: root.sw.appName(card.modelData)
-                }
-                Label {
-                    visible: card.selected
-                    x: 60
-                    y: 37
-                    font.pixelSize: 11
-                    opacity: 0.8
-                    text: card.modelData.xwayland ? "XWayland" : "Wayland"
-                }
-                Rectangle {
-                    visible: card.selected
-                    x: 210
-                    y: 16
-                    width: 58
-                    height: 40
-                    radius: 8
-                    color: Theme.alpha(Theme.text, 0.10)
-                    Label {
-                        anchors.centerIn: parent
-                        font.pixelSize: 11
-                        maximumLineCount: 2
-                        horizontalAlignment: Text.AlignHCenter
-                        text: I18n.tr("Alt + Tab\n↵ Switch")
+                Behavior on color { CAnim {} }
+                Accessible.role: Accessible.Button
+                Accessible.name: app + " " + (modelData.title || "")
+                Accessible.onPressAction: root.sw.pick(windowIndex)
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: card.selected ? Theme.sp4 : Theme.sp3
+                    spacing: Theme.sp2
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.sp2
+                        AppIcon {
+                            visible: shot.ready
+                            implicitSize: card.selected ? Theme.sp6 : Theme.sp5
+                            name: card.icon
+                            fallbackLabel: card.app
+                        }
+                        FText {
+                            Layout.fillWidth: true
+                            text: card.app
+                            font.weight: Font.DemiBold
+                            font.pixelSize: card.selected ? Theme.fsLg : Theme.fsMd
+                            color: card.selected ? Theme.onAccentContainer : Theme.text
+                            elide: Text.ElideRight
+                        }
+                        FText {
+                            visible: card.selected
+                            text: card.modelData.xwayland ? "XWayland" : "Wayland"
+                            font.pixelSize: Theme.fsXs
+                            dim: true
+                        }
+                        FIcon {
+                            visible: card.selected
+                            icon: "check_circle"
+                            fill: 1
+                            color: Theme.accent
+                        }
                     }
-                }
-                Label {
-                    x: card.pad
-                    y: card.selected ? 65 : 159
-                    width: card.width - 2 * x
-                    font.pixelSize: card.selected ? 14 : 12
-                    text: card.modelData.title || root.sw.appName(card.modelData)
-                }
-                Rectangle {
-                    clip: true
-                    x: card.pad
-                    y: card.selected ? 95 : 51
-                    width: card.width - 2 * x
-                    height: card.selected ? 147 : 99
-                    radius: 5
-                    color: Theme.surfaceHigh
-                    WindowPreview {
-                        id: shot
-                        anchors.fill: parent
-                        windowInfo: card.modelData
-                        capturing: root.sw.shown && root.sw.previews
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        radius: card.selected ? Theme.cardRadius : Theme.rXl
+                        color: Theme.surface
+                        WindowPreview {
+                            id: shot
+                            anchors.fill: parent
+                            anchors.margins: Math.ceil(parent.radius / 3)
+                            windowInfo: card.modelData
+                            capturing: root.sw.shown && root.sw.previews
+                        }
+                        AppIcon {
+                            visible: !shot.ready
+                            anchors.centerIn: parent
+                            implicitSize: Math.min(parent.height, (card.selected ? 72 : 48) * Theme.scale)
+                            name: card.icon
+                            fallbackLabel: card.app
+                        }
                     }
-                    AppIcon {
-                        visible: !shot.ready
-                        anchors.centerIn: parent
-                        implicitSize: card.selected ? 64 : 44
-                        name: Apps.iconFor(card.modelData.app_id)
+                    FText {
+                        Layout.fillWidth: true
+                        text: card.modelData.title || card.app
+                        font.pixelSize: card.selected ? Theme.fsMd : Theme.fsSm
+                        color: card.selected ? Theme.onAccentContainer : Theme.text
+                        elide: Text.ElideRight
                     }
-                }
-                Pill {
-                    x: card.pad
-                    y: card.height - 37
-                    width: Math.min(implicitWidth, memory.visible ? memory.x - x - 5 : card.width - 2 * x)
-                    text: (card.selected ? I18n.tr("Active • ") : "") + (card.workspace?.name || I18n.tr("Workspace ") + (card.workspace?.idx ?? "—"))
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.sp1
+                        Badge {
+                            Layout.minimumWidth: 0
+                            Layout.maximumWidth: implicitWidth
+                            Layout.fillWidth: true
+                            text: card.workspace?.name || I18n.tr("Workspace ") + (card.workspace?.idx ?? "—")
+                        }
+                        Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
+                        Badge {
+                            id: memory
+                            visible: card.selected && !!text
+                            symbol: "memory"
+                        }
+                    }
                 }
                 FileView {
-                    id: status
                     path: card.selected && card.modelData.pid > 0 ? "/proc/" + card.modelData.pid + "/status" : ""
                     printErrors: false
                     onPathChanged: memory.text = ""
@@ -165,20 +203,6 @@ Item {
                         memory.text = kb >= 1048576 ? (kb / 1048576).toFixed(1) + " GB" : kb ? Math.round(kb / 1024) + " MB" : "";
                     }
                 }
-                Pill {
-                    id: memory
-                    visible: card.selected && !!text
-                    symbol: "memory"
-                    x: card.width - width - 44
-                    y: card.height - 37
-                }
-                Pill {
-                    visible: card.selected
-                    x: card.width - 39
-                    y: card.height - 37
-                    width: 25
-                    FIcon { anchors.centerIn: parent; icon: "select_window"; size: 13; color: Theme.text }
-                }
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.sw.pick(card.windowIndex) }
             }
@@ -186,17 +210,18 @@ Item {
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 326
-            spacing: 7
+            y: 326 * Theme.scale
+            spacing: Theme.sp2
             Repeater {
                 model: Math.min(root.count, 12)
                 Rectangle {
                     required property int index
                     readonly property bool current: index === Math.min(Switcher.index, 11)
-                    width: current ? 30 : 12
-                    height: 8
-                    radius: 4
+                    width: current ? Theme.sp6 : Theme.sp2
+                    height: Theme.sp2
+                    radius: Theme.buttonRadius(width, height)
                     color: current ? Theme.accent : Theme.alpha(Theme.text, 0.32)
+                    Behavior on width { enabled: Theme.spatialMotion("panels"); Anim { area: "panels"; motionRole: "feedback" } }
                 }
             }
         }

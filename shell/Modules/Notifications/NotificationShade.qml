@@ -80,7 +80,9 @@ Variants {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.margins: Theme.edge
-            x: win.side === "left" ? Theme.edge - (1 - win.p) * (width + Theme.edge * 2) : parent.width - width - Theme.edge + (1 - win.p) * (width + Theme.edge * 2)
+            readonly property real shift: (1 - win.p) * Theme.travel(width + Theme.edge * 2, "notifications")
+            x: win.side === "left" ? Theme.edge - shift : parent.width - width - Theme.edge + shift
+            opacity: win.p
             radius: Theme.rXl
             color: Theme.panelBg
             border.width: 1

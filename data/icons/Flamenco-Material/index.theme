@@ -1,0 +1,47 @@
+[Icon Theme]
+Name=Google Material Design (Flamenco)
+Comment=Material Symbols Rounded for GTK and Qt applications
+Inherits=hicolor
+Directories=scalable/actions,scalable/places,scalable/devices,scalable/status,scalable/apps,scalable/mimetypes
+
+[scalable/actions]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Actions
+
+[scalable/places]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places
+
+[scalable/devices]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Devices
+
+[scalable/status]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Status
+
+[scalable/apps]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Applications
+
+[scalable/mimetypes]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=MimeTypes

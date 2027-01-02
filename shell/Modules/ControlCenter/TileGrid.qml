@@ -31,15 +31,16 @@ Item {
             vpn: { label: I18n.tr("VPN"), icon: "vpn_key", w: 1 },
             disk: { label: I18n.tr("Disk usage"), icon: "storage", w: 1 },
             picker: { label: I18n.tr("Color picker"), icon: "colorize", w: 1 },
+            gameMode: { label: I18n.tr("Game Mode"), icon: "sports_esports", w: 1 },
             caffeine: { label: I18n.tr("Keep awake"), icon: "coffee", w: 1 },
             capture: { label: I18n.tr("Quick capture"), icon: "screenshot_region", w: 1 },
             dnd: { label: I18n.tr("Do not disturb"), icon: "do_not_disturb_on", w: 1 },
             power: { label: I18n.tr("Power profile"), icon: "bolt", w: 1 },
             night: { label: I18n.tr("Night light"), icon: "nightlight", w: 1 },
-            dark: { label: I18n.tr("Dark mode"), icon: "contrast", w: 1 },
+            dark: { label: I18n.tr("Dark mode"), icon: Theme.dark ? "dark_mode" : "light_mode", w: 1 },
             record: { label: I18n.tr("Screen recording"), icon: "screen_record", w: 1 },
             widgets: { label: I18n.tr("Desktop widgets"), icon: "widgets", w: 1 },
-            mixer: { label: I18n.tr("App mixer"), icon: "tune", w: 1 },
+            mixer: { label: I18n.tr("App mixer"), icon: "graphic_eq", w: 1 },
             wellbeing: { label: I18n.tr("Screen time"), icon: "hourglass_bottom", w: 1 },
             airplane: { label: I18n.tr("Airplane mode"), icon: "airplanemode_active", w: 1 },
             text: { label: I18n.tr("Copy text"), icon: "text_select_start", w: 1 }
@@ -89,14 +90,18 @@ Item {
     // ── layout: two columns, a full-width tile starts a row of its own ──
     property bool compact: false
     readonly property int gap: Math.round((compact ? Theme.sp2 : Theme.sp3) * (qs.panelSpacing ?? 1))
-    readonly property int tileH: Math.round((compact ? 64 : 72) * Theme.scale)
+    readonly property int tileH: Math.max(Math.round((compact ? 56 : 68) * Theme.scale),
+                                           Theme.fsMd + Theme.fsSm + Theme.sp5)
     readonly property int columns: width < 360 * Theme.scale ? 1 : 2
     readonly property real colW: Math.max(0, (width - gap * (columns - 1)) / columns)
     readonly property var slots: {
         const out = [];
         let row = 0, col = 0;
-        for (const t of shown) {
-            const span = Math.min(t.w, columns);
+        for (let i = 0; i < shown.length; ++i) {
+            const t = shown[i];
+            // Fill the last default row on desktops without airplane mode.
+            const last = i === shown.length - 1;
+            const span = last && !col && !editing && !saved.length ? columns : Math.min(t.w, columns);
             if (col + span > columns) {
                 row++;
                 col = 0;
@@ -156,7 +161,7 @@ Item {
                 anchors.fill: parent
                 sourceComponent: ({
                         profile: profileC, actions: actionsC, volume: volumeC, brightness: brightnessC, miclevel: micLevelC, wifi: wifiC,
-                        bluetooth: btC, output: outputC, input: inputC, vpn: vpnC, disk: diskC, picker: pickerC, caffeine: caffeineC,
+                        bluetooth: btC, output: outputC, input: inputC, vpn: vpnC, disk: diskC, picker: pickerC, caffeine: caffeineC, gameMode: gameModeC,
                         capture: captureC, dnd: dndC, power: powerC, night: nightC, dark: darkC, record: recordC, widgets: widgetsC,
                         mixer: mixerC, wellbeing: wellbeingC, airplane: airplaneC, text: textC
                     })[cell.modelData.id] ?? null
@@ -273,9 +278,9 @@ Item {
         property bool hasDetail: false
         signal clicked
         signal detail
-        radius: on ? Theme.rXl : Math.min(height / 2, Theme.rXxl + Theme.rXl)
+        radius: on ? Theme.cardRadius : Theme.buttonRadius(width, height)
         Behavior on radius { Anim { area: "control"; motionRole: "feedback" } }
-        color: on ? Theme.accentContainer : Theme.surfaceHigh
+        color: on ? Theme.accentContainer : Theme.controlSurface
         border.width: Theme.a.highContrast ? 1 : 0
         border.color: on ? Theme.onAccentContainer : Theme.border
         Behavior on border.color { CAnim { area: "control" } }
@@ -339,14 +344,14 @@ Item {
         id: profileC
         Rectangle {
             radius: Theme.rXxl
-            color: Theme.surfaceHigh
+            color: Theme.controlSurface
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.sp3
                 anchors.rightMargin: Theme.sp3
                 spacing: 10
                 Avatar {
-                    size: Math.round(36 * Theme.scale)
+                    size: Theme.controlHeight
                     path: Settings.data.general.avatar ? Paths.expand(Settings.data.general.avatar) : (Users.self?.avatar ?? "")
                     name: Users.fullName
                 }
@@ -364,21 +369,21 @@ Item {
         id: actionsC
         Rectangle {
             radius: Theme.rXxl
-            color: Theme.surfaceHigh
+            color: Theme.controlSurface
             RowLayout {
                 anchors.centerIn: parent
-                spacing: 6
-                FIconButton { icon: "settings"; size: Math.round(34 * Theme.scale); flat: false; onClicked: Panels.openSettings("") }
+                spacing: Theme.sp2
+                FIconButton { icon: "settings"; size: Theme.controlHeight; flat: false; onClicked: Panels.openSettings("") }
                 FIconButton {
                     icon: "lock"
-                    size: Math.round(34 * Theme.scale)
+                    size: Theme.controlHeight
                     flat: false
                     onClicked: {
                         Panels.close();
                         Quickshell.execDetached([Paths.bin, "lock"]);
                     }
                 }
-                FIconButton { icon: "power_settings_new"; size: Math.round(34 * Theme.scale); flat: false; iconColor: Theme.error; onClicked: Panels.open("power", Panels.screen) }
+                FIconButton { icon: "power_settings_new"; size: Theme.controlHeight; flat: false; iconColor: Theme.error; onClicked: Panels.open("power", Panels.screen) }
             }
         }
     }
@@ -526,6 +531,17 @@ Item {
         }
     }
     Component {
+        id: gameModeC
+        Pill {
+            host: root
+            icon: "sports_esports"
+            title: I18n.tr("Game Mode")
+            subtitle: GameMode.status
+            on: GameMode.active
+            onClicked: GameMode.toggle()
+        }
+    }
+    Component {
         id: caffeineC
         Pill {
             host: root
@@ -616,7 +632,7 @@ Item {
         id: darkC
         Pill {
             host: root
-            icon: "contrast"
+            icon: Theme.dark ? "dark_mode" : "light_mode"
             title: I18n.tr("Dark mode")
             subtitle: Theme.dark ? I18n.tr("On") : I18n.tr("Off")
             on: Theme.dark
@@ -655,7 +671,7 @@ Item {
         id: mixerC
         Pill {
             host: root
-            icon: "tune"
+            icon: "graphic_eq"
             title: I18n.tr("App mixer")
             subtitle: Audio.streamGroups.length ? Audio.streamGroups.length + I18n.tr(" playing") : I18n.tr("Nothing playing")
             on: Audio.streamGroups.length > 0

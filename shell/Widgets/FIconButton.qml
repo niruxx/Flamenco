@@ -37,7 +37,8 @@ Rectangle {
 
     implicitWidth: size
     implicitHeight: size
-    radius: Theme.buttonRadius(width, height)
+    radius: sl.pressed && Theme.spatialMotion() ? Math.min(Theme.rXl, height / 3) : Theme.buttonRadius(width, height)
+    Behavior on radius { enabled: Theme.spatialMotion(); Anim { motionRole: "feedback" } }
     color: active ? activeColor : flat ? "transparent" : Theme.controlSurface
     opacity: disabled ? 0.4 : 1
     scale: sl.pressed && Theme.spatialMotion() ? 0.96 : sl.containsMouse && Theme.hoverZoom && enabled ? 1.06 : 1

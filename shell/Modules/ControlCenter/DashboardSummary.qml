@@ -58,8 +58,8 @@ ColumnLayout {
         }
         FText {
             text: Time.shortTime
-            font.pixelSize: Theme.fsXxl
-            font.weight: Font.Bold
+            font.pixelSize: Theme.fsXl
+            font.weight: Font.DemiBold
         }
     }
 

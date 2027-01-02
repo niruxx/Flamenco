@@ -32,7 +32,7 @@ Rectangle {
         preferredHighlightBegin: root.rowHeight
         preferredHighlightEnd: root.rowHeight * 2
         highlightRangeMode: ListView.StrictlyEnforceRange
-        highlightMoveDuration: Theme.spatialMotion() ? 260 : 0
+        highlightMoveDuration: Theme.spatialMotion("control") ? Theme.motionDuration("move", "control") : 0
         highlightMoveVelocity: -1
         interactive: false
         delegate: FText {

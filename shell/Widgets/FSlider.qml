@@ -105,7 +105,7 @@ Item {
         x: leading.visible ? leading.width + Theme.sp1 : 0
         width: Math.max(0, root.width - x - (readout.visible ? readout.width + Theme.sp2 : 0))
         anchors.verticalCenter: parent.verticalCenter
-        height: Math.round(6 * Theme.scale)
+        height: Math.round(10 * Theme.scale)
         radius: height / 2
         color: Theme.surfaceHighest
         opacity: root.muted ? 0.55 : 1
@@ -123,14 +123,14 @@ Item {
         Rectangle {
             id: thumb
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(track.width, Math.round(14 * Theme.scale))
-            height: Math.round(16 * Theme.scale)
+            width: Math.min(track.width, Math.round(8 * Theme.scale))
+            height: Math.min(root.height, Math.round(26 * Theme.scale))
             x: (track.width - width) * root.shown
             radius: Math.min(Theme.rSm, width / 2)
             color: root.endAccent
             border.color: Theme.surfaceHigh
             border.width: 1
-            scale: sliderMouse.pressed && Theme.spatialMotion() ? 1.19 : sliderMouse.containsMouse && Theme.hoverZoom ? 1.1 : 1
+            scale: sliderMouse.pressed && Theme.spatialMotion() ? 1.08 : sliderMouse.containsMouse && Theme.hoverZoom ? 1.1 : 1
             Behavior on scale { PressAnim { down: sliderMouse.pressed } }
         }
     }

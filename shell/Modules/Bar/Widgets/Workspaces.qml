@@ -22,11 +22,11 @@ Rectangle {
     readonly property bool apps: style === "apps" && !Theme.barVertical
 
     // geometry, all derived from the bar height
-    readonly property int capsuleH: Theme.barItem - 2
-    readonly property int dot: numbers ? capsuleH - 10 : style === "dots" ? Math.round(capsuleH * 0.26) : Math.round(capsuleH * 0.34)
+    readonly property int capsuleH: Theme.barItem
+    readonly property int dot: numbers ? Math.max(1, capsuleH - 6) : style === "dots" ? Math.round(capsuleH * 0.26) : Math.round(capsuleH * 0.34)
     readonly property int activeW: numbers ? dot : style === "dots" ? dot * 2.2 : dot * 2.8
     readonly property int gap: numbers ? 2 : 4
-    readonly property int tileR: Math.min(Theme.rXs, Math.floor(dot / 2))
+    readonly property int tileR: Math.min(Theme.rMd, Math.floor(dot / 2))
     readonly property int pad: numbers ? Math.max(3, Math.ceil(endInset(capsuleH, dot, tileR)) + 1) : 8
 
     // how far from the capsule's end a square (side s, corner radius r) has to sit
@@ -49,28 +49,29 @@ Rectangle {
     readonly property real countSize: showCount ? (vertical ? count.implicitHeight : count.implicitWidth) + gap + 2 : 0
     implicitWidth: apps ? appsRow.implicitWidth + 8 : vertical ? capsuleH : row.implicitWidth + pad * 2 + countSize
     implicitHeight: vertical ? row.implicitHeight + pad * 2 + countSize : capsuleH
-    radius: Theme.rLg
-    color: apps ? "transparent" : Theme.alpha(Theme.text, 0.06)
+    radius: Theme.buttonRadius(width, height)
+    color: apps ? "transparent" : Theme.surfaceHigh
     property bool barVisible: list.length > 0
 
-    Behavior on implicitWidth { enabled: !root.vertical; Anim { duration: Theme.durA("workspaces", 450); easing.bezierCurve: Theme.curves.emphasizedDecel } }
-    Behavior on implicitHeight { enabled: root.vertical; Anim { duration: Theme.durA("workspaces", 450); easing.bezierCurve: Theme.curves.emphasizedDecel } }
+    Behavior on implicitWidth { enabled: !root.vertical && !root.apps && Theme.spatialMotion("workspaces"); Anim { area: "workspaces"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
+    Behavior on implicitHeight { enabled: root.vertical && Theme.spatialMotion("workspaces"); Anim { area: "workspaces"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
 
-    // the gliding highlight
+    // Animate toward the final slot. Following the delegates' animated
+    // dimensions here would restart the highlight on every layout pass.
     Rectangle {
-        visible: target !== null && !root.apps
-        readonly property Item target: rep.count > 0 && root.activeIndex >= 0 ? rep.itemAt(root.activeIndex) : null
-        x: root.vertical ? (parent.width - width) / 2 : row.x + (target?.x ?? 0)
-        y: root.vertical ? row.y + (target?.y ?? 0) : (parent.height - height) / 2
-        width: root.vertical ? root.dot : target?.width ?? 0
-        height: root.vertical ? target?.height ?? 0 : root.dot
+        visible: root.activeIndex >= 0 && !root.apps
+        property real position: Math.max(0, root.activeIndex) * (root.dot + root.gap)
+        x: root.vertical ? (parent.width - width) / 2 : row.x + position
+        y: root.vertical ? row.y + position : (parent.height - height) / 2
+        width: root.vertical ? root.dot : root.activeW
+        height: root.vertical ? root.activeW : root.dot
         radius: root.numbers ? root.tileR : height / 2
         color: Theme.accent
 
-        Behavior on x { Anim { duration: Theme.durA("workspaces", 450); easing.bezierCurve: Theme.curves.spring } }
-        Behavior on width { Anim { duration: Theme.durA("workspaces", 450); easing.bezierCurve: Theme.curves.spring } }
-        Behavior on y { Anim { duration: Theme.durA("workspaces", 450); easing.bezierCurve: Theme.curves.spring } }
-        Behavior on height { Anim { duration: Theme.durA("workspaces", 450); easing.bezierCurve: Theme.curves.spring } }
+        Behavior on position {
+            enabled: visible && Theme.spatialMotion("workspaces")
+            Anim { area: "workspaces"; easing.bezierCurve: Theme.curves.emphasizedDecel }
+        }
     }
 
     Grid {
@@ -82,7 +83,6 @@ Rectangle {
         spacing: root.gap
 
         Repeater {
-            id: rep
             // index-keyed so delegates survive niri state updates and can animate
             model: root.list.length
 
@@ -97,8 +97,8 @@ Rectangle {
                 width: root.vertical ? root.capsuleH : main
                 height: root.vertical ? main : root.capsuleH
 
-                Behavior on width { enabled: !root.vertical; Anim { duration: Theme.durA("workspaces", 450); easing.bezierCurve: Theme.curves.spring } }
-                Behavior on height { enabled: root.vertical; Anim { duration: Theme.durA("workspaces", 450); easing.bezierCurve: Theme.curves.spring } }
+                Behavior on width { enabled: !root.vertical && Theme.spatialMotion("workspaces"); Anim { area: "workspaces"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
+                Behavior on height { enabled: root.vertical && Theme.spatialMotion("workspaces"); Anim { area: "workspaces"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
 
                 Rectangle {
                     anchors.centerIn: parent
@@ -109,7 +109,7 @@ Rectangle {
                     scale: hover.hovered && !ws.active && !root.numbers && Theme.hoverZoom && Theme.spatialMotion("workspaces") ? 1.25 : 1
                     color: ws.active ? "transparent" : root.numbers ? (hover.hovered ? Theme.alpha(Theme.text, 0.2) : ws.occupied ? Theme.alpha(Theme.text, 0.12) : "transparent") : ws.occupied ? Theme.alpha(Theme.text, 0.55) : Theme.alpha(Theme.text, 0.2)
 
-                    Behavior on color { CAnim {} }
+                    Behavior on color { CAnim { area: "workspaces" } }
                     Behavior on scale { Anim { area: "workspaces"; motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }
                 }
 
@@ -117,8 +117,12 @@ Rectangle {
                     anchors.centerIn: parent
                     visible: root.numbers
                     text: root.tileLabel(ws.info)
-                    font.pixelSize: Theme.fsXs
-                    font.weight: Font.Bold
+                    width: root.dot
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: Math.min(Theme.fsSm, Math.max(8, root.dot - 4))
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 8
+                    font.weight: Font.DemiBold
                     color: ws.active ? Theme.onAccent : ws.occupied ? Theme.text : Theme.textDim
                 }
 
@@ -170,8 +174,8 @@ Rectangle {
                 border.color: Theme.alpha(Theme.accent2, 0.5)
                 scale: hoverA.hovered && Theme.hoverZoom && Theme.spatialMotion("workspaces") && !active ? 1.06 : 1
 
-                Behavior on width { Anim { duration: Theme.durA("workspaces", 450); easing.bezierCurve: Theme.curves.spring } }
-                Behavior on color { CAnim {} }
+                Behavior on width { enabled: Theme.spatialMotion("workspaces"); Anim { area: "workspaces"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
+                Behavior on color { CAnim { area: "workspaces" } }
                 Behavior on scale { Anim { area: "workspaces"; motionRole: "feedback"; easing.bezierCurve: Theme.curves.springFast } }
 
                 Row {

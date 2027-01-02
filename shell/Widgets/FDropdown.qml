@@ -42,7 +42,7 @@ Rectangle {
 
     implicitWidth: 280
     implicitHeight: Theme.fieldHeight
-    radius: Theme.rMd
+    radius: Theme.rXl
     color: Theme.surfaceHigh
     border.width: popup.opened ? 2 : 1
     border.color: popup.opened ? Theme.accent : Theme.border
@@ -121,7 +121,7 @@ Rectangle {
         }
 
         background: Rectangle {
-            radius: Theme.rMd
+            radius: Theme.cardRadius
             color: Theme.surfaceHigh
             border.width: 1
             border.color: Theme.border
@@ -187,7 +187,7 @@ Rectangle {
                     readonly property bool sel: modelData.value === root.current
                     width: list.width
                     height: Theme.controlHeight
-                    radius: Theme.rSm
+                    radius: Theme.rLg
                     color: sel || (list.activeFocus && list.currentIndex === index) ? Theme.accentContainer : "transparent"
 
                     FocusRing { visible: list.activeFocus && list.currentIndex === opt.index }

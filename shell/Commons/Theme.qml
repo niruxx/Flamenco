@@ -126,7 +126,7 @@ Singleton {
     // Material 3 surface roles. Surface finishes are flat throughout the shell.
     readonly property color surfaceStroke: a.highContrast ? border : alpha(border, 0.7)
     readonly property color cardSurface: surfaceHigh
-    readonly property color controlSurface: surfaceHigh
+    readonly property color controlSurface: dark ? surfaceHigh : mix(surfaceHigh, text, 0.045)
 
     // ── transparency (Appearance → Transparency) ──
     // each part's opacity (-1: the panels'), all scaled by the whole-UI slider
@@ -178,12 +178,15 @@ Singleton {
     readonly property int rLg: Math.round(8 * round * scale)
     readonly property int rXl: Math.round(12 * round * scale)
 
-    // Keep short controls rectangular even at maximum roundness.
+    readonly property int rXxl: Math.round(24 * round * scale)
+    readonly property int cardRadius: Math.round(16 * round * scale)
+    readonly property int panelRadius: Math.round(28 * round * scale)
+
+    // Fully round small actions at normal roundness, including vertical bar chips.
     function buttonRadius(w, h) {
-        return Math.min(rMd, Math.max(0, Math.min(w, h)) * 0.22);
+        return Math.max(0, Math.min(w, h)) * 0.5 * Math.min(1, round);
     }
 
-    readonly property int rXxl: Math.round(24 * round * scale)
     readonly property int searchHeight: Math.max(Math.round(56 * scale), fsMd + sp5)
     readonly property int controlHeight: Math.round(40 * scale)
     readonly property int fieldHeight: Math.round(44 * scale)
@@ -308,7 +311,7 @@ Singleton {
         const m = areaSpeed(area);
         return m <= 0 ? 0 : Math.round(dur(ms) / m);
     }
-    readonly property var motionDefaults: ({ feedback: 120, color: 180, fade: 150, shape: 200, move: 240, enter: 320, exit: 180, palette: 650 })
+    readonly property var motionDefaults: ({ feedback: 120, color: 170, fade: 160, shape: 210, move: 260, enter: 320, exit: 210, palette: 650 })
     readonly property var motionTiming: {
         const out = Object.assign({}, motionDefaults);
         for (const key in motionDefaults) {
@@ -322,6 +325,9 @@ Singleton {
     readonly property bool ambientMotion: a.ambientMotion !== false && spatialMotion()
     function travel(distance, area = "") {
         return spatialMotion(area) ? distance * Math.max(0, Math.min(2, a.effectDistance ?? 1)) : 0;
+    }
+    function revealScale(progress, amount, area = "panels") {
+        return 1 - (1 - progress) * travel(amount, area);
     }
     readonly property bool pageSlide: a.pageEffect !== "fade" && a.pageEffect !== "none" && spatialMotion("panels")
     function pageDuration(area = "panels") {
@@ -345,13 +351,13 @@ Singleton {
     // springs' overshoot, smooth and minimal drop it, snappy uses quick decelerations.
     readonly property QtObject curves: QtObject {
         readonly property string m: root.motion
-        readonly property list<real> standard: m === "snappy" ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.2, 1, 1, 1]
+        readonly property list<real> standard: m === "snappy" ? [0.2, 0, 0, 1, 1, 1] : [0.25, 0.05, 0.25, 1, 1, 1]
         readonly property list<real> standardAccel: [0.3, 0, 1, 1, 1, 1]
         readonly property list<real> standardDecel: [0.2, 0.1, 0.25, 1, 1, 1]
         readonly property list<real> emphasized: m === "snappy" || m === "minimal" ? [0.2, 0, 0, 1, 1, 1] : [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
-        readonly property list<real> emphasizedAccel: m === "snappy" ? [0.3, 0, 0.8, 0.15, 1, 1] : [0.36, 0, 0.62, 1, 1, 1]
-        readonly property list<real> emphasizedDecel: m === "snappy" ? [0.12, 0.45, 0.18, 1, 1, 1] : [0.24, 0.08, 0.24, 1, 1, 1]
-        readonly property list<real> spring: m === "expressive" ? [0.3, 0.12, 0.22, 1 + 0.18 * root.springStrength, 1, 1] : m === "snappy" ? [0.1, 0.6, 0.2, 1, 1, 1] : emphasizedDecel
-        readonly property list<real> springFast: m === "expressive" ? [0.24, 0.2, 0.2, 1 + 0.28 * root.springStrength, 1, 1] : m === "snappy" ? [0.1, 0.6, 0.2, 1, 1, 1] : emphasizedDecel
+        readonly property list<real> emphasizedAccel: m === "snappy" ? [0.3, 0, 0.8, 0.15, 1, 1] : [0.32, 0, 0.58, 0.92, 1, 1]
+        readonly property list<real> emphasizedDecel: m === "snappy" ? [0.12, 0.45, 0.18, 1, 1, 1] : [0.2, 0.2, 0.22, 1, 1, 1]
+        readonly property list<real> spring: m === "expressive" ? [0.24, 0.16, 0.26, 1 + 0.16 * root.springStrength, 1, 1] : m === "snappy" ? [0.1, 0.6, 0.2, 1, 1, 1] : emphasizedDecel
+        readonly property list<real> springFast: m === "expressive" ? [0.2, 0.26, 0.24, 1 + 0.22 * root.springStrength, 1, 1] : m === "snappy" ? [0.1, 0.6, 0.2, 1, 1, 1] : emphasizedDecel
     }
 }

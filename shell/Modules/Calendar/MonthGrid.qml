@@ -21,9 +21,9 @@ ColumnLayout {
     }
 
     function go(d) {
-        slideDir = d;
+        slideDir = Math.sign(d);
         monthOffset += d;
-        gridAnim.restart();
+        gridAnim.play();
     }
 
     spacing: Theme.sp3
@@ -58,12 +58,11 @@ ColumnLayout {
         rowSpacing: Math.round(Theme.sp1 * root.spacingScale)
         columnSpacing: Math.round(Theme.sp1 * root.spacingScale)
 
-        ParallelAnimation {
-            id: gridAnim
-            NumberAnimation { target: grid; property: "opacity"; from: 0; to: 1; duration: Theme.pageDuration("calendar") }
-            NumberAnimation { target: gridShift; property: "x"; from: Theme.pageSlide ? Theme.travel(root.slideDir * 24, "calendar") : 0; to: 0; duration: Theme.pageDuration("calendar"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curves.emphasizedDecel }
+        PageEntrance { id: gridAnim; area: "calendar" }
+        opacity: gridAnim.contentOpacity
+        transform: Translate {
+            x: gridAnim.remaining * Theme.travel(root.slideDir * 20, "calendar")
         }
-        transform: Translate { id: gridShift }
 
         Repeater {
             model: Time.weekdays("")
@@ -93,7 +92,7 @@ ColumnLayout {
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.cellHeight
-                radius: picked ? Theme.rXl : Math.min(width, height) / 2
+                radius: picked ? Theme.cardRadius : Theme.buttonRadius(width, height)
                 color: picked ? Theme.accent : hover.hovered ? Theme.surfaceHighest : "transparent"
                 border.width: today && !picked ? 2 : 0
                 border.color: Theme.accent

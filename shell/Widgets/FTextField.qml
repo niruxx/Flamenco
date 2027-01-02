@@ -20,7 +20,7 @@ Rectangle {
 
     implicitHeight: Theme.fieldHeight
     implicitWidth: 240
-    radius: Theme.rMd
+    radius: Theme.rXl
     color: Theme.surfaceHigh
     border.width: input.activeFocus ? 2 : 1
     border.color: input.activeFocus ? Theme.accent : Theme.border
@@ -75,7 +75,7 @@ Rectangle {
                 dim: true
                 elide: Text.ElideRight
                 visible: input.text === ""
-                opacity: input.activeFocus ? 0.6 : 1
+                opacity: input.activeFocus && !Theme.a.highContrast ? 0.85 : 1
             }
         }
     }

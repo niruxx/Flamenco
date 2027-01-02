@@ -25,15 +25,16 @@ Rectangle {
     property string icon
     property string variant: "filled"
     property bool disabled: false
-    readonly property color tonalFill: Theme.charcoal ? Theme.surfaceHighest : Theme.accentContainer
-    readonly property color tonalText: Theme.charcoal ? Theme.text : Theme.onAccentContainer
+    readonly property color tonalFill: Theme.accentContainer
+    readonly property color tonalText: Theme.onAccentContainer
     readonly property color fg: variant === "filled" ? Theme.onAccent : variant === "tonal" ? tonalText : Theme.accent
 
     signal clicked
 
     implicitHeight: Theme.controlHeight
     implicitWidth: row.implicitWidth + Theme.sp5 * 2
-    radius: Theme.buttonRadius(width, height)
+    radius: sl.pressed && Theme.spatialMotion() ? Math.min(Theme.rXl, height / 3) : Theme.buttonRadius(width, height)
+    Behavior on radius { enabled: Theme.spatialMotion(); Anim { motionRole: "feedback" } }
     scale: sl.pressed && Theme.spatialMotion() ? 0.98 : sl.containsMouse && Theme.hoverZoom && enabled ? 1.015 : 1
     color: variant === "filled" ? Theme.accent : variant === "tonal" ? tonalFill : "transparent"
     border.width: variant === "outlined" ? 1 : 0

@@ -9,7 +9,7 @@ Rectangle {
     id: root
     signal openPlayer()
     implicitHeight: Math.round(60 * Theme.scale)
-    radius: Theme.rXl
+    radius: Theme.rXxl
     color: Theme.alpha(Theme.accent, 0.12)
 
     RowLayout {
@@ -21,7 +21,7 @@ Rectangle {
             clip: true
             Layout.preferredWidth: parent.height
             Layout.preferredHeight: parent.height
-            radius: Theme.rMd
+            radius: Theme.cardRadius
             color: Theme.accentContainer
             Image {
                 id: art

@@ -54,7 +54,7 @@ Item {
 
         width: parent.width
         height: content.height + root.pad * 2
-        radius: Theme.rXl
+        radius: root.popup ? Theme.rXxl : Theme.cardRadius
         // in the center: soft cards like the dashboard's; urgent ones tinted
         color: root.popup ? Theme.popupBg : root.critical ? Theme.alpha(Theme.error, 0.1) : Theme.alpha(Theme.text, 0.05)
         border.width: root.critical ? 2 : 1

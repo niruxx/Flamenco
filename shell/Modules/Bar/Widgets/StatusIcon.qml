@@ -15,6 +15,6 @@ FIconButton {
     property string panel: ""
     size: Theme.barItem
     iconSize: Theme.barIcon
-    active: panel ? Panels.current === panel : Panels.current === "control" && Panels.controlDetail === detail && detail !== ""
+    active: Panels.screen === screenName && (panel ? Panels.current === panel : Panels.current === "control" && Panels.controlDetail === detail && detail !== "")
     onClicked: panel ? Panels.toggle(panel, screenName, root) : Panels.openControl(detail, screenName, root)
 }

@@ -16,7 +16,7 @@ Rectangle {
 
     implicitHeight: Theme.controlHeight
     radius: Theme.rMd
-    color: Theme.surfaceHigh
+    color: Theme.controlSurface
 
     FSlider {
         id: slider

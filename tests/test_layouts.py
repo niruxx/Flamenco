@@ -60,8 +60,28 @@ ShellRoot {
                 }}))
                 self.assertEqual(self.launch()["appearance"]["accentOverride"], expected)
 
+    def test_material_upgrade_keeps_custom_packs_and_later_choices(self):
+        self.settings.parent.mkdir(parents=True, exist_ok=True)
+        for version, scheme, theme, ui, expected in [
+            (35, "flamenco", "Adwaita", "apps", ("Flamenco-Material", "flamenco")),
+            (35, "flamenco", "Adwaita", "Breeze", ("Flamenco-Material", "Breeze")),
+            (35, "flamenco", "Papirus", "apps", ("Papirus", "apps")),
+            (35, "flamenco", "", "apps", ("", "apps")),
+            (35, "gnome", "Adwaita", "apps", ("Adwaita", "apps")),
+            (36, "flamenco", "Adwaita", "apps", ("Adwaita", "apps")),
+        ]:
+            with self.subTest(version=version, scheme=scheme, theme=theme, ui=ui):
+                self.settings.write_text(json.dumps({
+                    "configVersion": version, "apps": {"scheme": scheme, "iconTheme": theme},
+                    "appearance": {"uiIcons": ui},
+                }))
+                settings = self.launch()
+                self.assertEqual((settings["apps"]["iconTheme"], settings["appearance"]["uiIcons"]), expected)
+
     def test_first_login_uses_flamenco_2(self):
         settings = self.launch()
+        self.assertEqual(settings["apps"]["iconTheme"], "Flamenco-Material")
+        self.assertEqual(settings["appearance"]["uiIcons"], "flamenco")
         self.assertFalse(settings["general"]["use24h"])
         self.assertTrue(settings["appearance"]["screenFrame"])
         self.assertEqual(settings["bar"]["style"], "attached")

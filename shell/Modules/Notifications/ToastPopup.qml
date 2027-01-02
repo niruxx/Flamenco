@@ -52,7 +52,7 @@ Variants {
             border.width: 1
             border.color: Theme.alpha(Theme.border, 0.6)
             opacity: fade.v
-            scale: Theme.spatialMotion("notifications") ? 0.96 + 0.04 * fade.v : 1
+            scale: Theme.revealScale(fade.v, 0.04, "notifications")
             Behavior on width { Anim { area: "notifications"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
 
             RowLayout {

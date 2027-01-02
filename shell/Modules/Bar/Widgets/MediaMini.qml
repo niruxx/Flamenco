@@ -24,7 +24,7 @@ BarChip {
     Accessible.name: I18n.tr("Live activities") + (Activities.count ? " · " + Activities.title + " " + Activities.time : " · " + I18n.tr("Calendar"))
     Accessible.onPressAction: clicked()
     padding: 4
-    radius: Theme.rLg
+    radius: Theme.buttonRadius(width, height)
     interactiveContent: true
     // notches have the player drop out of this one; the activity panel opens from the side
     readonly property string opens: Theme.barNotch && Media.active && !showActivity ? "media" : "activities"

@@ -1,12 +1,46 @@
 """Display options without modifying the running compositor."""
 from pathlib import Path
 import runpy
+import subprocess
 import unittest
+from unittest.mock import patch
 
 cli = runpy.run_path(str(Path(__file__).resolve().parents[1] / "bin/flamenco"))
 
 
 class DisplayOptionsTests(unittest.TestCase):
+    def test_xwayland_skips_redundant_or_unverifiable_changes(self):
+        primary = "DP-2 connected 2560x1440+0+0\nHDMI-A-1 connected primary 1920x1080+0+0\n"
+        for query, expected in (
+            (subprocess.CompletedProcess([], 0, primary), "matched"),
+            (subprocess.CompletedProcess([], 0, "HDMI-A-10 connected primary\nHDMI-A-1 disconnected\n"), "unavailable"),
+            (subprocess.CompletedProcess([], 1, primary), "unavailable"),
+            (FileNotFoundError(), "unavailable"),
+            (subprocess.TimeoutExpired("xrandr", 3), "unavailable"),
+        ):
+            with self.subTest(query=query), patch("subprocess.run", side_effect=[query]) as run:
+                self.assertEqual(cli["sync_xwayland_primary"]("HDMI-A-1"), expected)
+                self.assertEqual(run.call_args.args[0], ["xrandr", "--query"])
+
+    def test_xwayland_verifies_primary_independently_of_setter_status(self):
+        other = "DP-2 connected primary 2560x1440+0+0\nHDMI-A-1 connected 1920x1080+0+0\n"
+        desired = "HDMI-A-1 connected primary 1920x1080+0+0\n"
+        for code, after, expected in ((1, desired, "matched"), (0, other, "mismatch"),
+                                      (1, other, "mismatch"), (1, "", "unavailable")):
+            responses = [subprocess.CompletedProcess([], 0, other), subprocess.CompletedProcess([], code),
+                         subprocess.CompletedProcess([], 0, after)]
+            with self.subTest(code=code, after=after), patch("time.sleep"), \
+                    patch("subprocess.run", side_effect=responses) as run:
+                self.assertEqual(cli["sync_xwayland_primary"]("HDMI-A-1"), expected)
+                self.assertEqual([c.args[0] for c in run.call_args_list], [
+                    ["xrandr", "--query"], ["xrandr", "--output", "HDMI-A-1", "--primary"], ["xrandr", "--query"]])
+
+    def test_xwayland_refresh_only_reads(self):
+        query = subprocess.CompletedProcess([], 0, "HDMI-A-1 connected 1920x1080+0+0\n")
+        with patch("subprocess.run", side_effect=[query]) as run:
+            self.assertEqual(cli["sync_xwayland_primary"]("HDMI-A-1", check_only=True), "mismatch")
+            self.assertEqual(run.call_args.args[0], ["xrandr", "--query"])
+
     def test_primary_preserves_layout_and_comments(self):
         original = ('output "A" { focus-at-startup; scale 1.5; }\n'
                     'output "B" {\n    // focus-at-startup\n    position x=100 y=0\n}\n')

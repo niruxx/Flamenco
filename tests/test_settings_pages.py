@@ -222,11 +222,12 @@ ShellRoot {
                 console.log("RESTORED", win.excluded.length, win.sections[0].key, win.sections[0].ids[0]);
                 d.bar.position = "left";
                 d.apps.iconTheme = "demo";
+                d.appearance.uiIcons = "demo";
                 d.appearance.palette = "nord";
                 Settings.resetArea("layout");
                 console.log("LAYOUT", d.bar.position, d.apps.iconTheme, d.appearance.palette);
                 Settings.resetArea("icons");
-                console.log("ICONS", d.apps.iconTheme, d.appearance.palette);
+                console.log("ICONS", d.apps.iconTheme, d.appearance.uiIcons, d.appearance.palette);
                 Settings.resetArea("colors");
                 console.log("COLORS", d.appearance.palette, d.security.allowThemeScripts);
                 break;
@@ -268,7 +269,7 @@ ShellRoot {
                            "ORDER personalization bluetooth", "CANCELED connections network",
                            "EDITING true 0", "SAVED_ACTIONS false false",
                            "REOPEN bluetooth personalization bluetooth", "RESTORED 0 connections network", "LAYOUT top demo nord",
-                           "ICONS Adwaita nord", "COLORS noir true", "RESET_TAB true false",
+                           "ICONS Flamenco-Material flamenco nord", "COLORS noir true", "RESET_TAB true false",
                            "RESET_PROMPT reset true true", "RESET_CANCEL left"):
                 self.assertIn(marker, result.stdout)
             saved = json.loads((root / "config/flamenco/settings.json").read_text())

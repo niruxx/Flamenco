@@ -33,5 +33,71 @@ class OverheadTests(unittest.TestCase):
         self.assertIn(f'Quickshell.env("MALLOC_CONF") === "{cli}"', (SHELL / "Commons/Paths.qml").read_text())
 
 
+class SettingsIndexTests(unittest.TestCase):
+    def test_nested_and_computed_settings(self):
+        import runpy
+        cli = runpy.run_path(str(ROOT / "bin/flamenco"))
+        source = '''
+        Group {
+            // SettingRow { title: "Ignored" }
+            SettingRow {
+                subtitle: "Braces } {"
+                title: I18n.tr("First")
+                Button { title: "Child" }
+            }
+            SettingRow { title: "Computed " + value }
+            title: "Parent"
+        }
+        '''
+        rows = list(cli["qml_settings"](source, cli["qml_mask"](source)))
+        self.assertEqual(rows, [
+            dict(kind="row", title="First", subtitle="Braces } {", group="Parent"),
+            dict(kind="group", title="Parent", subtitle="", group=""),
+        ])
+
+    def test_index_is_shared(self):
+        import os
+        import shutil
+        import subprocess
+        import tempfile
+        qs = shutil.which("qs") or shutil.which("quickshell")
+        if not qs:
+            self.skipTest("requires Quickshell")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(SHELL / "Commons", root / "Commons")
+            (root / "Services").mkdir()
+            shutil.copy(SHELL / "Services/SettingsIndex.qml", root / "Services")
+            helper = root / "reader"
+            helper.write_text('#!/bin/sh\necho call >> "$HOME/calls"\necho \'[{"title":"Clock"}]\'\n')
+            helper.chmod(0o755)
+            (root / "shell.qml").write_text("""
+import QtQuick
+import Quickshell
+import qs.Services
+ShellRoot {
+    Component.onCompleted: {
+        SettingsIndex.ensureLoaded();
+        SettingsIndex.ensureLoaded();
+    }
+    Timer {
+        running: SettingsIndex.entries.length > 0
+        interval: 100
+        onTriggered: {
+            SettingsIndex.ensureLoaded();
+            console.log("Loaded", SettingsIndex.entries[0].title);
+            Qt.quit();
+        }
+    }
+}
+""")
+            env = dict(os.environ, HOME=tmp, XDG_CACHE_HOME=tmp, XDG_CONFIG_HOME=tmp,
+                       QT_QPA_PLATFORM="offscreen", FLAMENCO_BIN=str(helper))
+            result = subprocess.run([qs, "-p", str(root / "shell.qml")], env=env,
+                                    capture_output=True, text=True, timeout=8)
+            self.assertIn("Loaded Clock", result.stdout + result.stderr)
+            self.assertEqual((root / "calls").read_text().splitlines(), ["call"])
+
+
 if __name__ == "__main__":
     unittest.main()

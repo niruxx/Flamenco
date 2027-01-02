@@ -51,7 +51,7 @@ Group {
         dialog: prompt
         area: "icons"
         title: I18n.tr("Icons")
-        subtitle: I18n.tr("Use Adwaita icons, the default symbol style and the distribution logo on the bar.")
+        subtitle: I18n.tr("Restore Google Material icons, the default symbol style and the distribution logo on the bar.")
         icon: "apps"
     }
     ResetRow {

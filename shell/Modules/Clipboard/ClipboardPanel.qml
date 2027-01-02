@@ -131,8 +131,8 @@ Variants {
                 highlightMoveDuration: Theme.durShort
                 highlightFollowsCurrentItem: true
                 highlight: Rectangle {
-                    radius: Theme.rMd
-                    color: Theme.alpha(Theme.accent, 0.14)
+                    radius: Theme.cardRadius
+                    color: Theme.accentContainer
                     border.width: 1
                     border.color: Theme.alpha(Theme.accent, 0.35)
                 }
@@ -146,14 +146,14 @@ Variants {
                     required property var modelData
                     required property int index
                     width: list.width
-                    height: modelData.image ? 92 : Math.max(48, rowText.implicitHeight + 20)
+                    height: modelData.image ? Math.round(92 * Theme.scale) : Math.max(Theme.searchHeight, rowText.implicitHeight + Theme.sp5)
                     Component.onCompleted: Clipboard.preview(modelData)
 
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 12
                         anchors.rightMargin: 6
-                        spacing: 10
+                        spacing: Theme.sp3
 
                         // an image: its picture, once decoded
                         Rectangle {

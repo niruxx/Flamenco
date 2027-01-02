@@ -34,7 +34,7 @@ CompactPage {
         { value: "wlr", label: "wlroots", pkg: "xdg-desktop-portal-wlr", icon: "select_window",
           note: I18n.tr("The portal for wlroots compositors; shares screens.") }
     ] : Niri.hyprland ? [
-        { value: "hyprland", label: I18n.tr("Hyprland"), pkg: "xdg-desktop-portal-hyprland", icon: "hyprland",
+        { value: "hyprland", label: I18n.tr("Hyprland"), pkg: "xdg-desktop-portal-hyprland", icon: "select_window",
           note: I18n.tr("Hyprland's own portal; shares screens and windows.") }
     ] : [
         { value: "gnome", label: I18n.tr("GNOME"), pkg: "xdg-desktop-portal-gnome", icon: "select_window",

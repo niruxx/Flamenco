@@ -19,10 +19,11 @@ CompactPage {
         { id: "dnd", label: I18n.tr("Do not disturb"), icon: "do_not_disturb_on" }, { id: "night", label: I18n.tr("Night light"), icon: "nightlight" },
         { id: "caffeine", label: I18n.tr("Caffeine"), icon: "coffee" }, { id: "power", label: I18n.tr("Power profile"), icon: "bolt" },
         { id: "vpn", label: I18n.tr("VPN"), icon: "vpn_key" }, { id: "dark", label: I18n.tr("Dark mode"), icon: "dark_mode" },
+        { id: "gameMode", label: I18n.tr("Game Mode"), icon: "sports_esports", optional: true },
         { id: "record", label: I18n.tr("Record screen"), icon: "screen_record" }, { id: "widgets", label: I18n.tr("Desktop widgets"), icon: "widgets" }
     ].concat(Power.hasBattery || (q.tiles || []).includes("airplane") ? [{ id: "airplane", label: I18n.tr("Airplane mode"), icon: "airplanemode_active" }] : [])
-    // shown tiles in order ([] means all, default order)
-    readonly property var shown: q.tiles && q.tiles.length ? q.tiles.filter(t => all.some(a => a.id === t)) : all.map(a => a.id)
+    // shown tiles in order ([] means the default tiles)
+    readonly property var shown: q.tiles && q.tiles.length ? q.tiles.filter(t => all.some(a => a.id === t)) : all.filter(a => !a.optional).map(a => a.id)
     readonly property var rows: shown.concat(all.map(a => a.id).filter(t => !shown.includes(t)))
     function setSection(k, v) {
         const s = Object.assign({ header: true, sliders: true, tiles: true, media: true }, q.sections || {});
@@ -170,7 +171,7 @@ CompactPage {
                         checked: tr.on
                         onToggled: c => {
                             const l = c ? page.shown.concat([tr.modelData]) : page.shown.filter(t => t !== tr.modelData);
-                            // none left: hide the section ([] would mean "all tiles")
+                            // none left: hide the section ([] restores the defaults)
                             if (l.length === 0)
                                 page.setSection("tiles", false);
                             else

@@ -14,12 +14,12 @@ ColumnLayout {
     // header: a bubble, the title and what's waiting; Do not disturb and Clear as pills
     RowLayout {
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.sp3
 
         Rectangle {
             Layout.preferredWidth: Theme.fieldHeight
             Layout.preferredHeight: Theme.fieldHeight
-            radius: Theme.rLg
+            radius: Theme.rXl
             color: Theme.accentContainer
             FIcon {
                 anchors.centerIn: parent

@@ -12,6 +12,7 @@ Item {
     property bool enterOnCreation: false
     property real v: 0
     property bool ready: false
+    readonly property int fullDuration: Theme.motionDuration(shown ? "enter" : "exit", area)
 
     function updateProgress() {
         if (!ready)
@@ -20,13 +21,13 @@ Item {
         leave.stop();
         const target = shown ? 1 : 0;
         const distance = Math.abs(target - v);
-        const duration = Theme.motionDuration(shown ? "enter" : "exit", area);
-        if (!animate || duration === 0 || distance < 0.001) {
+        if (!animate || fullDuration === 0 || distance < 0.001) {
             v = target;
             return;
         }
         const animation = shown ? enter : leave;
-        animation.duration = Math.round(duration * Math.sqrt(distance));
+        // Shorten interrupted moves without replaying an entire easing tail.
+        animation.duration = Math.round(fullDuration * Math.sqrt(distance));
         animation.start();
     }
 
@@ -39,6 +40,7 @@ Item {
     }
     onShownChanged: updateProgress()
     onAnimateChanged: if (!animate) updateProgress()
+    onFullDurationChanged: if (fullDuration === 0 && ready) updateProgress()
 
     Anim { id: enter; target: root; property: "v"; to: 1; motionRole: "enter" }
     Anim { id: leave; target: root; property: "v"; to: 0; motionRole: "exit" }

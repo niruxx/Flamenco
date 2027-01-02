@@ -65,6 +65,7 @@ PanelWindow {
     RevealProgress {
         id: progressAnim
         shown: root.shouldShow && root.entranceReady
+        enterOnCreation: true
         area: root.motionArea
         animate: root.effect !== "none"
     }
@@ -123,7 +124,6 @@ PanelWindow {
 
         // which edge the card grows from: the bar's edge, or none when centered
         readonly property string edge: root.place === "bar" ? Theme.barPos : root.place === "center" ? "" : root.place.startsWith("center-") ? root.place.endsWith("right") ? "right" : "left" : root.place.startsWith("bottom") ? "bottom" : "top"
-        readonly property real travel: (edge === "top" || edge === "left" ? -1 : 1) * (root.effect === "slide" ? Theme.travel(48, root.motionArea) : root.effect === "rise" || root.effect === "bloom" ? Theme.travel(18, root.motionArea) : 0)
         // opened from a bar widget: on that widget's side of the bar (Panels.side)
         readonly property string from: root.place === "bar" && root.followOrigin ? root.openedFrom : ""
         readonly property string fromAlign: from === "start" ? "left" : from === "end" ? "right" : from === "center" ? "anchor" : ""
@@ -137,7 +137,7 @@ PanelWindow {
         // Blend (Settings → Appearance): the card grows out of the bar as one
         // surface, flush against it in the bar's color, joined by concave corners
         readonly property bool blend: root.bottomDrawer || necked || sideJoined || (Theme.blendPanels && !Theme.barNotch && root.place === "bar" && !root.avoidBar)
-        readonly property int fillet: root.bottomDrawer ? Math.round(32 * Theme.scale) : grown ? Theme.panelCurve : Math.min(Theme.rXl, 24)
+        readonly property int fillet: root.bottomDrawer ? Theme.panelRadius : grown ? Theme.panelCurve : Theme.cardRadius
 
         // The notch bar style: panels grow out of the notch they were opened from, or
         // (placed center-left / center-right) out of the middle of the screen's side.
@@ -217,7 +217,7 @@ PanelWindow {
             : edge === "left" || edge === "right" ? alongY
             : edge === "bottom" ? parent.height - height - Theme.edge - root.barClearance : Theme.edge + root.barClearance
 
-        radius: grown ? fillet : Theme.rXl
+        radius: grown ? fillet : Theme.panelRadius
         // square where it meets the bar
         topLeftRadius: root.topLeftDrawer || squared("top", "left") ? 0 : card.radius
         topRightRadius: root.topLeftDrawer || squared("top", "right") ? 0 : card.radius
@@ -230,16 +230,19 @@ PanelWindow {
         // Bring the surface in first. Derive content timing from the same
         // progress so reversing a partially opened panel stays continuous.
         readonly property bool staged: root.effect !== "none" && root.effect !== "fade"
-        opacity: staged ? Math.min(1, root.progress * 1.45) : root.progress
+        opacity: staged ? root.progress * (2 - root.progress) : root.progress
         // blended cards slide out from under the bar instead of zooming
-        scale: card.blend || root.topLeftDrawer ? 1 : root.effect === "zoom" ? 0.9 + 0.1 * root.progress : root.effect === "rise" || root.effect === "bloom" ? 0.94 + 0.06 * root.progress : 1
+        scale: card.blend || root.topLeftDrawer ? 1 : Theme.revealScale(root.progress,
+            root.effect === "zoom" ? 0.08 : root.effect === "rise" || root.effect === "bloom" ? 0.04 : 0, root.motionArea)
         transformOrigin: card.edge === "top" ? Item.Top : card.edge === "bottom" ? Item.Bottom : card.edge === "left" ? Item.TopLeft : card.edge === "right" ? Item.TopRight : Item.Center
         transform: Translate {
             readonly property bool sideways: root.topLeftDrawer || card.edge === "left" || card.edge === "right"
-            // Keep attached panels close to their origin, regardless of content height.
-            readonly property real dist: (root.bottomDrawer || root.topLeftDrawer || card.grown) && root.effect !== "fade" && root.effect !== "none"
-                ? (sideways ? card.width : card.height) : card.blend && root.effect === "zoom"
-                ? Theme.travel(18, root.motionArea) : Math.abs(card.travel)
+            // Only an explicit slide moves a drawer by its full extent. A changing
+            // result list must not change the default launcher's trajectory.
+            readonly property bool drawer: root.bottomDrawer || root.topLeftDrawer || card.grown
+            readonly property real dist: !card.staged ? 0 : Theme.travel(
+                root.effect === "slide" ? (drawer ? (sideways ? card.width : card.height) : 48)
+                : drawer ? 64 * Theme.scale : root.effect === "zoom" && !card.blend ? 0 : 18, root.motionArea)
             readonly property real sign: card.edge === "top" || card.edge === "left" ? -1 : 1
             x: sideways ? (1 - root.progress) * dist * sign : 0
             y: sideways ? 0 : card.edge === "" ? (root.effect === "bloom" || root.effect === "rise" ? (1 - root.progress) * Theme.travel(16, root.motionArea) : 0) : (1 - root.progress) * dist * sign
@@ -284,7 +287,7 @@ PanelWindow {
 
             Item {
                 id: inner
-                opacity: card.staged ? Math.max(0, (root.progress - 0.12) / 0.88) : 1
+                opacity: card.staged ? root.progress : 1
                 width: Math.max(0, scroller.width - scroller.gutter)
                 height: Math.max(implicitHeight, root.minPanelHeight > 0 ? root.minPanelHeight - root.cardPadding * 2 : 0)
                 implicitHeight: children.length > 0 ? children[0].implicitHeight : 0

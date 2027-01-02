@@ -64,9 +64,35 @@ class ColorModeTests(unittest.TestCase):
                 self.assertEqual(flamenco.theme_for_mode(name, True, installed), dark)
                 self.assertEqual(flamenco.theme_for_mode(name, False, installed), light)
 
+    def test_bundled_icons_work_alone_and_keep_the_saved_choice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.enterContext(patch.object(flamenco, "HOME", Path(tmp)))
+            self.enterContext(patch.object(flamenco, "data_dirs", return_value=[ROOT / "data"]))
+            material = "Flamenco-Material"
+            self.assertEqual([t["value"] for t in flamenco.icon_and_cursor_themes()[0]], [material])
+            self.assertEqual(flamenco.icon_theme_chain(material), [ROOT / "data/icons" / material])
+            for options, expected in [({}, material), ({"iconTheme": ""}, ""),
+                                      ({"iconTheme": "Adwaita"}, material), ({"iconTheme": "Custom"}, material)]:
+                saved = options.copy()
+                spec = flamenco.Spec({"colors": self.COLORS, "options": options})
+                flamenco.match_mode(spec)
+                self.assertEqual(spec.o["iconTheme"], expected)
+                self.assertEqual(options, saved)
+
+            # User-installed packs remain selectable without becoming implicit parents.
+            for name in ("Adwaita", "Custom"):
+                theme = Path(tmp) / ".icons" / name
+                theme.mkdir(parents=True)
+                (theme / "index.theme").write_text("[Icon Theme]\nDirectories=scalable/apps\n")
+                spec = flamenco.Spec({"colors": self.COLORS, "options": {"iconTheme": name}})
+                flamenco.match_mode(spec)
+                self.assertEqual(spec.o["iconTheme"], name)
+            self.assertEqual(flamenco.icon_theme_chain(material), [ROOT / "data/icons" / material])
+
     def test_switching_mode_reaches_gtk_and_open_qt_apps(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
+            self.enterContext(patch.object(flamenco, "flatpak_theme_apps", return_value={}))
             keys = {}
             for name, value in (("XDG_CONFIG", tmp), ("XDG_DATA", tmp / "data"), ("BACKUP_DIR", tmp / "backups"),
                                 ("MANIFEST", tmp / "manifest.json")):

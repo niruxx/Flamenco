@@ -16,6 +16,12 @@ Singleton {
     property var live: ({})
     property int unread: 0
 
+    function shouldPopup(rule, urgency) {
+        if (rule?.popup === "never" || rule?.popup === "always")
+            return rule.popup === "always";
+        return Settings.data.notifications.popups && (urgency === 2 || (!dnd && !GameMode.quiet));
+    }
+
     // on, for `minutes` when given, or until told otherwise
     function setDnd(on, minutes) {
         n.dndUntil = on && minutes > 0 ? Date.now() + minutes * 60000 : 0;
@@ -220,7 +226,7 @@ Singleton {
                     e.urgency = ({ low: 0, normal: 1, critical: 2 })[r.urgency] ?? e.urgency;
                 if (r && r.timeout)
                     e.timeout = r.timeout < 0 ? -1 : r.timeout * 1000;
-                const popup = r?.popup === "never" ? false : r?.popup === "always" ? true : Settings.data.notifications.popups && (!root.dnd || e.urgency === 2);
+                const popup = root.shouldPopup(r, e.urgency);
 
                 if (r?.history !== false) {
                     historyModel.insert(0, e);

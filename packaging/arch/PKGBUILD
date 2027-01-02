@@ -4,14 +4,16 @@
 pkgname=flamenco-shell
 epoch=3
 pkgver=1.1.2027
-pkgrel=5
+pkgrel=14
 options=(!debug)
 pkgdesc="Quickshell desktop shell for Umbriel, niri and Hyprland, with Qt and GTK app theming"
 arch=('any')
 url="https://github.com/niruxx/Flamenco"
 license=('unknown' 'Apache-2.0' 'OFL-1.1')  # Apache-2.0: Material Symbols; OFL-1.1: Google Sans Flex / Code
-depends=('quickshell' 'qt6-multimedia' 'qt6-multimedia-ffmpeg' 'python' 'python-pillow' 'python-gobject' 'qt6-declarative' 'procps-ng' 'clamav' 'bubblewrap' 'xsettingsd' 'xorg-xrandr' 'xorg-xrdb' 'adwaita-icon-theme')
+depends=('quickshell' 'qt6-multimedia' 'qt6-multimedia-ffmpeg' 'python' 'python-pillow' 'python-gobject' 'qt6-declarative' 'procps-ng' 'clamav' 'bubblewrap' 'xsettingsd' 'xorg-xrandr' 'xorg-xrdb')
 optdepends=(
+    'gamemode: request Feral GameMode optimizations for native games'
+    'mangohud: performance overlay for native games'
     'gamescope: native game resolution on scaled displays'
     'sdl2-compat: USB and Bluetooth game controller profiles'
     'umbriel: compositor (recommended)'
@@ -24,7 +26,7 @@ optdepends=(
     'jq: Hyprland window screenshots'
     'grim: screenshots on every compositor but niri'
     'libnotify: screenshot notifications on every compositor but niri'
-    'flatpak: Flatpak permissions page'
+    'flatpak: Flatpak app theming and permissions'
     'fprintd: fingerprint enrolling and unlock'
     'python-anthropic: Claude in the AI assistant (AUR)'
     'libsecret: keep AI API keys in the keyring (secret-tool)'
@@ -88,6 +90,7 @@ package() {
     find "$pkgdir/usr/share/sounds" -type d -exec chmod 755 {} +
     install -Dm644 "$src/data/flamenco-settings.desktop" "$pkgdir/usr/share/applications/flamenco-settings.desktop"
     install -Dm644 "$src/data/flamenco-settings.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/flamenco-settings.svg"
+    cp -r --no-preserve=ownership "$src/data/icons/Flamenco-Material" "$pkgdir/usr/share/icons/"
     install -Dm644 "$src/README.md" "$pkgdir/usr/share/doc/flamenco-shell/README.md"
     install -Dm644 "$src/docs/guide.md" "$pkgdir/usr/share/doc/flamenco-shell/docs/guide.md"
     install -Dm644 "$src/shell/assets/fonts/MaterialSymbols-LICENSE.txt" "$pkgdir/usr/share/licenses/flamenco-shell/MaterialSymbols-LICENSE.txt"

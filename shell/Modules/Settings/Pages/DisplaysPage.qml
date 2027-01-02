@@ -515,7 +515,9 @@ CompactPage {
         SettingRow {
             visible: page.sel?.enabled ?? false
             title: I18n.tr("Primary display")
-            subtitle: Niri.bridged ? I18n.tr("Sets the preferred Flamenco screen now and the focused screen at the next login.")
+            subtitle: Displays.xwaylandMismatch && page.selected === Displays.preferredScreen
+                ? I18n.tr("Saved as primary in Flamenco. XWayland still does not list this display as primary.")
+                : Niri.bridged ? I18n.tr("Sets the preferred Flamenco screen now and the focused screen at the next login.")
                 : Niri.hyprland ? I18n.tr("Sets the preferred Flamenco and XWayland screen immediately.")
                 : I18n.tr("Sets the XWayland primary now and the focused screen at the next Niri login.")
             icon: "star"

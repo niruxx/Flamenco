@@ -255,7 +255,7 @@ Scope {
     // lock and screen off: separate times on battery and plugged in (Settings → Lock & Login)
     IdleMonitor {
         readonly property int minutes: Power.onBattery ? (Settings.data.lock.idleMinutesBattery ?? 5) : Settings.data.lock.idleMinutes
-        enabled: Settings.data.lock.autoLock && !Toggles.caffeine
+        enabled: Settings.data.lock.autoLock && !Toggles.caffeine && !GameMode.keepAwake
         timeout: Math.max(1, minutes) * 60
         respectInhibitors: true
         onIsIdleChanged: if (isIdle) root.lock()
@@ -263,7 +263,7 @@ Scope {
 
     IdleMonitor {
         readonly property int minutes: Power.onBattery ? (Settings.data.lock.screenOffMinutesBattery ?? 7) : Settings.data.lock.screenOffMinutes
-        enabled: minutes > 0 && !Toggles.caffeine && !displays.resuming
+        enabled: minutes > 0 && !Toggles.caffeine && !GameMode.keepAwake && !displays.resuming
         timeout: Math.max(1, minutes) * 60
         respectInhibitors: true
         // Ignore stale idle events during a settings reload. If the timer is
@@ -275,7 +275,7 @@ Scope {
     // suspend after being idle (separate timers on battery / plugged in)
     IdleMonitor {
         readonly property int minutes: Power.onBattery ? Settings.data.power.idleSuspendBattery : Settings.data.power.idleSuspendAC
-        enabled: minutes > 0 && Settings.data.power.allowSleep && !Toggles.caffeine && !displays.resuming
+        enabled: minutes > 0 && Settings.data.power.allowSleep && !Toggles.caffeine && !GameMode.keepAwake && !displays.resuming
         timeout: Math.max(1, minutes) * 60
         respectInhibitors: true
         onIsIdleChanged: if (isIdle) {

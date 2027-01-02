@@ -62,7 +62,10 @@ Variants {
         }
 
         // opening: the cards spin in to the current wallpaper
+        property bool positioning: false
         onShownChanged: {
+            spinIn.stop();
+            restoreSpeed.stop();
             if (!shown)
                 return;
             Wallpapers.rescan();
@@ -70,17 +73,15 @@ Variants {
             search.text = "";
             source = "folder";
             const i = Math.max(0, files.indexOf(applied));
-            view.highlightMoveDuration = 0;
-            if (paper) {
-                spinIn.stop();
-                view.currentIndex = i;
-                view.highlightMoveDuration = Theme.motionDuration("move", "panels");
-                keys.forceActiveFocus();
-                return;
+            const spin = !paper && files.length > 1 && Theme.spatialMotion("panels")
+                && Theme.motionDuration("move", "panels") > 0;
+            positioning = true;
+            view.currentIndex = spin ? (i - Math.min(5, files.length - 1) + files.length) % files.length : i;
+            positioning = false;
+            if (spin) {
+                spinIn.target = i;
+                spinIn.restart();
             }
-            view.currentIndex = files.length ? (i - 5 + files.length * 2) % files.length : 0;
-            spinIn.target = i;
-            spinIn.restart();
             keys.forceActiveFocus();
         }
         Timer {
@@ -88,15 +89,13 @@ Variants {
             property int target: 0
             interval: 40
             onTriggered: {
-                view.highlightMoveDuration = Theme.durA("panels", 700);
-                view.currentIndex = target;
                 restoreSpeed.restart();
+                view.currentIndex = target;
             }
         }
         Timer {
             id: restoreSpeed
             interval: Theme.durA("panels", 700)
-            onTriggered: view.highlightMoveDuration = Theme.motionDuration("move", "panels")
         }
 
         screen: modelData
@@ -203,7 +202,7 @@ Variants {
             id: carousel
             anchors.fill: parent
             opacity: win.p
-            scale: 0.94 + 0.06 * win.p
+            scale: Theme.revealScale(win.p, 0.045)
 
             SwitcherSurface { controls: top }
             SwitcherSurface { controls: bottomTools }
@@ -228,8 +227,8 @@ Variants {
                     id: search
                     visible: win.source === "folder"
                     implicitWidth: 420
-                    implicitHeight: 44
-                    radius: Theme.rMd
+                    implicitHeight: Theme.fieldHeight
+                    radius: Theme.buttonRadius(width, height)
                     icon: "search"
                     placeholder: I18n.tr("Search ") + Wallpapers.files.length + I18n.tr(" wallpapers…")
                     onEdited: t => {
@@ -303,7 +302,8 @@ Variants {
                 preferredHighlightBegin: 0.5
                 preferredHighlightEnd: 0.5
                 highlightRangeMode: PathView.StrictlyEnforceRange
-                highlightMoveDuration: Theme.motionDuration("move", "panels")
+                highlightMoveDuration: win.positioning || !Theme.spatialMotion("panels") ? 0
+                    : restoreSpeed.running ? restoreSpeed.interval : Theme.motionDuration("move", "panels")
                 snapMode: PathView.SnapOneItem
                 interactive: count > 1
 
@@ -615,11 +615,9 @@ Variants {
                 FText {
                     Layout.alignment: Qt.AlignHCenter
                     text: Paths.fileName(win.selected).replace(/\.[^.]+$/, "")
-                    color: "#ffffff"
+                    color: Theme.text
                     font.pixelSize: Theme.fsLg
                     font.weight: Font.Bold
-                    style: Text.Raised
-                    styleColor: Theme.alpha(Theme.shadow, 0.4)
                 }
                 // its colors (click one to copy it)
                 Row {
@@ -635,7 +633,7 @@ Variants {
                             radius: 8
                             color: modelData
                             border.width: 1
-                            border.color: Qt.rgba(1, 1, 1, 0.35)
+                            border.color: Theme.surfaceStroke
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
@@ -649,14 +647,14 @@ Variants {
                     spacing: 12
                     FText {
                         text: (view.currentIndex + 1) + "  /  " + view.count
-                        color: Qt.rgba(1, 1, 1, 0.8)
+                        color: Theme.textDim
                         mono: true
                         font.pixelSize: Theme.fsSm
                     }
                     FIconButton {
                         readonly property bool fav: Wallpapers.isFavorite(win.selected)
                         icon: "star"
-                        iconColor: fav ? Theme.warning : "#ffffff"
+                        iconColor: fav ? Theme.warning : Theme.text
                         onClicked: Wallpapers.toggleFavorite(win.selected)
                     }
                     FButton {
@@ -670,7 +668,7 @@ Variants {
                     Layout.alignment: Qt.AlignHCenter
                     text: win.cardPaper ? I18n.tr("← → browse  ·  Space applies  ·  Enter applies and closes")
                         : win.paper ? I18n.tr("← → browse  ·  Click a card or press Space to apply") : I18n.tr("← → browse  ·  ↑ ↓ wallpapers / Wallhaven / KDE Store / Live  ·  Enter apply  ·  / search  ·  R shuffle  ·  F favorite  ·  click any card to apply")
-                    color: Qt.rgba(1, 1, 1, 0.6)
+                    color: Theme.textDim
                     font.pixelSize: Theme.fsXs
                 }
             }

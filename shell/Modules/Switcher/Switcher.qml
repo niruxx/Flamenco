@@ -52,7 +52,7 @@ Variants {
         }
 
         function itemBg(sel) {
-            return sel ? Theme.alpha(Theme.accent, 0.1) : "transparent";
+            return sel ? Theme.accentContainer : Theme.surfaceHigh;
         }
         function itemDim(sel) {
             return sel ? Theme.accent : Theme.textDim;
@@ -61,7 +61,7 @@ Variants {
             return sel ? 2 : 1;
         }
         function itemBorder(sel) {
-            return sel ? Theme.accent : Theme.alpha(Theme.text, 0.22);
+            return sel ? Theme.accent : Theme.surfaceStroke;
         }
         function appName(w) {
             return Apps.lookup(w?.app_id)?.name ?? w?.app_id ?? "";
@@ -168,23 +168,23 @@ Variants {
                 scale: Math.min(1, (tools.width - 32) / (implicitWidth + 2 * Theme.sp3),
                                 tools.gap * 0.85 / (implicitHeight + 2 * Theme.sp3))
                 spacing: Theme.sp3
-                FIcon { icon: "select_window"; color: Theme.accent; size: 24 }
+                FIcon { icon: "select_window"; color: Theme.accent; size: Theme.sp5 }
                 ColumnLayout {
                     spacing: 2
-                    FText { text: I18n.tr("Switch windows"); color: "white"; font.weight: Font.Bold }
+                    FText { text: I18n.tr("Switch windows"); color: Theme.text; font.weight: Font.Bold }
                     FText {
                         text: win.n + (win.n === 1 ? I18n.tr(" window") : I18n.tr(" windows"))
                             + I18n.tr(" across ") + win.spaces + (win.spaces === 1 ? I18n.tr(" workspace") : I18n.tr(" workspaces"))
-                        color: "#ccffffff"
+                        color: Theme.textDim
                         font.pixelSize: Theme.fsXs
                     }
                 }
-                Rectangle { implicitWidth: 1; implicitHeight: 28; color: "#40ffffff" }
-                FIcon { icon: "search"; color: "#ccffffff"; size: 20 }
+                Rectangle { implicitWidth: 1; implicitHeight: 28; color: Theme.surfaceStroke }
+                FIcon { icon: "search"; color: Theme.textDim; size: Theme.iconSize }
                 FText {
                     Layout.preferredWidth: 180 * Theme.scale
                     text: win.query || I18n.tr("Search: …")
-                    color: win.query ? "white" : "#ccffffff"
+                    color: win.query ? Theme.text : Theme.textDim
                     elide: Text.ElideLeft
                     maximumLineCount: 1
                 }
@@ -200,7 +200,7 @@ Variants {
                 spacing: Theme.sp3
                 FIconButton {
                     icon: "chevron_left"
-                    iconColor: "white"
+                    flat: false
                     accessibleName: I18n.tr("back")
                     onClicked: Switcher.step(-1)
                 }
@@ -210,7 +210,7 @@ Variants {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.maximumWidth: 440 * Theme.scale
                         text: (Switcher.index + 1) + " / " + win.n + "   ·   " + (win.picked?.title || win.appName(win.picked))
-                        color: "white"
+                        color: Theme.text
                         font.weight: Font.Bold
                         maximumLineCount: 1
                         elide: Text.ElideRight
@@ -218,13 +218,13 @@ Variants {
                     FText {
                         Layout.alignment: Qt.AlignHCenter
                         text: I18n.tr("⇥  Tab to navigate    │    ↵  Select    │    Esc Cancel")
-                        color: "#ccffffff"
+                        color: Theme.textDim
                         font.pixelSize: Theme.fsXs
                     }
                 }
                 FIconButton {
                     icon: "chevron_right"
-                    iconColor: "white"
+                    flat: false
                     accessibleName: I18n.tr("next")
                     onClicked: Switcher.step(1)
                 }
@@ -252,14 +252,18 @@ Variants {
             readonly property bool carousel: paper || win.layout === "cards"
             readonly property bool slim: win.layout === "compact"
             anchors.centerIn: parent
-            width: paper ? parent.width : carousel ? Math.min(1152, parent.width - 16) : Math.min(parent.width - 80, Math.max(body.implicitWidth, slim ? 0 : header.implicitWidth) + (slim ? 20 : 48))
-            height: paper ? parent.height * 0.6 : carousel ? Math.min(350, parent.height * 0.6) : (slim ? 0 : header.height + 24) + body.implicitHeight + (slim ? 20 : 48)
-            radius: paper ? 0 : Theme.rXl
+            // Show complete cards. Allow a little scaling before dropping
+            // the outer pair of neighbors on a narrow screen.
+            readonly property int cardCount: Math.min(win.n, (parent.width - Theme.sp5) / Theme.scale >= 1016 ? 5 : 3)
+            readonly property real deckWidth: (344 + Math.max(0, cardCount - 1) * 196) * Theme.scale
+            width: paper ? parent.width : carousel ? Math.min(deckWidth, parent.width - Theme.sp5) : Math.min(parent.width - 80, Math.max(body.implicitWidth, slim ? 0 : header.implicitWidth) + (slim ? 20 : 48))
+            height: paper ? parent.height * 0.6 : carousel ? Math.min(350 * Theme.scale, parent.height * 0.6) : (slim ? 0 : header.height + 24) + body.implicitHeight + (slim ? 20 : 48)
+            radius: paper ? 0 : Theme.panelRadius
             color: Theme.switcherBg
             border.width: 1
-            border.color: carousel ? Theme.alpha(Theme.accent, 0.32) : Theme.alpha(Theme.border, 0.6)
+            border.color: Theme.surfaceStroke
             opacity: win.p
-            scale: 0.92 + 0.08 * win.p
+            scale: Theme.revealScale(win.p, 0.045)
             // header: what this is, how many, and the keys as chips
             RowLayout {
                 id: header
@@ -332,7 +336,7 @@ Variants {
         Component { id: paperC; PaperWindows { sw: win } }
         Component {
             id: cardsC
-            WindowCarousel { sw: win }
+            WindowCarousel { sw: win; cardCount: sheet.cardCount; deckWidth: sheet.deckWidth }
         }
 
         // ── list: one window per line ──
@@ -342,13 +346,13 @@ Variants {
                 id: list
                 spacing: 4
                 implicitWidth: Math.min(560, win.width - 120)
-                implicitHeight: Math.min(contentHeight, 8 * 60 + 7 * 4)
+                implicitHeight: Math.min(contentHeight, 8 * Theme.searchHeight + 7 * spacing, win.height * 0.7)
                 width: implicitWidth
                 height: implicitHeight
                 interactive: contentHeight > height
                 model: Switcher.list
                 currentIndex: Switcher.index
-                highlightMoveDuration: Theme.durShort
+                highlightMoveDuration: Theme.spatialMotion("panels") ? Theme.motionDuration("fade", "panels") : 0
                 clip: true
                 delegate: Rectangle {
                     id: lrow
@@ -357,8 +361,8 @@ Variants {
                     readonly property bool sel: index === Switcher.index
                     readonly property var ws: win.wsOf(modelData)
                     width: list.width
-                    height: 56
-                    radius: Theme.rLg
+                    height: Theme.searchHeight
+                    radius: Theme.cardRadius
                     color: win.itemBg(sel)
                     border.width: win.itemBorderW(sel)
                     border.color: win.itemBorder(sel)
@@ -404,12 +408,12 @@ Variants {
                         readonly property bool sel: index === Switcher.index
                         width: sel ? Math.min(320, 52 + ttl.implicitWidth + 16) : 52
                         height: 52
-                        radius: Theme.rLg
+                        radius: Theme.buttonRadius(width, height)
                         color: win.itemBg(sel)
                         border.width: win.itemBorderW(sel)
                         border.color: win.itemBorder(sel)
                         clip: true
-                        Behavior on width { Anim { duration: Theme.durMed; easing.bezierCurve: Theme.curves.emphasizedDecel } }
+                        Behavior on width { enabled: Theme.spatialMotion("panels"); Anim { area: "panels"; motionRole: "shape"; easing.bezierCurve: Theme.curves.emphasizedDecel } }
                         Behavior on color { CAnim {} }
                         AppIcon {
                             x: 10

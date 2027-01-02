@@ -932,6 +932,17 @@ flamenco display save  --json '…'    # same format; writes niri's config
 flamenco display fallback      # turn a screen on if none is on
 ```
 
+#### Game Mode
+
+Open **Settings → Gaming → Game Mode** to turn it on for this session. You can also add the **Game Mode** tile by holding down Quick Settings and editing the grid. For other layouts, go to **Settings → Quick settings → Tiles**. A keyboard shortcut can run `flamenco ipc toggles gameMode`.
+
+- **Detect games automatically** follows the focused window. Flamenco recognizes Steam game IDs such as `steam_app_730`, individual Gamescope sessions and windows matched to game desktop entries. For other games, enter window app IDs in **Additional game IDs**, separated by commas. Switching away ends automatic activation. Turning it off with the tile dismisses it until you switch away and return.
+- **Silence notifications** and **Pause live wallpapers** start enabled within Game Mode. Critical alerts and Flamenco’s always-show rules still apply. Notification history follows your normal rules.
+- **Keep awake** pauses Flamenco’s automatic lock, display timeout and idle sleep. Manual locking still works. **Hide on-screen indicators** suppresses the volume, microphone and brightness popups. Both are optional. Your separate Caffeine and Do Not Disturb settings stay intact.
+- Manual activation lasts until you turn it off or restart the shell. Automatic detection starts disabled.
+
+**Game launch options** apply independently of the desktop toggle. Install `gamemode` to request Feral GameMode optimizations or `mangohud` for a performance overlay, then enable each option you want. Restart the game through Flamenco. For native Steam, set the game's launch options to `flamenco game -- %command%`. These helpers run inside any per-game Gamescope wrapper. Flamenco skips missing tools, Flatpak launches and shared Remote Play sessions.
+
 #### Remote Play for all apps
 
 On Niri, install Gamescope, fully exit Steam, enable **Settings → Gaming → Remote Play for all apps**, then reopen Steam from the launcher. Start streaming in Steam as usual. This session-only switch starts one fullscreen Gamescope at the physical resolution of the display selected under **Displays → Open new apps on**, falling back to the focused monitor. Restart Remote Play after changing displays or resolution. Per-game resolution overrides pause and you can leave existing Flamenco launch options in place.
@@ -1139,7 +1150,8 @@ In **Settings → Appearance**:
   - The start menu is a setting of its own: search on top, your apps, then your account, files, settings, lock and power. Turn it on in **Settings → Launcher → Start menu**.
 - **Scrolling:** lists and pages scroll the standard way, with niri's scroll speed and direction; **Smooth scrolling** turns on Flamenco's gliding scroll with momentum. Things that move in steps (workspaces, volume, brightness, months) take one step per wheel notch, and a touchpad swipe adds up to one. Icons missing from your icon theme show a question mark.
 - **Text:** a text color for the shell (the palette's, the accent, or any color; dimmer text is mixed from it), optionally for apps too, and the text cursor's color (accent, text or any color) in the shell's text fields, GTK apps and terminals.
-- **UI icons:** the icon theme your apps use (the default, so a pack picked in App Theming or Get themes shows in the shell too), any installed icon theme (Adwaita, Papirus, Breeze…), or Flamenco's own (Material Symbols) for the shell's icons everywhere: the bar, quick settings, Settings and the rest. The pack's own icons come first, then the themes it says it builds on; one-color icons (symbolic, and KDE's single-color ones) take the UI's colors; icons a theme doesn't have stay Flamenco's. **Flamenco** puts them all back.
+- **UI icons** defaults to Google Material Symbols Rounded throughout the shell. Choose Filled or Outlined and adjust Icon weight under Advanced. Pick **Same as apps** to follow the theme in App Theming, or select another installed theme. Missing shell icons use the built-in symbols.
+- **App Theming → Icon theme** defaults to **Google Material Design (Flamenco)**. This bundled GTK and Qt theme works without another icon pack. Apps can supply their own icons through hicolor. Choose any installed pack here. If you remove it, Flamenco uses Material until the pack is available again. **System & About → Reset → Icons** restores both icon defaults.
 - **Transparency:** a **Whole UI** slider that scales everything at once, and one for each part: panels, the bar (and screen frame), notifications and pop-ups, switchers and the overview, the dock, desktop widgets and the Settings window. The bar, pop-ups and switchers follow the panels until you set them yourself. **Blur behind** (Hyprland) blurs what shows through.
 - **Shape and surfaces:** flat Material 3 surfaces throughout the shell, plus corner roundness, shadows, dimming behind panels, and **Connect panels to the bar**. With that last one, quick settings, the calendar and the other panels grow out of the bar as one surface, with curved joins and no gap showing the wallpaper. It doesn't apply to the Islands bar style. Panels opened from the bar open on the same side as the widget you clicked: a clock in the right section opens the calendar on the right, and one in the center opens it under the clock.
 - **Motion:**
@@ -1162,7 +1174,7 @@ flamenco theme dark             # or: light, toggle
 
 Dark mode can also be toggled from a control-center tile, or at the top of **Settings → App Theming**. It's one setting wherever you change it, and GTK and Qt apps follow it:
 
-- **GTK 4 / libadwaita, browsers and Flatpaks** follow the system's dark or light preference right away.
+- **GTK 4 / libadwaita, browsers and Flatpaks** can follow the system’s light or dark preference through the desktop portal.
 - **Qt apps** using `qt6ct` or `qt5ct` reload their colors about three seconds later. KDE apps on Plasma's own platform theme are told to reload too.
 - **Icon, GTK and Kvantum themes** switch to their dark or light variant when it's installed (`breeze` ↔ `breeze-dark`). Your choice in Settings stays the same.
 - **Open GTK apps** can keep some of the old palette colors until you restart them: GTK reads `gtk.css` only when an app starts.
@@ -1174,6 +1186,10 @@ With app theming on, which is the default, the shell re-themes your apps every t
 1. For optional qtct integration, install `qt6ct` for Qt 6 or `qt5ct` for Qt 5. Skip these steps if your apps already use Breeze and you want to keep their current appearance. Flamenco defaults to Breeze for Qt and Adwaita for GTK/GNOME. The optional Automatic GTK setting uses `adw-gtk-theme` when installed.
 2. Make sure `QT_QPA_PLATFORMTHEME=qt6ct` is set. The niri snippet does this, but it only takes effect after you log in again.
 3. Open **Settings → App Theming** and press **Apply now** once.
+
+**Flatpak apps** is on by default under **App Theming → General**. Apply the theme and restart open Flatpaks. Flamenco writes generated GTK 3 and GTK 4 styles to each installed app’s own configuration directory under `~/.var/app/APP_ID/config`. It uses the Qt 5/6 theme plugin available inside the sandbox, using qtct, KDE’s platform theme with **KDE color scheme** enabled, or Qt’s GTK 3 plugin with GTK 3 theming enabled. It selects that plugin through a per-app `QT_QPA_PLATFORMTHEME` override where no explicit choice exists. No sandbox filesystem permissions are added.
+
+Apps with their own styling, an existing custom configuration or no compatible theme plugin may only follow the desktop light/dark preference. Host-only styles and files referenced by custom CSS or QSS must also be available in the runtime. To stop syncing, turn off **Flatpak apps** and apply the change. This removes Flamenco’s unchanged theme files and plugin selections while keeping custom files, edited files and other overrides. **Restore originals** and switching to GNOME or KDE defaults also remove the integration.
 
 Options on that page:
 

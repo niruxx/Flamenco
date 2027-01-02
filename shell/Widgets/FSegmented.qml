@@ -12,7 +12,7 @@ Rectangle {
 
     property bool underline: false
     property real segmentGap: 0
-    property real segmentRadius: Theme.rSm
+    property real segmentRadius: underline ? Theme.rSm : Theme.rXl
     readonly property real actualGap: Math.min(Math.max(0, segmentGap), Math.max(0, width - inset * 2) / Math.max(1, options.length * 2))
     readonly property int index: options.findIndex(o => o.value === current)
     readonly property real inset: Theme.sp1
@@ -20,7 +20,7 @@ Rectangle {
 
     implicitHeight: Theme.controlHeight
     implicitWidth: options.length * Math.round(110 * Theme.scale)
-    radius: Theme.rMd
+    radius: Theme.cardRadius
     color: underline ? "transparent" : Theme.charcoal ? Theme.surfaceHigh : Theme.surfaceHighest
     activeFocusOnTab: options.length > 0
     // Keep arrow navigation after a click without outlining the whole strip.

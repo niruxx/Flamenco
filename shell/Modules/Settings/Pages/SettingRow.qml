@@ -98,7 +98,7 @@ Item {
         visible: !root.grouped
         z: -1
         anchors.fill: parent
-        radius: Theme.rMd
+        radius: Theme.cardRadius
         color: Theme.alpha(Theme.surface, Theme.settingsOp)
     }
     Rectangle {

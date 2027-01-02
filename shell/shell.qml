@@ -275,6 +275,7 @@ ShellRoot {
     IpcHandler {
         target: "toggles"
         function airplane(): void { Airplane.set(!Airplane.on); }
+        function gameMode(): void { GameMode.toggle(); }
         function caffeine(): void { Toggles.caffeine = !Toggles.caffeine; }
         function nightLight(): void { Toggles.setNightLight(!Toggles.nightLight); }
     }

@@ -21,6 +21,8 @@ Singleton {
     function refresh() {
         if (!lister.running)
             lister.running = true;
+        if (xwaylandMismatch && !xwayland.running)
+            xwaylandDelay.restart();
     }
 
     readonly property string primary: {
@@ -30,21 +32,35 @@ Singleton {
     }
     readonly property string preferredScreen: Settings.ready
         ? Quickshell.screens.find(s => s.name === Settings.data.displays.primary)?.name ?? "" : ""
-    onPreferredScreenChanged: if (preferredScreen) xwaylandDelay.restart()
+    property bool xwaylandMismatch: false
+    onPreferredScreenChanged: {
+        xwaylandMismatch = false;
+        if (preferredScreen)
+            xwaylandDelay.restart();
+    }
     Timer {
         id: xwaylandDelay
         interval: 750
         onTriggered: if (root.preferredScreen && Quickshell.env("DISPLAY")) {
-            xwayland.command = ["xrandr", "--output", root.preferredScreen, "--primary"];
+            if (xwayland.running)
+                return;
+            // Refreshing a previous warning should never change the user's layout.
+            const args = [Paths.bin, "display", "xwayland-primary", root.preferredScreen];
+            if (root.xwaylandMismatch)
+                args.push("--check");
+            xwayland.command = args;
             xwayland.running = true;
         }
     }
     Process {
         id: xwayland
-        onExited: code => {
-            if (code !== 0)
-                root.status = I18n.tr("Primary saved, but XWayland could not set its primary display.");
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (xwayland.command[3] === root.preferredScreen)
+                    root.xwaylandMismatch = text.trim() === "mismatch";
+            }
         }
+        onExited: if (root.preferredScreen && command[3] !== root.preferredScreen) xwaylandDelay.restart()
     }
     function setPrimary(name) {
         if (busy || confirming || !outputs.some(o => o.enabled && o.name === name))

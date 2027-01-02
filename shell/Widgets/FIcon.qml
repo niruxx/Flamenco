@@ -27,6 +27,7 @@ Text {
     font.family: Theme.iconFont
     font.pixelSize: size
     font.variableAxes: ({ "FILL": gear ? fill : Math.max(fill, Theme.iconFill),
+                          "GRAD": Theme.a.highContrast ? 100 : size < 20 ? 25 : 0,
                           "wght": gear ? Math.min(weight, 450) : weight,
                           "opsz": gear ? 40 : Math.max(20, Math.min(48, size)) })
     horizontalAlignment: Text.AlignHCenter

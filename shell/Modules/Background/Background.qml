@@ -53,7 +53,7 @@ Scope {
             readonly property bool liveOn: live !== "" && !win.running && back.status === Image.Ready && String(back.source) === Paths.toUrl(wanted)
             readonly property var activeWs: Niri.workspaces.find(w => w.output === modelData.name && w.is_active) ?? null
             readonly property bool covered: activeWs !== null && Niri.windows.some(w => w.workspace_id === activeWs.id && !w.is_floating)
-            readonly property bool livePlaying: !((cfg.livePauseSaver ?? true) && Power.profileId === "power-saver") && !(cfg.livePauseWindows && covered)
+            readonly property bool livePlaying: !GameMode.pauseWallpaper && !((cfg.livePauseSaver ?? true) && Power.profileId === "power-saver") && !(cfg.livePauseWindows && covered)
             readonly property real diag: Math.hypot(width, height)
             property string kind: "fade"
             property real p: 0          // 0 → 1, linear; effects apply their own easing
