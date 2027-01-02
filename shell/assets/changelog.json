@@ -3,6 +3,7 @@
     "version": "1.1.2027",
     "items": [
       "Flamenco now ships monthly releases.",
+      "Settings → System & About → Reset lets you restore the sidebar, desktop layout, icons or color scheme separately.",
       "On Umbriel, Quick Settings and the app launcher now skip background blur at 98% opacity or higher to reduce bright outlines against dark wallpapers. Quick Settings also draws sharper edges at fractional display scales.",
       "Settings search and the app finder have larger search fields, clearer selection highlights and more space around results.",
       "Quick Settings has roomier tiles. Calendar highlights the selected date and outlines today when you select another day.",

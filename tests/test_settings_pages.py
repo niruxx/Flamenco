@@ -232,6 +232,23 @@ ShellRoot {
                 break;
             }
             case 5:
+                Panels.openSettings("about");
+                break;
+            case 6: {
+                const about = find(win.contentItem, "activePane", "about");
+                const picker = find(about, "current", "about");
+                console.log("RESET_TAB", picker.options.some(o => o.value === "reset"), find(about, "area", "layout").visible);
+                picker.selected("reset");
+                const row = find(about, "area", "layout");
+                d.bar.position = "left";
+                find(row, "text", "Reset").clicked();
+                console.log("RESET_PROMPT", about.activePane, row.visible, row.dialog.visible);
+                find(row.dialog.contentItem, "text", "Cancel").clicked();
+                console.log("RESET_CANCEL", d.bar.position);
+                Qt.quit();
+                break;
+            }
+            case 7:
                 Qt.quit();
                 break;
             }
@@ -251,7 +268,8 @@ ShellRoot {
                            "ORDER personalization bluetooth", "CANCELED connections network",
                            "EDITING true 0", "SAVED_ACTIONS false false",
                            "REOPEN bluetooth personalization bluetooth", "RESTORED 0 connections network", "LAYOUT top demo nord",
-                           "ICONS Adwaita nord", "COLORS noir true"):
+                           "ICONS Adwaita nord", "COLORS noir true", "RESET_TAB true false",
+                           "RESET_PROMPT reset true true", "RESET_CANCEL left"):
                 self.assertIn(marker, result.stdout)
             saved = json.loads((root / "config/flamenco/settings.json").read_text())
             self.assertEqual(saved["general"]["hiddenSettingsPages"], [])

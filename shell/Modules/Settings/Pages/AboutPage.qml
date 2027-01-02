@@ -11,10 +11,13 @@ CompactPage {
     panes: [
         { value: "about", label: I18n.tr("Overview") },
         { value: "details", label: I18n.tr("Specifications") },
-        { value: "setup-health", label: I18n.tr("Setup & health") }
+        { value: "setup-health", label: I18n.tr("Setup & health") },
+        { value: "reset", label: I18n.tr("Reset") }
     ]
     title: I18n.tr("System & About")
-    subtitle: I18n.tr("Operating system, hardware and Flamenco configuration.")
+    subtitle: activePane === "reset"
+        ? I18n.tr("Restore one area at a time. Installed themes and security preferences are kept.")
+        : I18n.tr("Operating system, hardware and Flamenco configuration.")
 
     property var sys: null
 
@@ -190,4 +193,6 @@ CompactPage {
             }
         }
     }
+
+    ResetSection { pane: "reset" }
 }
