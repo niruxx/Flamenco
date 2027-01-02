@@ -13,7 +13,7 @@ Variants {
         id: panel
         name: "control"
         placement: Settings.data.control.placement || "bar"
-        cardPadding: Math.round((Theme.sp4 + Theme.sp1) * panel.spacingScale)
+        cardPadding: Math.round(Theme.sp5 * panel.spacingScale)
         hAlign: Settings.data.control.align === "auto" ? "right" : Settings.data.control.align
         followOrigin: Settings.data.control.align === "auto"
         readonly property bool dashboard: ["media", "weather", "wellbeing"].includes(detail)
@@ -105,8 +105,8 @@ Variants {
                         Layout.fillWidth: true
                         uniformCellWidths: true
                         columns: Math.max(1, Math.min(panel.qs.columns || 2, Math.floor((width + columnSpacing) / (166 * Theme.scale + columnSpacing))))
-                        rowSpacing: Math.round(Theme.sp2 * panel.spacingScale)
-                        columnSpacing: Math.round(Theme.sp2 * panel.spacingScale)
+                        rowSpacing: Math.round(Theme.sp3 * panel.spacingScale)
+                        columnSpacing: Math.round(Theme.sp3 * panel.spacingScale)
 
                         // tiles in the order chosen in Settings → Quick settings
                         Repeater {

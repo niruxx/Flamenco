@@ -513,11 +513,12 @@ LazyLoader {
                         Rectangle {
                             Layout.fillWidth: true
                             visible: !win.editingSidebar
-                            implicitHeight: Theme.controlHeight + Theme.sp2
-                            radius: Theme.rMd
-                            color: Theme.alpha(Theme.surfaceHigh, Theme.settingsOp)
-                            border.width: search.input.activeFocus ? 2 : 1
-                            border.color: search.input.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.12)
+                            implicitHeight: Theme.searchHeight
+                            radius: Math.min(height / 2, Theme.rXxl + Theme.rSm)
+                            color: Theme.alpha(search.input.activeFocus ? Theme.mix(Theme.surfaceHigh, Theme.accent, 0.10) : Theme.surfaceHigh, Theme.settingsOp)
+                            Behavior on color { CAnim {} }
+                            border.width: search.input.activeFocus || Theme.a.highContrast ? 2 : 0
+                            border.color: search.input.activeFocus ? Theme.accent : Theme.border
                             Behavior on border.color { CAnim {} }
                             RowLayout {
                                 anchors.fill: parent
@@ -527,7 +528,8 @@ LazyLoader {
                                 FTextField {
                                     id: search
                                     Layout.fillWidth: true
-                                    implicitHeight: Theme.controlHeight
+                                    Layout.minimumWidth: 0
+                                    Layout.fillHeight: true
                                     color: "transparent"
                                     border.width: 0
                                     icon: "search"
@@ -540,14 +542,14 @@ LazyLoader {
                                     visible: search.text.length > 0
                                     icon: "close"
                                     accessibleName: I18n.tr("Clear search")
-                                    size: Math.round(30 * Theme.scale)
+                                    size: Theme.sp6
                                     onClicked: {
                                         search.input.clear();
                                         search.focusInput();
                                     }
                                 }
                                 Avatar {
-                                    size: Math.round(32 * Theme.scale)
+                                    size: Theme.controlHeight
                                     path: Settings.data.general.avatar ? Paths.expand(Settings.data.general.avatar) : (Users.self?.avatar ?? "")
                                     name: Users.fullName
                                     TapHandler { onTapped: win.go({ kind: "page", page: "users" }) }

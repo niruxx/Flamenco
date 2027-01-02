@@ -12,6 +12,7 @@ Rectangle {
 
     property bool underline: false
     property real segmentGap: 0
+    property real segmentRadius: Theme.rSm
     readonly property real actualGap: Math.min(Math.max(0, segmentGap), Math.max(0, width - inset * 2) / Math.max(1, options.length * 2))
     readonly property int index: options.findIndex(o => o.value === current)
     readonly property real inset: Theme.sp1
@@ -67,7 +68,7 @@ Rectangle {
         x: root.inset + Math.max(0, root.index) * (root.segWidth + root.actualGap)
         width: root.segWidth
         height: root.underline ? Math.max(2, Math.round(2 * Theme.scale)) : Math.max(0, parent.height - root.inset * 2)
-        radius: Theme.rSm
+        radius: root.segmentRadius
         color: root.underline ? Theme.accent : Theme.accentContainer
         border.width: Theme.charcoal && !root.underline ? 1 : 0
         border.color: Theme.alpha(Theme.accent, 0.8)
@@ -88,7 +89,7 @@ Rectangle {
                 required property int index
                 width: root.segWidth
                 height: Math.max(0, root.height - root.inset * 2)
-                property real radius: Theme.rSm
+                property real radius: root.segmentRadius
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.label
                 Accessible.checkable: true

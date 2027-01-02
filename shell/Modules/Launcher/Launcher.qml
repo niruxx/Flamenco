@@ -70,9 +70,9 @@ Variants {
                 }
             }
         }
-        cardPadding: Math.round(16 * Theme.scale)
+        cardPadding: Theme.sp5
         readonly property color insetColor: topLeftDrawer ? Theme.alpha(Theme.text, 0.065) : Theme.dark && Theme.paletteName === "noir" ? "#111116" : Theme.surface
-        readonly property int labelSize: Math.round(13 * Theme.scale)
+        readonly property int labelSize: Theme.fsMd
         hAlign: "center"
         exclusiveKeyboard: true
         cardWidth: placement === "bottom-left"
@@ -83,9 +83,9 @@ Variants {
         readonly property var lc: Settings.data.launcher
         property string tab: "all"
         readonly property var tabs: [
-            {value: "all", label: I18n.tr("All")},
-            {value: "apps", label: I18n.tr("Apps")},
-            {value: "files", label: I18n.tr("Files")}
+            {value: "all", icon: "search", label: I18n.tr("All")},
+            {value: "apps", icon: "apps", label: I18n.tr("Apps")},
+            {value: "files", icon: "folder_open", label: I18n.tr("Files")}
         ].filter(t => t.value !== "files" || lc.files)
         function switchTab(value) {
             actionApp = null;
@@ -537,7 +537,7 @@ Variants {
         ColumnLayout {
             id: contentColumn
             width: parent.width
-            spacing: Math.round(12 * Theme.scale)
+            spacing: Theme.sp4
 
             Item {
                 id: topSearch
@@ -611,10 +611,10 @@ Variants {
             ListView {
                 id: list
                 Layout.fillWidth: true
-                readonly property int rowHeight: Math.round(44 * Theme.scale)
-                spacing: Math.round(8 * Theme.scale)
+                readonly property int rowHeight: Math.max(Theme.searchHeight, Theme.fsMd + Theme.fsSm + Theme.sp5)
+                spacing: Theme.sp1
                 // Keep the search field visible on short screens.
-                readonly property int available: Math.max(rowHeight, panel.height - 2 * (Theme.edge + panel.cardPadding) - field.implicitHeight - tabsBar.implicitHeight - Math.round((panel.startMenu ? 90 : 24) * Theme.scale) - (gridHeader.visible ? gridHeader.implicitHeight + 12 * Theme.scale : 0))
+                readonly property int available: Math.max(rowHeight, panel.height - 2 * (Theme.edge + panel.cardPadding) - field.implicitHeight - tabsBar.implicitHeight - Math.round((panel.startMenu ? 102 : 32) * Theme.scale) - (gridHeader.visible ? gridHeader.implicitHeight + Theme.sp4 : 0))
                 implicitHeight: count ? Math.min(available, Math.min(count, panel.lc.maxResults) * (rowHeight + spacing) - spacing) : 0
                 clip: true
                 model: panel.results
@@ -625,8 +625,8 @@ Variants {
                 highlightResizeDuration: 0
                 visible: count > 0 && !panel.grid
                 highlight: Rectangle {
-                    radius: Theme.rLg
-                    color: panel.insetColor
+                    radius: Theme.rXxl
+                    color: Theme.accentContainer
                 }
 
                 delegate: Item {
@@ -647,15 +647,18 @@ Variants {
                         anchors.rightMargin: Math.round(16 * Theme.scale)
                         spacing: Math.round(12 * Theme.scale)
 
-                        Item {
-                            Layout.preferredWidth: Math.round(24 * Theme.scale)
+                        Rectangle {
+                            Layout.preferredWidth: Theme.controlHeight
                             Layout.preferredHeight: Layout.preferredWidth
+                            radius: row.selected ? Theme.rXl : width / 2
+                            color: row.selected ? Theme.alpha(Theme.onAccentContainer, 0.08) : Theme.surfaceHigh
+                            Behavior on color { CAnim { area: "launcher" } }
                             AppIcon {
                                 id: entryIcon
                                 anchors.centerIn: parent
                                 visible: row.appIcon && !missing
                                 fallback: ""
-                                implicitSize: Math.round(24 * Theme.scale)
+                                implicitSize: Math.round(28 * Theme.scale)
                                 name: row.appIcon ? row.modelData.icon : ""
                             }
                             FIcon {
@@ -689,7 +692,7 @@ Variants {
                             FText {
                                 Layout.fillWidth: true
                                 text: row.modelData.title
-                                color: row.selected ? Theme.accent : Theme.text
+                                color: row.selected ? Theme.onAccentContainer : Theme.text
                                 font.weight: row.selected ? Font.Bold : Font.Normal
                                 font.pixelSize: row.modelData.kind === "calc" ? Theme.fsXl : panel.labelSize
                                 elide: Text.ElideRight
@@ -698,7 +701,7 @@ Variants {
                                 Layout.fillWidth: true
                                 visible: row.modelData.kind !== "app" && text !== ""
                                 text: row.modelData.subtitle ?? ""
-                                dim: true
+                                color: row.selected ? Theme.onAccentContainer : Theme.textDim
                                 font.pixelSize: Theme.fsSm
                                 elide: Text.ElideRight
                             }
@@ -756,7 +759,7 @@ Variants {
                 readonly property int cols: Math.max(2, Math.floor((width - Theme.sp2) / (104 * Theme.scale)))
                 readonly property int rows: Math.max(1, Math.min(4, Math.floor(list.available / cellHeight)))
                 cellWidth: Math.max(1, Math.floor((width - Theme.sp2) / cols))
-                cellHeight: Math.round(110 * Theme.scale)
+                cellHeight: Math.max(Math.round(120 * Theme.scale), 88 * Theme.scale + 2 * Theme.fsMd)
                 Layout.preferredHeight: rows * cellHeight
                 clip: true
                 model: panel.grid ? panel.gridApps : []
@@ -799,9 +802,10 @@ Variants {
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: Theme.sp1
-                        radius: Theme.rLg
+                        radius: cell.selected ? Theme.rXxl : Theme.rXl
+                        Behavior on radius { Anim { area: "launcher"; motionRole: "feedback" } }
                         color: cell.selected ? Theme.accentContainer : panel.startMenu ? "transparent" : panel.insetColor
-                        border.width: panel.startMenu ? 0 : 1
+                        border.width: cell.selected ? 2 : 0
                         border.color: cell.selected ? Theme.accent : Theme.alpha(Theme.text, 0.05)
                         Behavior on color { CAnim { area: "launcher" } }
                         Item {
@@ -861,6 +865,7 @@ Variants {
                             anchors.topMargin: Math.round(64 * Theme.scale)
                             width: parent.width - Theme.sp2
                             text: cell.modelData.name
+                            color: cell.selected ? Theme.onAccentContainer : Theme.text
                             horizontalAlignment: Text.AlignHCenter
                             font.pixelSize: panel.labelSize
                             font.weight: Font.Medium
@@ -913,6 +918,10 @@ Variants {
 
             FSegmented {
                 id: tabsBar
+                implicitHeight: Theme.controlHeight + Theme.sp2
+                radius: Theme.rXxl
+                segmentRadius: Theme.rXxl
+                segmentGap: Theme.sp1
                 Layout.fillWidth: true
                 options: panel.tabs
                 current: panel.tab
@@ -969,11 +978,11 @@ Variants {
                 id: field
                 parent: panel.searchTop ? topSearch : bottomSearch
                 anchors.fill: parent
-                implicitHeight: Math.round(40 * Theme.scale)
-                compact: true
-                color: panel.topLeftDrawer ? Theme.surface : panel.startMenu ? Theme.surfaceHigh : panel.insetColor
-                border.width: panel.searchTop ? 1 : 0
-                radius: Theme.rLg
+                implicitHeight: Theme.searchHeight
+                color: input.activeFocus ? Theme.mix(Theme.surfaceHigh, Theme.accent, 0.10) : Theme.surfaceHigh
+                Behavior on color { CAnim { area: "launcher" } }
+                border.width: input.activeFocus || Theme.a.highContrast ? 2 : 0
+                radius: Math.min(height / 2, Theme.rXxl + Theme.rSm)
                 icon: panel.mode === "calc" ? "calculate" : panel.mode === "run" ? "terminal" : panel.mode === "clip" ? "content_paste" : panel.mode === "emoji" ? "mood" : panel.mode === "color" ? "palette" : panel.mode === "files" ? "folder_open" : "search"
                 placeholder: panel.tab === "apps" ? I18n.tr("Search apps…")
                     : panel.tab === "files" ? I18n.tr("Search files…")

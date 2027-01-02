@@ -88,8 +88,8 @@ Item {
 
     // ── layout: two columns, a full-width tile starts a row of its own ──
     property bool compact: false
-    readonly property int gap: Math.round((compact ? Theme.gap : 10 * Theme.scale) * (qs.panelSpacing ?? 1))
-    readonly property int tileH: Math.round((compact ? 56 : 60) * Theme.scale)
+    readonly property int gap: Math.round((compact ? Theme.sp2 : Theme.sp3) * (qs.panelSpacing ?? 1))
+    readonly property int tileH: Math.round((compact ? 64 : 72) * Theme.scale)
     readonly property int columns: width < 360 * Theme.scale ? 1 : 2
     readonly property real colW: Math.max(0, (width - gap * (columns - 1)) / columns)
     readonly property var slots: {
@@ -273,10 +273,11 @@ Item {
         property bool hasDetail: false
         signal clicked
         signal detail
-        radius: Theme.rXl
+        radius: on ? Theme.rXl : Math.min(height / 2, Theme.rXxl + Theme.rXl)
+        Behavior on radius { Anim { area: "control"; motionRole: "feedback" } }
         color: on ? Theme.accentContainer : Theme.surfaceHigh
-        border.width: 1
-        border.color: on ? Theme.alpha(Theme.accent, 0.32) : Theme.alpha(Theme.text, 0.06)
+        border.width: Theme.a.highContrast ? 1 : 0
+        border.color: on ? Theme.onAccentContainer : Theme.border
         Behavior on border.color { CAnim { area: "control" } }
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
@@ -307,18 +308,18 @@ Item {
             anchors.rightMargin: pill.hasDetail ? Theme.sp1 : Theme.sp3
             spacing: Theme.sp2
             Rectangle {
-                Layout.preferredWidth: Math.round(32 * Theme.scale)
-                Layout.preferredHeight: Math.round(32 * Theme.scale)
-                radius: width / 2
+                Layout.preferredWidth: Theme.controlHeight
+                Layout.preferredHeight: Layout.preferredWidth
+                radius: pill.on ? width / 2 : Theme.rXl
                 color: pill.on ? Theme.accent : Theme.alpha(Theme.text, 0.08)
                 Behavior on color { CAnim {} }
-                FIcon { anchors.centerIn: parent; icon: pill.icon; size: Math.round(18 * Theme.scale); fill: pill.on ? 1 : 0; color: pill.on ? Theme.onAccent : Theme.text }
+                FIcon { anchors.centerIn: parent; icon: pill.icon; size: Theme.iconSize; fill: pill.on ? 1 : 0; color: pill.on ? Theme.onAccent : Theme.text }
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                FText { Layout.fillWidth: true; text: pill.title; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                FText { Layout.fillWidth: true; visible: text !== ""; text: pill.subtitle; dim: true; font.pixelSize: Theme.fsXs; elide: Text.ElideRight }
+                FText { Layout.fillWidth: true; text: pill.title; color: pill.on ? Theme.onAccentContainer : Theme.text; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                FText { Layout.fillWidth: true; visible: text !== ""; text: pill.subtitle; color: pill.on ? Theme.onAccentContainer : Theme.textDim; font.pixelSize: Theme.fsSm; elide: Text.ElideRight }
             }
             FIconButton {
                 visible: pill.hasDetail
@@ -332,13 +333,13 @@ Item {
     }
 
     // a slider tile: the whole pill is the slider
-    component SliderTile: FPillSlider {}
+    component SliderTile: FPillSlider { radius: Theme.rXxl }
 
     Component {
         id: profileC
         Rectangle {
-            radius: Theme.rXl
-            color: Theme.alpha(Theme.text, 0.06)
+            radius: Theme.rXxl
+            color: Theme.surfaceHigh
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.sp3
@@ -362,8 +363,8 @@ Item {
     Component {
         id: actionsC
         Rectangle {
-            radius: Theme.rXl
-            color: Theme.alpha(Theme.text, 0.06)
+            radius: Theme.rXxl
+            color: Theme.surfaceHigh
             RowLayout {
                 anchors.centerIn: parent
                 spacing: 6

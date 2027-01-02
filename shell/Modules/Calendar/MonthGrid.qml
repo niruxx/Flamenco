@@ -13,7 +13,8 @@ ColumnLayout {
     property date selected: Time.now
     property int slideDir: 0
     readonly property real spacingScale: Math.max(1, Math.min(1.6, Settings.data.dashboard.panelSpacing ?? 1))
-    property int cellHeight: Math.round(38 * Theme.scale * spacingScale)
+    property int cellHeight: Math.round(44 * Theme.scale * spacingScale)
+    readonly property int navSize: Math.min(cellHeight, Theme.controlHeight)
     readonly property date shown: {
         const n = Time.now;
         return new Date(n.getFullYear(), n.getMonth() + monthOffset, 1);
@@ -38,15 +39,15 @@ ColumnLayout {
         }
         FIconButton {
             icon: "today"
-            size: Theme.sp6
+            size: root.navSize
             visible: root.monthOffset !== 0 || root.selected.toDateString() !== Time.now.toDateString()
             onClicked: {
                 root.selected = Time.now;
                 if (root.monthOffset) root.go(-root.monthOffset);
             }
         }
-        FIconButton { icon: "chevron_left"; size: Theme.sp6; flat: false; onClicked: root.go(-1) }
-        FIconButton { icon: "chevron_right"; size: Theme.sp6; flat: false; onClicked: root.go(1) }
+        FIconButton { icon: "chevron_left"; size: root.navSize; flat: false; onClicked: root.go(-1) }
+        FIconButton { icon: "chevron_right"; size: root.navSize; flat: false; onClicked: root.go(1) }
     }
 
     GridLayout {
@@ -73,7 +74,7 @@ ColumnLayout {
                 text: modelData
                 Layout.bottomMargin: Theme.sp1
                 color: Theme.mix(Theme.accent, Theme.text, 0.4)
-                font.pixelSize: Theme.fsXs
+                font.pixelSize: Theme.fsSm
                 font.weight: Font.Bold
             }
         }
@@ -92,18 +93,21 @@ ColumnLayout {
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.cellHeight
-                radius: Math.min(width, height) / 2
-                color: today ? Theme.accent : picked ? Theme.alpha(Theme.accent, 0.22) : hover.hovered ? Theme.surfaceHighest : "transparent"
+                radius: picked ? Theme.rXl : Math.min(width, height) / 2
+                color: picked ? Theme.accent : hover.hovered ? Theme.surfaceHighest : "transparent"
+                border.width: today && !picked ? 2 : 0
+                border.color: Theme.accent
+                Behavior on radius { Anim { area: "calendar"; motionRole: "feedback" } }
 
                 Behavior on color { CAnim { duration: Theme.durShort } }
 
                 FText {
                     anchors.centerIn: parent
                     text: cell.day.getDate()
-                    color: cell.today ? Theme.onAccent : cell.inMonth ? Theme.text : Theme.textDim
+                    color: cell.picked ? Theme.onAccent : cell.inMonth ? Theme.text : Theme.textDim
                     opacity: cell.inMonth || cell.today || cell.picked ? 1 : 0.55
-                    font.weight: cell.today ? Font.Bold : Font.Normal
-                    font.pixelSize: Theme.fsSm
+                    font.weight: cell.today || cell.picked ? Font.Bold : Font.Normal
+                    font.pixelSize: Theme.fsMd
                 }
                 // a dot under days with events
                 Rectangle {
@@ -114,7 +118,7 @@ ColumnLayout {
                     width: 4
                     height: 4
                     radius: 2
-                    color: cell.today ? Theme.onAccent : Theme.accent
+                    color: cell.picked ? Theme.onAccent : Theme.accent
                 }
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.selected = cell.day }

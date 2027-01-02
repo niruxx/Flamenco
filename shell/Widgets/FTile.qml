@@ -36,9 +36,10 @@ Rectangle {
     signal clicked
     signal detailsClicked
 
-    implicitHeight: Math.round((cards ? 88 : 56) * Theme.scale)
+    implicitHeight: Math.round((cards ? 100 : 64) * Theme.scale)
     implicitWidth: 180
-    radius: Theme.rLg
+    radius: active ? Theme.rXl : pills ? Math.min(height / 2, Theme.rXxl + Theme.rLg) : Theme.rXxl
+    Behavior on radius { Anim { area: "control"; motionRole: "feedback" } }
     color: active ? (pills ? Theme.accentContainer : cards ? tint : Theme.accent) : Theme.controlSurface
     scale: main.pressed && Theme.spatialMotion() ? 0.98 : 1
 
@@ -51,7 +52,7 @@ Rectangle {
     RowLayout {
         visible: !root.cards
         anchors.fill: parent
-        anchors.leftMargin: Theme.sp2
+        anchors.leftMargin: Theme.sp3
         anchors.rightMargin: 6
         spacing: Theme.sp2
 

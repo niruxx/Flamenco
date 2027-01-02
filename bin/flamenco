@@ -114,7 +114,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "12.2026"
+VERSION = "12.1.2027"
 MARKER = "flamenco-generated"
 
 HOME = Path.home()

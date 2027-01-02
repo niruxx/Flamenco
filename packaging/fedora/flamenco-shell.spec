@@ -1,6 +1,7 @@
 # Build with packaging/fedora/build-local.sh, which makes the source archive.
 Name:           flamenco-shell
-Version:        12.2026
+Epoch:          2
+Version:        12.1.2027
 Release:        1%{?dist}
 Summary:        Quickshell desktop shell for Umbriel, niri and Hyprland
 License:        LicenseRef-Flamenco AND Apache-2.0 AND OFL-1.1

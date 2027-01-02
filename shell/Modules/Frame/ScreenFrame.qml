@@ -24,7 +24,7 @@ Scope {
     readonly property bool barHolds: Panels.barHolds
     // panels grow out of the sides with notches: on a fractional scale, a pixel more keeps
     // the seam between their window and this one shut
-    readonly property int bleed: Theme.barNotch && tone.a === 1 && w > 0 ? 1 : 0
+    readonly property int bleed: Theme.barNotch && Theme.canOverlap(tone) && w > 0 ? 1 : 0
     readonly property int barThick: Theme.barHeight + Theme.barMargin
 
     // grows in after login (with the bar), and when turned on

@@ -20,7 +20,7 @@ size=$(du -sb --exclude=.INSTALL "$pkgdir" | cut -f1)
     echo "pkgname = $pkgname"
     echo "pkgbase = $pkgname"
     echo "xdata = pkgtype=pkg"
-    echo "pkgver = $pkgver-$pkgrel"
+    echo "pkgver = ${epoch:+$epoch:}$pkgver-$pkgrel"
     echo "pkgdesc = $pkgdesc"
     echo "url = $url"
     echo "builddate = $(date +%s)"
@@ -39,7 +39,7 @@ LANG=C bsdtar --uid 0 --gid 0 --uname root --gname root -czf .MTREE --format=mtr
     --options='!all,use-set,type,uid,gid,mode,time,size,md5,sha256,link' \
     .PKGINFO .INSTALL $files
 mkdir -p "$out"
-pkg="$out/$pkgname-$pkgver-$pkgrel-$arch.pkg.tar.zst"
+pkg="$out/$pkgname-${epoch:+$epoch:}$pkgver-$pkgrel-$arch.pkg.tar.zst"
 LANG=C bsdtar --uid 0 --gid 0 --uname root --gname root -cnf - .MTREE .PKGINFO .INSTALL $files \
     | zstd -c -T0 -19 -q > "$pkg"
 rm -rf "$work"

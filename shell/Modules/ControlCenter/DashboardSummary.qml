@@ -24,10 +24,19 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        FIcon { icon: "calendar_today"; size: Theme.fsLg; color: Theme.accent }
+        Rectangle {
+            implicitWidth: Theme.controlHeight
+            implicitHeight: implicitWidth
+            radius: Theme.rXl
+            color: Theme.accentContainer
+            FIcon { anchors.centerIn: parent; icon: "calendar_today"; color: Theme.onAccentContainer }
+            TapHandler { onTapped: Panels.swap("calendar") }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+        }
         FText {
             Layout.fillWidth: true
             text: Time.date
+            font.pixelSize: Theme.fsLg
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: I18n.tr("Calendar") + " · " + text
@@ -49,7 +58,7 @@ ColumnLayout {
         }
         FText {
             text: Time.shortTime
-            font.pixelSize: Theme.fsXl
+            font.pixelSize: Theme.fsXxl
             font.weight: Font.Bold
         }
     }
@@ -64,10 +73,14 @@ ColumnLayout {
         property real graphMax: 1
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        implicitHeight: Math.round(96 * Theme.scale)
-        radius: Theme.rXl
+        implicitHeight: Math.round(108 * Theme.scale)
+        radius: Theme.rXxl
+        topLeftRadius: section === "system" ? radius : Theme.rLg
+        bottomLeftRadius: topLeftRadius
+        topRightRadius: section === "wellbeing" ? radius : Theme.rLg
+        bottomRightRadius: topRightRadius
         readonly property color tint: section === "weather" ? Theme.accent2 : section === "wellbeing" ? Theme.accent3 : Theme.accent
-        color: Theme.mix(Theme.surfaceHigh, tint, Theme.dark ? 0.11 : 0.08)
+        color: Theme.mix(Theme.surfaceHigh, tint, Theme.dark ? 0.18 : 0.13)
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: title + " " + value
@@ -135,7 +148,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: Theme.sp3
+        spacing: Theme.sp1
         Summary {
             section: "system"
             samples: summary.history

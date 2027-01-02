@@ -20,6 +20,8 @@ The default layout puts the launcher, a wallpaper button and numbered workspaces
 
 Contributions made with AI and LLMs are welcome. Read the [AI usage policy](docs/ai-usage.md) and [pre-merge regression checklist](docs/regression-tests.md).
 
+Flamenco releases monthly. The January 2027 release is **12.1.2027**. Arch and Fedora packages use epoch 2 so upgrades from 12.2026 sort correctly.
+
 ## Getting started
 
 Install Quickshell, Python 3 and your compositor. Flamenco bundles its fonts and icons. See the [dependency list](docs/guide.md#getting-started) for optional features such as Wi-Fi controls, clipboard history and live wallpapers.

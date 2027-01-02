@@ -4,7 +4,7 @@ let
   fs = pkgs.lib.fileset;
 in pkgs.stdenvNoCC.mkDerivation {
   pname = "flamenco-shell";
-  version = "unstable";
+  version = "12.1.2027";
   src = fs.toSource {
     root = ../..;
     fileset = fs.unions [ ../../Makefile ../../bin ../../shell ../../data ];

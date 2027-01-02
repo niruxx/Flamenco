@@ -1,5 +1,14 @@
 [
   {
+    "version": "12.1.2027",
+    "items": [
+      "Flamenco now ships monthly releases.",
+      "Settings search and the app finder have larger search fields, clearer selection highlights and more space around results.",
+      "Quick Settings has roomier tiles. Calendar highlights the selected date and outlines today when you select another day.",
+      "Panel corners meet the screen frame more closely at fractional display scales."
+    ]
+  },
+  {
     "version": "12.2026",
     "items": [
       "Settings → Keyring now saves your GNOME Keyring or KWallet preference in Flamenco without changing service files or stopping a running keyring. Run flamenco keyring cleanup to archive a recognized override from an older version.",

@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Commons
 
 // A square of the bar's color with a quarter circle cut out, filling the
 // corner between the bar and one side of a blended card.
@@ -10,12 +11,13 @@ Canvas {
     property string edge: f.host.edge
     property bool alongTop: f.host.alongTop
     readonly property color fill: host.color
-    // Extend the straight side under opaque bottom drawers to cover subpixel seams.
-    readonly property int overlap: alongTop && edge === "bottom" && fill.a === 1 ? 2 : 0
-    width: r + overlap
-    height: r
-    x: f.alongTop ? (first ? -r : f.host.width - overlap) : (edge === "left" ? 0 : f.host.width - r)
-    y: f.alongTop ? (edge === "top" ? 0 : f.host.height - r) : (first ? -r : f.host.height)
+    // Cover the antialiased edge of the card on either axis. Avoid doubling
+    // the tint on deliberately translucent surfaces.
+    readonly property int overlap: Theme.canOverlap(fill) ? 2 : 0
+    width: r + (alongTop ? overlap : 0)
+    height: r + (alongTop ? 0 : overlap)
+    x: alongTop ? (first ? -r : host.width - overlap) : (edge === "left" ? 0 : host.width - r)
+    y: alongTop ? (edge === "top" ? 0 : host.height - r) : (first ? -r : host.height - overlap)
     // the cut-out circle's center: the corner of this square away from the bar and the card
     readonly property point hole: f.alongTop
         ? Qt.point(first ? 0 : r, edge === "top" ? r : 0)
@@ -42,13 +44,14 @@ Canvas {
             sweep -= 2 * Math.PI;
         while (sweep <= -Math.PI)
             sweep += 2 * Math.PI;
-        if (!first) ctx.translate(overlap, 0);
+        if (!first) ctx.translate(alongTop ? overlap : 0, alongTop ? 0 : overlap);
         ctx.fillStyle = f.fill;
         ctx.beginPath();
         const extension = first ? overlap : -overlap;
-        ctx.moveTo(a.x + extension, a.y);
-        ctx.lineTo(o.x + extension, o.y);
-        ctx.lineTo(b.x, b.y);
+        const dx = alongTop ? extension : 0, dy = alongTop ? 0 : extension;
+        ctx.moveTo(a.x + dx, a.y);
+        ctx.lineTo(o.x + dx, o.y + dy);
+        ctx.lineTo(b.x, b.y + dy);
         ctx.arc(h.x, h.y, r, angB, angA, sweep < 0);
         ctx.closePath();
         ctx.fill();

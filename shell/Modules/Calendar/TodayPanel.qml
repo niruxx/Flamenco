@@ -16,9 +16,9 @@ Variants {
         name: "today"
         motionArea: "calendar"
         readonly property bool inbox: Notifs.own      // mako keeps no list to show
-        readonly property bool stacked: inbox && modelData.width < 860 * Theme.scale
-        cardWidth: Math.round((inbox && !stacked ? 836 : 440) * Theme.scale)
-        cardPadding: Theme.sp5
+        readonly property bool stacked: inbox && modelData.width < 920 * Theme.scale
+        cardWidth: Math.round((inbox && !stacked ? 896 : 472) * Theme.scale)
+        cardPadding: modelData.width < 500 * Theme.scale ? Theme.sp4 : Theme.sp5 + Theme.sp1
         onOpened: {
             resetScroll();
             if (inbox)
@@ -33,16 +33,17 @@ Variants {
 
             // made anew each time, so it opens on today
             Rectangle {
-                radius: Theme.rXl
+                radius: Theme.rXxl
                 color: Theme.surfaceHigh
-                implicitHeight: days.implicitHeight + Theme.sp4 * 2
+                readonly property int padding: width < 360 * Theme.scale ? Theme.sp3 : Theme.sp5
+                implicitHeight: days.implicitHeight + padding * 2
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 Layout.alignment: Qt.AlignTop
                 Loader {
                     id: days
                     anchors.fill: parent
-                    anchors.margins: Theme.sp4
+                    anchors.margins: parent.padding
                     active: panel.visible
                     sourceComponent: CalendarView {}
                 }

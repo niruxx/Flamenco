@@ -5,21 +5,44 @@ import qs.Services
 import qs.Widgets
 
 ColumnLayout {
-    spacing: Theme.sp2
+    spacing: Theme.sp4
+
+    Rectangle {
+        Layout.fillWidth: true
+        implicitHeight: Math.max(Math.round(76 * Theme.scale), heading.implicitHeight + Theme.sp5)
+        radius: Theme.rXxl
+        bottomLeftRadius: Theme.rLg
+        color: Theme.accentContainer
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Theme.sp4
+            anchors.rightMargin: Theme.sp4
+            spacing: Theme.sp3
+            Rectangle {
+                implicitWidth: Theme.controlHeight
+                implicitHeight: implicitWidth
+                radius: width / 2
+                color: Theme.accent
+                FIcon { anchors.centerIn: parent; icon: "calendar_today"; color: Theme.onAccent }
+            }
+            FText {
+                id: heading
+                Layout.fillWidth: true
+                text: I18n.locale.toString(month.selected, "ddd, MMM d")
+                color: Theme.onAccentContainer
+                font.pixelSize: Theme.fsXxl
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+        }
+    }
 
     MonthGrid {
         id: month
         Layout.fillWidth: true
     }
 
-    FText {
-        visible: agenda.count > 0
-        text: I18n.locale.toString(month.selected, "dddd, MMMM d")
-        font.weight: Font.DemiBold
-    }
-
     Repeater {
-        id: agenda
         model: Events.on(month.selected)
         delegate: RowLayout {
             required property var modelData

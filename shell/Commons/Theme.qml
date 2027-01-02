@@ -149,6 +149,12 @@ Singleton {
     // panels grow out of the bar as one surface (not with the islands bar style)
     readonly property bool blendPanels: a.blendPanels && !["islands", "capsule", "minimal"].includes(Settings.data.bar.style) && Settings.data.bar.position !== "free" && !barFit
 
+    // At the default 98% opacity or higher, a small overlap hides
+    // fractional-scale seams. Compare in 8-bit alpha to allow for rounding.
+    function canOverlap(c: color): bool {
+        return Math.round(c.a * 255) >= 250;
+    }
+
     function alpha(c, value) {
         return Qt.rgba(c.r, c.g, c.b, value);
     }
@@ -177,6 +183,8 @@ Singleton {
         return Math.min(rMd, Math.max(0, Math.min(w, h)) * 0.22);
     }
 
+    readonly property int rXxl: Math.round(24 * round * scale)
+    readonly property int searchHeight: Math.max(Math.round(56 * scale), fsMd + sp5)
     readonly property int controlHeight: Math.round(40 * scale)
     readonly property int fieldHeight: Math.round(44 * scale)
     readonly property int pageMaxWidth: Math.round(820 * scale)
