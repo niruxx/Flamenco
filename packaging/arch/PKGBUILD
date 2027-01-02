@@ -4,7 +4,7 @@
 pkgname=flamenco-shell
 epoch=3
 pkgver=1.1.2027
-pkgrel=1
+pkgrel=4
 options=(!debug)
 pkgdesc="Quickshell desktop shell for Umbriel, niri and Hyprland, with Qt and GTK app theming"
 arch=('any')

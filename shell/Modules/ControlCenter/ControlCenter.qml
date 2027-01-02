@@ -12,6 +12,9 @@ Variants {
     OverlayPanel {
         id: panel
         name: "control"
+        // Qt also antialiases the straight sides of a rounded rectangle.
+        // At fractional scales that leaves a translucent row around the card.
+        card.antialiasing: Niri.compositor !== "umbriel"
         placement: Settings.data.control.placement || "bar"
         cardPadding: Math.round(Theme.sp5 * panel.spacingScale)
         hAlign: Settings.data.control.align === "auto" ? "right" : Settings.data.control.align

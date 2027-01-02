@@ -56,7 +56,11 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.namespace: "flamenco-" + name
+    // Umbriel blurs partially covered edge pixels even on a solid card.
+    // Only use its normal blur namespace when the backdrop should show through.
+    readonly property bool skipEdgeBlur: Niri.compositor === "umbriel"
+        && (name === "control" || name === "launcher") && Theme.canOverlap(card.color)
+    WlrLayershell.namespace: "flamenco-" + name + (skipEdgeBlur ? "-solid" : "")
 
     RevealProgress {
         id: progressAnim
